@@ -1,0 +1,107 @@
+import AuthLayout from "../components/AuthLayout";
+import AuthHeader from "../components/AuthHeader";
+import AuthInput from "../components/AuthInput";
+import AuthFooter from "../components/AuthFooter";
+import { FormEvent, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+export default function Login() {
+    const navigate = useNavigate();
+
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        setError("");
+        setLoading(true);
+
+        try {
+            const response = await fetch("http://localhost:3000/auth/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    email,
+                    password,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Login failed");
+            }
+
+            console.log("Logged in:", data);
+
+            // Go somewhere after successful login
+            navigate("/");
+        } catch (error) {
+            setError(
+                error instanceof Error ? error.message : "Something went wrong"
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <AuthLayout>
+            <AuthHeader
+                title="Welcome back"
+                subtitle="Sign in to continue to your account"
+            />
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur">
+                <form onSubmit={handleSubmit} className="space-y-5">
+                    <AuthInput
+                        id="email"
+                        label="Email"
+                        type="email"
+                        placeholder="you@example.com"
+                        onChange={(event) => setEmail(event.target.value)}
+                    />
+
+                    <AuthInput
+                        id="password"
+                        label="Password"
+                        type="password"
+                        placeholder="••••••••"
+                        onChange={(event) => setPassword(event.target.value)}
+                    />
+
+                    {error && (
+                        <div className="rounded-lg border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-400">
+                            {error}
+                        </div>
+                    )}
+
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
+                    >
+                        {loading ? "Signing in..." : "Sign in"}
+                    </button>
+                </form>
+
+                <AuthFooter
+                    text="Don't have an account?"
+                    linkText="Create one"
+                    to="/register"
+                />
+            </div>
+
+            <p className="mt-6 text-center text-xs text-slate-600">
+                By continuing, you agree to our Terms & Privacy Policy.
+            </p>
+        </AuthLayout>
+    );
+}
+
