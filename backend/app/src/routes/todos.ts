@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { pool } from "../db.js";
+import { prisma } from "../prisma.js";
 import { createTodoSchema, updateTodoSchema } from "../schemas/todo.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 
@@ -19,38 +19,27 @@ router.post("/", async (req: AuthenticatedRequest, res) => {
 
   const { title } = parsed.data;
 
-  const result = await pool.query(
-    `
-    INSERT INTO todos (
-      id,
-      user_id,
-      title
-    )
-    VALUES (
-      gen_random_uuid(),
-      $1,
-      $2
-    )
-    RETURNING *
-    `,
-    [req.userId, title],
-  );
+  const todo = await prisma.todo.create({
+    data: {
+      title,
+      userId: req.userId,
+    },
+  });
 
-  res.status(201).json(result.rows[0]);
+  res.status(201).json(todo);
 });
 
 router.get("/", async (req: AuthenticatedRequest, res) => {
-  const result = await pool.query(
-    `
-      SELECT *
-      FROM todos
-      WHERE user_id = $1
-      ORDER BY created_at DESC
-      `,
-    [req.userId],
-  );
+  const todos = await prisma.todo.findMany({
+    where: {
+      userId: req.userId,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 
-  res.json(result.rows);
+  res.json(todos);
 });
 
 router.patch("/:id", async (req: AuthenticatedRequest, res) => {
@@ -65,42 +54,40 @@ router.patch("/:id", async (req: AuthenticatedRequest, res) => {
 
   const { title, completed } = parsed.data;
 
-  const result = await pool.query(
-    `
-      UPDATE todos
-      SET
-        title =
-          COALESCE($1, title),
-        completed =
-          COALESCE($2, completed)
-      WHERE
-        id = $3
-        AND user_id = $4
-      RETURNING *
-      `,
-    [title ?? null, completed ?? null, req.params.id, req.userId],
-  );
+  const result = await prisma.todo.updateMany({
+    where: {
+      id: req.params.id,
+      userId: req.userId,
+    },
+    data: {
+      ...(title !== undefined && { title }),
+      ...(completed !== undefined && { completed }),
+    },
+  });
 
-  if (result.rowCount === 0) {
+  if (result.count === 0) {
     res.sendStatus(404);
     return;
   }
 
-  res.json(result.rows[0]);
+  const todo = await prisma.todo.findUnique({
+    where: {
+      id: req.params.id,
+    },
+  });
+
+  res.json(todo);
 });
 
 router.delete("/:id", async (req: AuthenticatedRequest, res) => {
-  const result = await pool.query(
-    `
-      DELETE FROM todos
-      WHERE
-        id = $1
-        AND user_id = $2
-      `,
-    [req.params.id, req.userId],
-  );
+  const result = await prisma.todo.deleteMany({
+    where: {
+      id: req.params.id,
+      userId: req.userId,
+    },
+  });
 
-  if (result.rowCount === 0) {
+  if (result.count === 0) {
     res.sendStatus(404);
     return;
   }

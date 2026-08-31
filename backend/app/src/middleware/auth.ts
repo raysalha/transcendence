@@ -14,13 +14,13 @@ export interface AuthenticatedRequest extends Request {
 export function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   const authorization = req.headers.authorization;
 
   if (!authorization?.startsWith("Bearer ")) {
     res.status(401).json({
-      error: "Unauthorized"
+      error: "Unauthorized",
     });
     return;
   }
@@ -30,12 +30,9 @@ export function requireAuth(
   try {
     const payload = jwt.verify(token, JWT_SECRET);
 
-    if (
-      typeof payload === "string" ||
-      typeof payload.sub !== "string"
-    ) {
+    if (typeof payload === "string" || typeof payload.sub !== "string") {
       res.status(401).json({
-        error: "Invalid token"
+        error: "Invalid token",
       });
       return;
     }
@@ -45,7 +42,7 @@ export function requireAuth(
     next();
   } catch {
     res.status(401).json({
-      error: "Invalid or expired token"
+      error: "Invalid or expired token",
     });
   }
 }

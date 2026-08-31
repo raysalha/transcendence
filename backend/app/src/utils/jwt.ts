@@ -9,27 +9,17 @@ if (!JWT_SECRET) {
 export function createAccessToken(userId: string): string {
   return jwt.sign(
     {
-      sub: userId
+      sub: userId,
     },
     JWT_SECRET,
     {
-      expiresIn: "15m"
-    }
+      expiresIn: "15m",
+    },
   );
 }
 
 export function getRefreshExpiration() {
-  const ttlDays =
-    Number(
-      process.env.REFRESH_TOKEN_TTL_DAYS
-    ) || 30;
+  const ttlDays = Number(process.env.REFRESH_TOKEN_TTL_DAYS) || 30;
 
-  return new Date(
-    Date.now() +
-      ttlDays *
-        24 *
-        60 *
-        60 *
-        1000
-  );
+  return new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
 }

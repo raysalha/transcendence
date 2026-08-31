@@ -1,4 +1,6 @@
 ```bash
+docker compose exec backend npx prisma migrate dev --name init
+
 docker exec -it todo-postgres psql \
   -U todo_user \
   -d todo_db

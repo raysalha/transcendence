@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { pool } from "./db.js";
+import { prisma } from "./prisma.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
@@ -15,18 +15,16 @@ app.use("/todos", todoRouter);
 
 app.get("/health", async (_req, res) => {
   try {
-    const result = await pool.query("SELECT NOW()");
+    await prisma.$queryRaw`SELECT 1`;
 
     res.json({
       status: "ok",
-      time: result.rows[0].now,
     });
   } catch (error) {
     console.error(error);
 
     res.status(500).json({
       status: "error",
-      message: "Database connection failed",
     });
   }
 });
