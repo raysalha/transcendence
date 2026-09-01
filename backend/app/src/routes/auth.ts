@@ -171,12 +171,6 @@ router.post("/refresh", async (req, res) => {
       return;
     }
 
-    await prisma.refreshToken.delete({
-      where: {
-        id: storedToken.id,
-      },
-    });
-
     const newRefreshToken = generateRefreshToken();
     const newHash = hashRefreshToken(newRefreshToken);
     const expiresAt = getRefreshExpiration();
@@ -189,16 +183,33 @@ router.post("/refresh", async (req, res) => {
       },
     });
 
+    const user = await prisma.user.findUnique({
+      where: {
+        id: storedToken.userId,
+      },
+      select: {
+        id: true,
+        email: true,
+      },
+    });
+    if (!user) {
+      res.status(401).json({
+        error: "User not found",
+      });
+      return;
+    }
+
     const accessToken = createAccessToken(storedToken.userId);
 
-    res.json({
-      accessToken,
-    });
     res.cookie("refreshToken", newRefreshToken, {
       httpOnly: true,
       secure: false,
       sameSite: "lax",
       expires: expiresAt,
+    });
+    res.json({
+      accessToken,
+      user,
     });
   } catch (error) {
     console.error(error);

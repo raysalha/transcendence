@@ -4,8 +4,11 @@ import AuthInput from "../components/AuthInput";
 import AuthFooter from "../components/AuthFooter";
 import { FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { login } from "../api/auth";
+import { useAuth } from "../auth/AuthContext";
 
 export default function Login() {
+    const auth = useAuth();
     const navigate = useNavigate();
 
     const [email, setEmail] = useState("");
@@ -21,26 +24,8 @@ export default function Login() {
         setLoading(true);
 
         try {
-            const response = await fetch("http://localhost:3000/auth/login", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    email,
-                    password,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || "Login failed");
-            }
-
-            console.log("Logged in:", data);
-
-            // Go somewhere after successful login
+            const result = await login({ email, password });
+            auth.login(result.accessToken, result.user);
             navigate("/");
         } catch (error) {
             setError(

@@ -4,6 +4,7 @@ import AuthInput from "../components/AuthInput";
 import AuthFooter from "../components/AuthFooter";
 import { FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { register } from "../api/auth";
 
 export default function Register() {
     const navigate = useNavigate();
@@ -25,28 +26,8 @@ export default function Register() {
             if (password !== confPassword)
                 throw new Error("Passwords do not match");
 
-            const response = await fetch(
-                "http://localhost:3000/auth/register",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        email,
-                        password,
-                    }),
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || "Register failed");
-            }
-
-            console.log("New user Registered:", data);
-
+            const result = await register({ email, password });
+            console.log(result);
             // Go somewhere after successful login
             navigate("/");
         } catch (error) {

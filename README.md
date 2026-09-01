@@ -2,13 +2,13 @@
 docker compose exec backend npx prisma migrate dev --name init
 
 docker exec -it todo-postgres psql \
-  -U todo_user \
-  -d todo_db
+  -U username \
+  -d dbname
 
 SELECT * FROM users;
 ```
 
-### check if runmning
+### check if running
 ```bash
 curl http://localhost:3000/health
 ```

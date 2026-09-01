@@ -22,6 +22,8 @@ services:
       - ./app:/app
       - /app/node_modules
 
+    restart: unless-stopped
+
     ports:
       - "3000:3000"
 
@@ -31,19 +33,19 @@ services:
     depends_on:
       - postgres
 
-  # frontend:
-  #   build:
-  #     context: ./frontend
+  frontend:
+    build:
+      context: ./frontend
 
-  #   volumes:
-  #     - ./frontend:/frontend
-  #     - /frontend/node_modules
+    volumes:
+      - ./frontend:/frontend
+      - /frontend/node_modules
 
-  #   ports:
-  #     - "8080:8080"
+    ports:
+      - "8080:8080"
 
-  #   depends_on:
-  #     - backend
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:
