@@ -33,3 +33,13 @@ export async function refresh() {
         return null;
     }
 }
+
+export async function logout() {
+    try {
+        return await apiFetch("/auth/logout", {
+            method: "POST",
+        });
+    } catch (error) {
+        return null;
+    }
+}
