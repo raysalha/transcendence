@@ -25,7 +25,7 @@ export default function Login() {
 
         try {
             const result = await login({ email, password });
-            console.log(result.sessionId)
+            console.log(result.sessionId);
             auth.login(result.accessToken, result.sessionId, result.user);
             navigate("/");
         } catch (error) {
@@ -45,6 +45,16 @@ export default function Login() {
             />
 
             <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur">
+                <button
+                    type="button"
+                    onClick={() => {
+                        window.location.href =
+                            "http://localhost:3000/auth/google";
+                    }}
+                >
+                    Continue with Google
+                </button>
+
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <AuthInput
                         id="email"
@@ -76,7 +86,6 @@ export default function Login() {
                         {loading ? "Signing in..." : "Sign in"}
                     </button>
                 </form>
-
                 <AuthFooter
                     text="Don't have an account?"
                     linkText="Create one"
