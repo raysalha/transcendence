@@ -4,6 +4,7 @@ import { prisma } from "../prisma.js";
 import { registerSchema, loginSchema } from "../schemas/auth.js";
 import { createAccessToken, getRefreshExpiration } from "../utils/jwt.js";
 import { generateRefreshToken, hashRefreshToken } from "../utils/refresh.js";
+import { AuthenticatedRequest, requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -101,12 +102,20 @@ router.post("/login", async (req, res) => {
     const refreshHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshExpiration();
 
-    await prisma.refreshToken.create({
+    const label = typeof req.body.sessionLabel === "string"
+      ? req.body.sessionLabel.trim().slice(0, 100)
+      : null;
+
+    const token_data = await prisma.refreshToken.create({
       data: {
         userId: user.id,
         tokenHash: refreshHash,
         expiresAt,
+        label,
       },
+      select: {
+        id: true,
+      }
     });
 
     res.cookie("refreshToken", refreshToken, {
@@ -122,6 +131,7 @@ router.post("/login", async (req, res) => {
         id: user.id,
         email: user.email,
       },
+      sessionId: token_data.id,
     });
   } catch (error) {
     console.error(error);
@@ -145,23 +155,23 @@ router.post("/refresh", async (req, res) => {
 
     const hash = hashRefreshToken(token);
 
-    const storedToken = await prisma.refreshToken.findUnique({
+    const refreshToken = await prisma.refreshToken.findUnique({
       where: {
         tokenHash: hash,
       },
     });
 
-    if (!storedToken) {
+    if (!refreshToken) {
       res.status(401).json({
         error: "Invalid refresh token",
       });
       return;
     }
 
-    if (storedToken.expiresAt < new Date()) {
+    if (refreshToken.expiresAt < new Date()) {
       await prisma.refreshToken.delete({
         where: {
-          id: storedToken.id,
+          id: refreshToken.id,
         },
       });
 
@@ -171,21 +181,9 @@ router.post("/refresh", async (req, res) => {
       return;
     }
 
-    const newRefreshToken = generateRefreshToken();
-    const newHash = hashRefreshToken(newRefreshToken);
-    const expiresAt = getRefreshExpiration();
-
-    await prisma.refreshToken.create({
-      data: {
-        userId: storedToken.userId,
-        tokenHash: newHash,
-        expiresAt,
-      },
-    });
-
     const user = await prisma.user.findUnique({
       where: {
-        id: storedToken.userId,
+        id: refreshToken.userId,
       },
       select: {
         id: true,
@@ -199,17 +197,12 @@ router.post("/refresh", async (req, res) => {
       return;
     }
 
-    const accessToken = createAccessToken(storedToken.userId);
+    const accessToken = createAccessToken(refreshToken.userId);
 
-    res.cookie("refreshToken", newRefreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
-      expires: expiresAt,
-    });
     res.json({
       accessToken,
       user,
+      sessionId: refreshToken.id,
     });
   } catch (error) {
     console.error(error);
@@ -234,6 +227,41 @@ router.post("/logout", async (req, res) => {
   }
 
   res.clearCookie("refreshToken");
+
+  res.sendStatus(204);
+});
+
+router.get("/sessions", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const sessions = await prisma.refreshToken.findMany({
+    where: {
+      userId: req.userId,
+    },
+    select: {
+      id: true,
+      label: true,
+      createdAt: true,
+      expiresAt: true,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  res.json(sessions);
+});
+
+router.delete("/sessions/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const result = await prisma.refreshToken.deleteMany({
+    where: {
+      id: req.params.id,
+      userId: req.userId,
+    },
+  });
+
+  if (result.count === 0) {
+    res.sendStatus(404);
+    return;
+  }
 
   res.sendStatus(204);
 });

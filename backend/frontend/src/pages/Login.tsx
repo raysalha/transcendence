@@ -25,7 +25,8 @@ export default function Login() {
 
         try {
             const result = await login({ email, password });
-            auth.login(result.accessToken, result.user);
+            console.log(result.sessionId)
+            auth.login(result.accessToken, result.sessionId, result.user);
             navigate("/");
         } catch (error) {
             setError(

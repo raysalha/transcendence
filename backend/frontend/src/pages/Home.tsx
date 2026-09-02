@@ -13,7 +13,7 @@ export default function Home() {
             auth.logout();
             navigate("/");
         } catch (error) {
-            console.error(error.message);
+            // not logged in? do nothing.
         }
     }
 

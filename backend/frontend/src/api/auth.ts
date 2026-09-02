@@ -25,21 +25,38 @@ export async function login(data: LoginRequest) {
 }
 
 export async function refresh() {
-    try {
-        return await apiFetch("/auth/refresh", {
-            method: "POST",
-        });
-    } catch (error) {
-        return null;
-    }
+    return await apiFetch("/auth/refresh", {
+        method: "POST",
+    });
+
 }
 
 export async function logout() {
-    try {
-        return await apiFetch("/auth/logout", {
-            method: "POST",
-        });
-    } catch (error) {
-        return null;
-    }
+    return await apiFetch("/auth/logout", {
+        method: "POST",
+    });
+}
+
+export interface Session {
+    id: string;
+    label: string | null;
+    createdAt: string;
+    expiresAt: string;
+}
+
+export async function getSessions(accessToken: string): Promise<Session[]> {
+    return apiFetch("/auth/sessions", {
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+        },
+    });
+}
+
+export async function deleteSession(id: string, accessToken: string) {
+    return apiFetch(`/auth/sessions/${id}`, {
+        method: "DELETE",
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+        },
+    });
 }

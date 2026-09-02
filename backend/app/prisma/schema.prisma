@@ -18,6 +18,7 @@ model User {
 
   todos        Todo[]
   refreshTokens RefreshToken[]
+
   @@map("users")
 }
 
@@ -29,16 +30,19 @@ model Todo {
 
   userId String
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@map("todos")
 }
 
 model RefreshToken {
   id        String   @id @default(uuid())
   tokenHash String   @unique
+  label     String?
   expiresAt DateTime
   createdAt DateTime @default(now())
 
   userId String
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@map("refresh_tokens")
 }

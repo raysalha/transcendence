@@ -10,9 +10,10 @@ interface User {
 interface AuthContextType {
     user: User | null;
     accessToken: string | null;
+    sessionId: string | null;
     loading: boolean;
 
-    login: (accessToken: string, user: User) => void;
+    login: (accessToken: string, sessionId: string, user: User) => void;
 
     logout: () => void;
 }
@@ -23,6 +24,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
 
     const [accessToken, setAccessToken] = useState<string | null>(null);
+    const [sessionId, setsessionId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -34,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .then((result) => {
                 if (result) {
                     setAccessToken(result.accessToken);
+                    setsessionId(result.sessionId);
                     setUser(result.user);
                 }
             })
@@ -42,14 +45,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             });
     }, []);
 
-    function login(token: string, user: User) {
+    function login(token: string, sessionId: string, user: User) {
         setAccessToken(token);
+        setsessionId(sessionId);
         setUser(user);
         localStorage.setItem("hasSession", "true");
     }
 
     function logout() {
         setAccessToken(null);
+        setsessionId(null);
         setUser(null);
         localStorage.removeItem("hasSession");
     }
@@ -59,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             value={{
                 user,
                 accessToken,
+                sessionId,
                 loading,
                 login,
                 logout,
