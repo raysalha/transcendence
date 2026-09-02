@@ -60,3 +60,18 @@ export async function deleteSession(id: string, accessToken: string) {
         },
     });
 }
+
+export async function changePassword(currentPassword: string | undefined, newPassword: string, accessToken: string) {
+    const response = await apiFetch("/auth/change-password", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+            currentPassword,
+            newPassword,
+        }),
+    });
+
+    return response.json();
+}

@@ -1,64 +1,67 @@
-import { useEffect, useState } from "react";
-import { useAuth } from "../auth/AuthContext";
-import { deleteSession, getSessions, logout, Session } from "../api/auth";
 import { useNavigate } from "react-router-dom";
 
 export default function Settings() {
-    const auth = useAuth();
     const navigate = useNavigate();
-    const [sessions, setSessions] = useState<Session[]>([]);
-
-    useEffect(() => {
-        if (!auth.accessToken) return;
-
-        getSessions(auth.accessToken).then(setSessions);
-    }, [auth.accessToken]);
-
-    async function handleRevoke(session: Session) {
-        try {
-            if (!auth.accessToken) return;
-
-            await deleteSession(session.id, auth.accessToken);
-
-            setSessions((current) =>
-                current.filter((item) => item.id !== session.id)
-            );
-            if (session.id === auth.sessionId) {
-                await logout();
-                auth.logout();
-                navigate("/");
-            }
-        } catch (error) {
-            // not logged in? do nothing.
-        }
-    }
 
     return (
-        <>
-            {sessions.map((session) => (
-                <div key={session.id}>
-                    <strong>{session.label ?? "Unnamed session"}</strong>
-
-                    {session.id === auth.sessionId && <span>This device</span>}
-
-                    <p>
-                        Created: {new Date(session.createdAt).toLocaleString()}
+        <div className="min-h-screen bg-zinc-950 text-zinc-100">
+            <div className="mx-auto max-w-3xl px-6 py-12">
+                <div className="mb-8">
+                    <h1 className="text-3xl font-bold tracking-tight">
+                        Settings
+                    </h1>
+                    <p className="mt-2 text-zinc-400">
+                        Manage your account and security settings.
                     </p>
-
-                    <p>
-                        Expires: {new Date(session.expiresAt).toLocaleString()}
-                    </p>
-
-                    <button
-                        onClick={() => {
-                            handleRevoke(session);
-                        }}
-                    >
-                        Revoke
-                    </button>
                 </div>
-            ))}
-        </>
+
+                <div className="space-y-6">
+                    {/* Security */}
+                    <section className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-xl">
+                        <div className="border-b border-zinc-800 px-6 py-5">
+                            <h2 className="text-lg font-semibold">Security</h2>
+                            <p className="mt-1 text-sm text-zinc-400">
+                                Manage your password and active sessions.
+                            </p>
+                        </div>
+
+                        <div className="divide-y divide-zinc-800">
+                            <button
+                                onClick={() => navigate("/settings/password")}
+                                className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-zinc-800/60"
+                            >
+                                <div>
+                                    <p className="font-medium">
+                                        Change Password
+                                    </p>
+                                    <p className="mt-1 text-sm text-zinc-400">
+                                        Update your account password.
+                                    </p>
+                                </div>
+
+                                <span className="text-xl text-zinc-500">→</span>
+                            </button>
+
+                            <button
+                                onClick={() => navigate("/settings/sessions")}
+                                className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-zinc-800/60"
+                            >
+                                <div>
+                                    <p className="font-medium">
+                                        Active Sessions
+                                    </p>
+                                    <p className="mt-1 text-sm text-zinc-400">
+                                        View and revoke devices logged into your
+                                        account.
+                                    </p>
+                                </div>
+
+                                <span className="text-xl text-zinc-500">→</span>
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
     );
 }
-

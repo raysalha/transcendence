@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "../prisma.js";
-import { registerSchema, loginSchema } from "../schemas/auth.js";
+import { registerSchema, loginSchema, changePasswordSchema } from "../schemas/auth.js";
 import { createAccessToken, getRefreshExpiration } from "../utils/jwt.js";
 import { generateRefreshToken, hashRefreshToken } from "../utils/refresh.js";
 import { AuthenticatedRequest, requireAuth } from "../middleware/auth.js";
@@ -132,6 +132,8 @@ router.post("/login", async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
+        hasPassword: user.passwordHash !== null,
+        hasGoogle: user.googleId !== null,
       },
       sessionId: token_data.id,
     });
@@ -190,8 +192,11 @@ router.post("/refresh", async (req, res) => {
       select: {
         id: true,
         email: true,
+        passwordHash: true,
+        googleId: true,
       },
     });
+
     if (!user) {
       res.status(401).json({
         error: "User not found",
@@ -203,7 +208,12 @@ router.post("/refresh", async (req, res) => {
 
     res.json({
       accessToken,
-      user,
+      user: {
+        id: user.id,
+        email: user.email,
+        hasPassword: user.passwordHash !== null,
+        hasGoogle: user.googleId !== null,
+      },
       sessionId: refreshToken.id,
     });
   } catch (error) {
@@ -381,6 +391,81 @@ router.get("/google/callback", async (req, res) => {
 
     res.status(500).json({
       error: "Google OAuth failed",
+    });
+  }
+});
+
+router.post("/change-password", requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const parsed = changePasswordSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues,
+      });
+      return;
+    }
+
+    const { currentPassword, newPassword } = parsed.data;
+
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      res.status(400).json({
+        error: "New password must be at least 8 characters",
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({
+        error: "User not found",
+      });
+      return;
+    }
+
+    // Existing password account
+    if (user.passwordHash) {
+      if (typeof currentPassword !== "string") {
+        res.status(400).json({
+          error: "Current password is required",
+        });
+        return;
+      }
+
+      const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+
+      if (!valid) {
+        res.status(401).json({
+          error: "Current password is incorrect",
+        });
+        return;
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await prisma.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        passwordHash,
+      },
+    });
+
+    res.json({
+      message: "Password updated successfully",
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      error: "Internal server error",
     });
   }
 });

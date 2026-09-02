@@ -5,6 +5,8 @@ import { refresh } from "../api/auth";
 interface User {
     id: string;
     email: string;
+    hasPassword: boolean;
+    hasGoogle: boolean;
 }
 
 interface AuthContextType {

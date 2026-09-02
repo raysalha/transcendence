@@ -26,10 +26,9 @@ export default function Register() {
             if (password !== confPassword)
                 throw new Error("Passwords do not match");
 
-            const result = await register({ email, password });
-            console.log(result);
-            // Go somewhere after successful login
-            navigate("/");
+            await register({ email, password });
+
+            navigate("/login");
         } catch (error) {
             setError(
                 error instanceof Error ? error.message : "Something went wrong"
