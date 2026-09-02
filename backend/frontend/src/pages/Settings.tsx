@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { deleteSession, getSessions, logout, Session } from "../api/auth";
+import { deleteSession, getSessions, logout, Session, setupTwoFactor, verifyTwoFactor } from "../api/auth";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { QRCodeSVG } from "qrcode.react";
@@ -10,18 +10,13 @@ export default function Settings() {
     const navigate = useNavigate();
     const [sessions, setSessions] = useState<Session[]>([]);
 
-    const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+    // const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
     const [twoFactorUri, setTwoFactorUri] = useState<string | null>(null);
     const [twoFactorCode, setTwoFactorCode] = useState("");
 
     const SetupTwoFactor = async () => {
         try {
-            const data = await apiFetch("/auth/2fa/setup", {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${auth.accessToken}`,
-                },
-            });
+            const data = await setupTwoFactor(auth.accessToken);
 
             setTwoFactorUri(data.uri);
         } catch (error) {
@@ -31,17 +26,9 @@ export default function Settings() {
 
     const VerifyTwoFactor = async () => {
         try {
-            await apiFetch("/auth/2fa/verify-setup", {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${auth.accessToken}`,
-                },
-                body: JSON.stringify({
-                    code: twoFactorCode,
-                }),
-            });
+            await verifyTwoFactor(auth.accessToken, twoFactorCode)
 
-            setTwoFactorEnabled(true);
+            auth.toggle_2fa(true);
             setTwoFactorUri(null);
             setTwoFactorCode("");
         } catch (error) {
@@ -104,11 +91,11 @@ export default function Settings() {
             <div>
                 <h3>Two-factor authentication</h3>
 
-                {!twoFactorEnabled && !twoFactorUri && (
+                {!auth.user?.twoFactorEnabled && !twoFactorUri && (
                     <button onClick={SetupTwoFactor}>Enable 2FA</button>
                 )}
 
-                {twoFactorUri && !twoFactorEnabled && (
+                {twoFactorUri && !auth.user?.twoFactorEnabled && (
                     <div>
                         <p>Scan this QR code with your authenticator app.</p>
 
@@ -129,7 +116,7 @@ export default function Settings() {
                     </div>
                 )}
 
-                {twoFactorEnabled && <p>✓ 2FA is enabled</p>}
+                {auth.user?.twoFactorEnabled && <p>✓ 2FA is enabled</p>}
             </div>
         </>
     );

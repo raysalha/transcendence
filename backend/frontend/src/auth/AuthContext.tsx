@@ -6,7 +6,6 @@ interface User {
     id: string;
     email: string;
     twoFactorEnabled: boolean;
-    twoFactorUri: string | null;
 }
 
 interface AuthContextType {
@@ -19,7 +18,7 @@ interface AuthContextType {
 
     logout: () => void;
 
-    setup_2fa: (uri: string) => void;
+    toggle_2fa: (val: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -31,7 +30,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [sessionId, setsessionId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-    const [twoFactorUri, setTwoFactorUri] = useState<string | null>(null);
 
     useEffect(() => {
         if (localStorage.getItem("hasSession") !== "true") {
@@ -65,8 +63,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem("hasSession");
     }
 
-    function setup_2fa(uri: string) {
-        setTwoFactorUri(uri);
+    function toggle_2fa(val : boolean) {
+        setTwoFactorEnabled(val);
     }
 
     return (
@@ -78,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 loading,
                 login,
                 logout,
-                setup_2fa,
+                toggle_2fa,
             }}
         >
             {children}
