@@ -7,6 +7,8 @@ import { generateRefreshToken, hashRefreshToken } from "../utils/refresh.js";
 import { AuthenticatedRequest, requireAuth } from "../middleware/auth.js";
 import { googleOAuth2Client } from "../auth/google.js";
 import { google } from "googleapis";
+import { createTotpSecret, createTotpUri } from "../auth/totp.js";
+import { verify } from "otplib";
 
 const router = Router();
 
@@ -105,8 +107,8 @@ router.post("/login", async (req, res) => {
     const expiresAt = getRefreshExpiration();
 
     const label = typeof req.body.sessionLabel === "string"
-      ? req.body.sessionLabel.trim().slice(0, 100)
-      : null;
+        ? req.body.sessionLabel.trim().slice(0, 100)
+        : null;
 
     const token_data = await prisma.refreshToken.create({
       data: {
@@ -117,7 +119,7 @@ router.post("/login", async (req, res) => {
       },
       select: {
         id: true,
-      }
+      },
     });
 
     res.cookie("refreshToken", refreshToken, {
@@ -252,30 +254,30 @@ router.get("/sessions", requireAuth, async (req: AuthenticatedRequest, res) => {
   res.json(sessions);
 });
 
-router.delete("/sessions/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
-  const result = await prisma.refreshToken.deleteMany({
-    where: {
-      id: req.params.id,
-      userId: req.userId,
-    },
-  });
+router.delete(
+  "/sessions/:id",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const result = await prisma.refreshToken.deleteMany({
+      where: {
+        id: req.params.id,
+        userId: req.userId,
+      },
+    });
 
-  if (result.count === 0) {
-    res.sendStatus(404);
-    return;
+    if (result.count === 0) {
+      res.sendStatus(404);
+      return;
+    }
+
+    res.sendStatus(204);
   }
-
-  res.sendStatus(204);
-});
+);
 
 router.get("/google", (req, res) => {
   const url = googleOAuth2Client.generateAuthUrl({
     access_type: "offline",
-    scope: [
-      "openid",
-      "email",
-      "profile",
-    ],
+    scope: ["openid", "email", "profile"],
   });
 
   res.redirect(url);
@@ -384,5 +386,121 @@ router.get("/google/callback", async (req, res) => {
     });
   }
 });
+
+router.post(
+  "/2fa/setup",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    // ...
+    const secret = createTotpSecret();
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+      select: {
+        email: true,
+        twoFactorEnabled: true,
+      },
+    });
+
+    if (!user) {
+      res.sendStatus(404);
+      return;
+    }
+
+    if (user.twoFactorEnabled) {
+      res.status(400).json({
+        error: "2FA is already enabled",
+      });
+      return;
+    }
+
+    const uri = createTotpUri(secret, user.email);
+
+    await prisma.user.update({
+      where: {
+        id: req.userId,
+      },
+      data: {
+        twoFactorSecret: secret,
+        twoFactorEnabled: false,
+      },
+    });
+
+    res.json({
+      uri,
+    });
+  }
+);
+
+router.post(
+  "/2fa/verify-setup",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const { code } = req.body;
+
+    if (!code) {
+      res.status(400).json({
+        error: "2FA code is required",
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+      select: {
+        twoFactorSecret: true,
+        twoFactorEnabled: true,
+      },
+    });
+
+    if (!user) {
+      res.sendStatus(404);
+      return;
+    }
+
+    if (!user.twoFactorSecret) {
+      res.status(400).json({
+        error: "2FA setup has not been started",
+      });
+      return;
+    }
+
+    if (user.twoFactorEnabled) {
+      res.status(400).json({
+        error: "2FA is already enabled",
+      });
+      return;
+    }
+
+    const result = await verify({
+      secret: user.twoFactorSecret,
+      token: code,
+    });
+
+    if (!result.valid) {
+      res.status(400).json({
+        error: "Invalid 2FA code",
+      });
+      return;
+    }
+
+    await prisma.user.update({
+      where: {
+        id: req.userId,
+      },
+      data: {
+        twoFactorEnabled: true,
+      },
+    });
+
+    res.json({
+      message: "2FA enabled successfully",
+    });
+  }
+);
 
 export default router;

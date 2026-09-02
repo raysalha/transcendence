@@ -28,7 +28,6 @@ export async function refresh() {
     return await apiFetch("/auth/refresh", {
         method: "POST",
     });
-
 }
 
 export async function logout() {
@@ -58,5 +57,26 @@ export async function deleteSession(id: string, accessToken: string) {
         headers: {
             Authorization: `Bearer ${accessToken}`,
         },
+    });
+}
+
+export async function setupTwoFactor(accessToken: string | null) {
+    return apiFetch("/auth/2fa/setup", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+        },
+    });
+}
+
+export async function verifyTwoFactor(accessToken: string | null, twoFactorCode: string) {
+    return apiFetch("/auth/2fa/verify-setup", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+            code: twoFactorCode,
+        }),
     });
 }
