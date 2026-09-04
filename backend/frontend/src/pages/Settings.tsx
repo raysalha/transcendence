@@ -43,6 +43,22 @@ export default function Settings() {
                             </button>
 
                             <button
+                                onClick={() => navigate("/settings/2fa")}
+                                className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-zinc-800/60"
+                            >
+                                <div>
+                                    <p className="font-medium">
+                                        2FA
+                                    </p>
+                                    <p className="mt-1 text-sm text-zinc-400">
+                                        Manage 2FA setup.
+                                    </p>
+                                </div>
+
+                                <span className="text-xl text-zinc-500">→</span>
+                            </button>
+
+                            <button
                                 onClick={() => navigate("/settings/sessions")}
                                 className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-zinc-800/60"
                             >

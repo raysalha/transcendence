@@ -7,6 +7,8 @@ import { generateRefreshToken, hashRefreshToken } from "../utils/refresh.js";
 import { AuthenticatedRequest, requireAuth } from "../middleware/auth.js";
 import { googleOAuth2Client } from "../auth/google.js";
 import { google } from "googleapis";
+import { verify, generateSecret, generateURI } from "otplib";
+import QRCode from "qrcode";
 
 const router = Router();
 
@@ -99,6 +101,24 @@ router.post("/login", async (req, res) => {
       return;
     }
 
+    if (user.twoFactorEnabled) {
+      const challenge = await prisma.loginChallenge.create({
+        data: {
+          userId: user.id,
+          expiresAt: new Date(
+            Date.now() + 5 * 60 * 1000,
+          ),
+        },
+      });
+
+      res.json({
+        requiresTwoFactor: true,
+        challengeId: challenge.id,
+      });
+
+      return;
+    }
+
     const accessToken = createAccessToken(user.id);
     const refreshToken = generateRefreshToken();
     const refreshHash = hashRefreshToken(refreshToken);
@@ -117,7 +137,124 @@ router.post("/login", async (req, res) => {
       },
       select: {
         id: true,
-      }
+      },
+    });
+
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      expires: expiresAt,
+    });
+
+    res.json({
+      accessToken,
+      user: {
+        id: user.id,
+        email: user.email,
+      },
+      sessionId: token_data.id,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      error: "Internal server error",
+    });
+  }
+});
+
+router.post("/login/2fa", async (req, res) => {
+  try {
+    const { challengeId, token } = req.body;
+
+    const challenge = await prisma.loginChallenge.findUnique({
+        where: {
+          id: challengeId,
+        },
+        include: {
+          user: true,
+        },
+      });
+
+    if (!challenge) {
+      res.status(401).json({
+        error: "Invalid challenge",
+      });
+      return;
+    }
+
+    if (challenge.expiresAt < new Date()) {
+      await prisma.loginChallenge.delete({
+        where: {
+          id: challenge.id,
+        },
+      });
+
+      res.status(401).json({
+        error: "Challenge expired",
+      });
+      return;
+    }
+
+    if (!challenge.user || !token) {
+      res.status(400).json({
+        error: "User and 2FA code are required",
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: challenge.user.id,
+      },
+    });
+
+    if (!user) {
+      res.status(401).json({
+        error: "Invalid login",
+      });
+      return;
+    }
+
+    if (!user.twoFactorEnabled || !user.twoFactorSecret) {
+      res.status(400).json({
+        error: "2FA is not enabled",
+      });
+      return;
+    }
+
+    const result = await verify({
+      token,
+      secret: user.twoFactorSecret,
+    });
+
+    if (!result.valid) {
+      res.status(401).json({
+        error: "Invalid code",
+      });
+      return;
+    }
+
+    const accessToken = createAccessToken(user.id);
+    const refreshToken = generateRefreshToken();
+    const refreshHash = hashRefreshToken(refreshToken);
+    const expiresAt = getRefreshExpiration();
+
+    const label = typeof req.body.sessionLabel === "string"
+        ? req.body.sessionLabel.trim().slice(0, 100)
+        : null;
+
+    const token_data = await prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: refreshHash,
+        expiresAt,
+        label,
+      },
+      select: {
+        id: true,
+      },
     });
 
     res.cookie("refreshToken", refreshToken, {
@@ -281,11 +418,7 @@ router.delete("/sessions/:id", requireAuth, async (req: AuthenticatedRequest, re
 router.get("/google", (req, res) => {
   const url = googleOAuth2Client.generateAuthUrl({
     access_type: "offline",
-    scope: [
-      "openid",
-      "email",
-      "profile",
-    ],
+    scope: ["openid", "email", "profile"],
   });
 
   res.redirect(url);
@@ -474,5 +607,82 @@ router.post("/change-password", requireAuth, async (req: AuthenticatedRequest, r
       });
     }
 });
+
+router.post(
+  "/2fa/setup",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+      select: {
+        email: true,
+        twoFactorEnabled: true,
+      },
+    });
+
+    if (!user) {
+      res.sendStatus(404);
+      return;
+    }
+
+    if (user.twoFactorEnabled) {
+      res.status(400).json({
+        error: "2FA is already enabled",
+      });
+      return;
+    }
+
+    const secret = generateSecret();
+
+    const otpAuthUrl = generateURI({
+        issuer: "Todo App",
+        label: user.email,
+        secret,
+    });
+
+    const qrCode = await QRCode.toDataURL(otpAuthUrl);
+
+    res.json({
+      secret,
+      qrCode,
+    });
+  },
+);
+
+router.post(
+  "/2fa/verify",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const { token, secret } = req.body;
+
+    const result = await verify({
+        token,
+        secret,
+      });
+
+    if (!result.valid) {
+      res.status(400).json({
+        error: "Invalid 2FA code",
+      });
+      return;
+    }
+
+    await prisma.user.update({
+      where: {
+        id: req.userId,
+      },
+      data: {
+        twoFactorEnabled: true,
+        twoFactorSecret: secret,
+      },
+    });
+
+    res.json({
+      success: true,
+    });
+  },
+);
 
 export default router;

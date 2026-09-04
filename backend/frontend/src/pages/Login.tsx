@@ -26,6 +26,16 @@ export default function Login() {
         try {
             const result = await login({ email, password });
             auth.login(result.accessToken, result.sessionId, result.user);
+
+            if (result.requiresTwoFactor) {
+                navigate("/login/2fa", {
+                    state: {
+                        challengeId: result.challengeId,
+                    },
+                });
+                return;
+            }
+
             navigate("/");
         } catch (error) {
             setError(

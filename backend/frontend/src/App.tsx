@@ -7,6 +7,8 @@ import Sessions from "./pages/Sessions";
 import OAuthSuccess from "./pages/OAuthSuccess";
 import ChangePassword from "./pages/ChangePassword";
 import Settings from "./pages/Settings";
+import Setup2FA from "./pages/2FASetup";
+import Login2FA from "./pages/Login2FA";
 
 function App() {
     return (
@@ -22,8 +24,10 @@ function App() {
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/login" element={<Login />} />
+                    <Route path="/login/2fa" element={<Login2FA />} />
                     <Route path="/register" element={<Register />} />
                     <Route path="/settings" element={<Settings />} />
+                    <Route path="/settings/2fa" element={<Setup2FA />} />
                     <Route path="/settings/password" element={<ChangePassword />} />
                     <Route path="/settings/sessions" element={<Sessions />} />
                     <Route path="/oauth/success" element={<OAuthSuccess />} />
