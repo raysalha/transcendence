@@ -14,6 +14,7 @@ model User {
   googleId         String?        @unique
   twoFactorEnabled Boolean        @default(false)
   twoFactorSecret  String?
+  loginChallenges LoginChallenge[]
   createdAt        DateTime       @default(now())
 
   todos        Todo[]
@@ -45,4 +46,14 @@ model RefreshToken {
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("refresh_tokens")
+}
+
+model LoginChallenge {
+  id        String   @id @default(uuid())
+  expiresAt DateTime
+  userId    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("login_challenges")
 }

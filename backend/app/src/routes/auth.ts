@@ -7,8 +7,8 @@ import { generateRefreshToken, hashRefreshToken } from "../utils/refresh.js";
 import { AuthenticatedRequest, requireAuth } from "../middleware/auth.js";
 import { googleOAuth2Client } from "../auth/google.js";
 import { google } from "googleapis";
-import { createTotpSecret, createTotpUri } from "../auth/totp.js";
-import { verify } from "otplib";
+import { verify, generateSecret, generateURI } from "otplib";
+import QRCode from "qrcode";
 
 const router = Router();
 
@@ -97,6 +97,141 @@ router.post("/login", async (req, res) => {
     if (!passwordMatches) {
       res.status(401).json({
         error: "Invalid email or password",
+      });
+      return;
+    }
+
+    if (user.twoFactorEnabled) {
+      const challenge = await prisma.loginChallenge.create({
+        data: {
+          userId: user.id,
+          expiresAt: new Date(
+            Date.now() + 5 * 60 * 1000,
+          ),
+        },
+      });
+
+      res.json({
+        requiresTwoFactor: true,
+        challengeId: challenge.id,
+      });
+
+      return;
+    }
+
+    const accessToken = createAccessToken(user.id);
+    const refreshToken = generateRefreshToken();
+    const refreshHash = hashRefreshToken(refreshToken);
+    const expiresAt = getRefreshExpiration();
+
+    const label = typeof req.body.sessionLabel === "string"
+        ? req.body.sessionLabel.trim().slice(0, 100)
+        : null;
+
+    const token_data = await prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: refreshHash,
+        expiresAt,
+        label,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      expires: expiresAt,
+    });
+
+    res.json({
+      accessToken,
+      user: {
+        id: user.id,
+        email: user.email,
+      },
+      sessionId: token_data.id,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      error: "Internal server error",
+    });
+  }
+});
+
+router.post("/login/2fa", async (req, res) => {
+  try {
+    const { challengeId, token } = req.body;
+
+    const challenge = await prisma.loginChallenge.findUnique({
+        where: {
+          id: challengeId,
+        },
+        include: {
+          user: true,
+        },
+      });
+
+    if (!challenge) {
+      res.status(401).json({
+        error: "Invalid challenge",
+      });
+      return;
+    }
+
+    if (challenge.expiresAt < new Date()) {
+      await prisma.loginChallenge.delete({
+        where: {
+          id: challenge.id,
+        },
+      });
+
+      res.status(401).json({
+        error: "Challenge expired",
+      });
+      return;
+    }
+
+    if (!challenge.user || !token) {
+      res.status(400).json({
+        error: "User and 2FA code are required",
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: challenge.user.id,
+      },
+    });
+
+    if (!user) {
+      res.status(401).json({
+        error: "Invalid login",
+      });
+      return;
+    }
+
+    if (!user.twoFactorEnabled || !user.twoFactorSecret) {
+      res.status(400).json({
+        error: "2FA is not enabled",
+      });
+      return;
+    }
+
+    const result = await verify({
+      token,
+      secret: user.twoFactorSecret,
+    });
+
+    if (!result.valid) {
+      res.status(401).json({
+        error: "Invalid code",
       });
       return;
     }
@@ -391,9 +526,6 @@ router.post(
   "/2fa/setup",
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
-    // ...
-    const secret = createTotpSecret();
-
     const user = await prisma.user.findUnique({
       where: {
         id: req.userId,
@@ -416,70 +548,33 @@ router.post(
       return;
     }
 
-    const uri = createTotpUri(secret, user.email);
+    const secret = generateSecret();
 
-    await prisma.user.update({
-      where: {
-        id: req.userId,
-      },
-      data: {
-        twoFactorSecret: secret,
-        twoFactorEnabled: false,
-      },
+    const otpAuthUrl = generateURI({
+        issuer: "Todo App",
+        label: user.email,
+        secret,
     });
+
+    const qrCode = await QRCode.toDataURL(otpAuthUrl);
 
     res.json({
-      uri,
+      secret,
+      qrCode,
     });
-  }
+  },
 );
 
 router.post(
-  "/2fa/verify-setup",
+  "/2fa/verify",
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
-    const { code } = req.body;
-
-    if (!code) {
-      res.status(400).json({
-        error: "2FA code is required",
-      });
-      return;
-    }
-
-    const user = await prisma.user.findUnique({
-      where: {
-        id: req.userId,
-      },
-      select: {
-        twoFactorSecret: true,
-        twoFactorEnabled: true,
-      },
-    });
-
-    if (!user) {
-      res.sendStatus(404);
-      return;
-    }
-
-    if (!user.twoFactorSecret) {
-      res.status(400).json({
-        error: "2FA setup has not been started",
-      });
-      return;
-    }
-
-    if (user.twoFactorEnabled) {
-      res.status(400).json({
-        error: "2FA is already enabled",
-      });
-      return;
-    }
+    const { token, secret } = req.body;
 
     const result = await verify({
-      secret: user.twoFactorSecret,
-      token: code,
-    });
+        token,
+        secret,
+      });
 
     if (!result.valid) {
       res.status(400).json({
@@ -494,13 +589,14 @@ router.post(
       },
       data: {
         twoFactorEnabled: true,
+        twoFactorSecret: secret,
       },
     });
 
     res.json({
-      message: "2FA enabled successfully",
+      success: true,
     });
-  }
+  },
 );
 
 export default router;

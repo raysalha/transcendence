@@ -60,7 +60,7 @@ export async function deleteSession(id: string, accessToken: string) {
     });
 }
 
-export async function setupTwoFactor(accessToken: string | null) {
+export async function setup2FA(accessToken: string) {
     return apiFetch("/auth/2fa/setup", {
         method: "POST",
         headers: {
@@ -69,14 +69,29 @@ export async function setupTwoFactor(accessToken: string | null) {
     });
 }
 
-export async function verifyTwoFactor(accessToken: string | null, twoFactorCode: string) {
-    return apiFetch("/auth/2fa/verify-setup", {
+export async function verify2FA(accessToken: string, secret: string, token: string) {
+    return apiFetch("/auth/2fa/verify", {
         method: "POST",
         headers: {
             Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
         },
         body: JSON.stringify({
-            code: twoFactorCode,
+            secret,
+            token,
+        }),
+    });
+}
+
+export async function login2FA(challengeId: string, token: string) {
+    return apiFetch("/auth/login/2fa", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            challengeId,
+            token,
         }),
     });
 }

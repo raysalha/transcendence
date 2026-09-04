@@ -1,40 +1,49 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { deleteSession, getSessions, logout, Session, setupTwoFactor, verifyTwoFactor } from "../api/auth";
+import { deleteSession, getSessions, logout, Session, setup2FA, verify2FA } from "../api/auth";
 import { useNavigate } from "react-router-dom";
-import { apiFetch } from "../api/client";
-import { QRCodeSVG } from "qrcode.react";
 
 export default function Settings() {
     const auth = useAuth();
     const navigate = useNavigate();
     const [sessions, setSessions] = useState<Session[]>([]);
 
-    // const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-    const [twoFactorUri, setTwoFactorUri] = useState<string | null>(null);
-    const [twoFactorCode, setTwoFactorCode] = useState("");
+    const [qrCode, setQrCode] = useState<string | null>(null);
+    const [secret, setSecret] = useState<string | null>(null);
+    const [token, setToken] = useState("");
 
-    const SetupTwoFactor = async () => {
-        try {
-            const data = await setupTwoFactor(auth.accessToken);
+    async function enable2FA() {
+        if (!auth.accessToken) return;
 
-            setTwoFactorUri(data.uri);
-        } catch (error) {
-            console.error(error);
+        const result = await setup2FA(
+            auth.accessToken,
+        );
+
+        setQrCode(result.qrCode);
+        setSecret(result.secret);
+    }
+
+    async function confirm2FA() {
+        if (!auth.accessToken || !secret) {
+            return;
         }
-    };
 
-    const VerifyTwoFactor = async () => {
         try {
-            await verifyTwoFactor(auth.accessToken, twoFactorCode)
+            await verify2FA(
+                auth.accessToken,
+                secret,
+                token,
+            );
 
-            auth.toggle_2fa(true);
-            setTwoFactorUri(null);
-            setTwoFactorCode("");
-        } catch (error) {
-            console.error(error);
+            alert("2FA enabled!");
+
+            setQrCode(null);
+            setSecret(null);
+            setToken("");
+        } catch {
+            alert("Invalid code");
         }
-    };
+    }
 
     useEffect(() => {
         if (!auth.accessToken) return;
@@ -91,32 +100,33 @@ export default function Settings() {
             <div>
                 <h3>Two-factor authentication</h3>
 
-                {!auth.user?.twoFactorEnabled && !twoFactorUri && (
-                    <button onClick={SetupTwoFactor}>Enable 2FA</button>
-                )}
+                <button onClick={enable2FA}>
+                    Enable 2FA
+                </button>
 
-                {twoFactorUri && !auth.user?.twoFactorEnabled && (
-                    <div>
-                        <p>Scan this QR code with your authenticator app.</p>
-
-                        <div className="p-4 bg-white">
-                            <QRCodeSVG value={twoFactorUri} size={200} />
-                        </div>
+                {qrCode && (
+                    <>
+                        <img
+                            src={qrCode}
+                            alt="2FA QR Code"
+                        />
 
                         <input
                             type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            placeholder="Enter 6-digit code"
-                            value={twoFactorCode}
-                            onChange={(e) => setTwoFactorCode(e.target.value)}
+                            placeholder="123456"
+                            value={token}
+                            onChange={(e) =>
+                                setToken(e.target.value)
+                            }
                         />
 
-                        <button onClick={VerifyTwoFactor}>Verify</button>
-                    </div>
+                        <button
+                            onClick={confirm2FA}
+                        >
+                            Verify
+                        </button>
+                    </>
                 )}
-
-                {auth.user?.twoFactorEnabled && <p>✓ 2FA is enabled</p>}
             </div>
         </>
     );
