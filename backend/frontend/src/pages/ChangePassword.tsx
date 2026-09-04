@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { changePassword } from "../api/auth";
+import { changePassword, logout } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router-dom";
 
@@ -14,7 +14,7 @@ export default function ChangePassword() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
-    const isGoogleOnly = !auth.user.hasPassword && auth.user.hasGoogle;
+    const isGoogleOnly = !auth.user?.hasPassword && auth.user?.hasGoogle;
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -33,19 +33,21 @@ export default function ChangePassword() {
         }
 
         try {
-            await changePassword(
+            const result = await changePassword(
                 isGoogleOnly ? undefined : currentPassword,
                 newPassword,
-                auth.accessToken ?? ""
+                auth.accessToken ?? "",
             );
 
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-
-            setSuccess("Password updated successfully");
-        } catch (error) {
-            setError("Failed to update password");
+            setSuccess(result.message);
+            await logout();
+            auth.logout();
+            navigate("/login");
+        } catch (error: any) {
+            setError(error.message);
         }
     }
 
@@ -180,3 +182,4 @@ export default function ChangePassword() {
         </div>
     );
 }
+

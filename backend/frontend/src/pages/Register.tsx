@@ -46,6 +46,16 @@ export default function Register() {
             />
 
             <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur">
+                <button
+                    type="button"
+                    onClick={() => { window.location.href = "http://localhost:3000/auth/google"; }}
+                    className="w-full rounded-lg bg-white mb-4 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-white/20 transition hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
+                >
+                    <img src="/assets/google.svg" className="absolute" /><p>Continue with Google</p>
+                </button>
+
+                <p className="text-xs text-gray-500 text-center mb-4">OR</p>
+
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <AuthInput id="name" label="Name" placeholder="Your name" />
 
