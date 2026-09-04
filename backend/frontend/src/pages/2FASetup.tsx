@@ -12,9 +12,7 @@ export default function Setup2FA() {
     async function enable2FA() {
         if (!auth.accessToken) return;
 
-        const result = await setup2FA(
-            auth.accessToken,
-        );
+        const result = await setup2FA(auth.accessToken);
 
         setQrCode(result.qrCode);
         setSecret(result.secret);
@@ -26,11 +24,7 @@ export default function Setup2FA() {
         }
 
         try {
-            await verify2FA(
-                auth.accessToken,
-                secret,
-                token,
-            );
+            await verify2FA(auth.accessToken, secret, token);
 
             alert("2FA enabled!");
 
@@ -47,34 +41,24 @@ export default function Setup2FA() {
             <div>
                 <h3>Two-factor authentication</h3>
 
-                <button onClick={enable2FA}>
-                    Enable 2FA
-                </button>
+                <button onClick={enable2FA}>Enable 2FA</button>
 
                 {qrCode && (
                     <>
-                        <img
-                            src={qrCode}
-                            alt="2FA QR Code"
-                        />
+                        <img src={qrCode} alt="2FA QR Code" />
 
                         <input
                             type="text"
                             placeholder="123456"
                             value={token}
-                            onChange={(e) =>
-                                setToken(e.target.value)
-                            }
+                            onChange={(e) => setToken(e.target.value)}
                         />
 
-                        <button
-                            onClick={confirm2FA}
-                        >
-                            Verify
-                        </button>
+                        <button onClick={confirm2FA}>Verify</button>
                     </>
                 )}
             </div>
         </>
     );
 }
+

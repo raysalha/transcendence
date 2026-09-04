@@ -28,3 +28,4 @@ export default function OAuthSuccess() {
 
     return <p>Signing you in...</p>;
 }
+

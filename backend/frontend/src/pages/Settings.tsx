@@ -47,9 +47,7 @@ export default function Settings() {
                                 className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-zinc-800/60"
                             >
                                 <div>
-                                    <p className="font-medium">
-                                        2FA
-                                    </p>
+                                    <p className="font-medium">2FA</p>
                                     <p className="mt-1 text-sm text-zinc-400">
                                         Manage 2FA setup.
                                     </p>
@@ -81,3 +79,4 @@ export default function Settings() {
         </div>
     );
 }
+

@@ -36,7 +36,7 @@ export default function ChangePassword() {
             const result = await changePassword(
                 isGoogleOnly ? undefined : currentPassword,
                 newPassword,
-                auth.accessToken ?? "",
+                auth.accessToken ?? ""
             );
 
             setCurrentPassword("");

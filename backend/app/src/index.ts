@@ -4,7 +4,6 @@ import { prisma } from "./prisma.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
-import todoRouter from "./routes/todos.js";
 
 const app = express();
 
@@ -16,7 +15,6 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
-app.use("/todos", todoRouter);
 
 app.get("/health", async (_req, res) => {
   try {

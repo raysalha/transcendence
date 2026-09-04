@@ -11,8 +11,8 @@ export const loginSchema = z.object({
 });
 
 export const changePasswordSchema = z.object({
-    currentPassword: z.string().optional(),
-    newPassword: z.string().min(8),
+  currentPassword: z.string().optional(),
+  newPassword: z.string().min(8),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
