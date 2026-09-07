@@ -17,15 +17,28 @@ router.post("/register", async (req, res) => {
       return;
     }
 
-    const { email, password } = result.data;
+    const { displayName, username, email, password } = result.data;
 
     const existingUser = await prisma.user.findUnique({
+      where: {
+        username,
+      },
+    });
+
+    const existingEmail = await prisma.user.findUnique({
       where: {
         email,
       },
     });
 
     if (existingUser) {
+      res.status(409).json({
+        error: "Username already registered",
+      });
+      return;
+    }
+
+    if (existingEmail) {
       res.status(409).json({
         error: "Email already registered",
       });
@@ -36,6 +49,8 @@ router.post("/register", async (req, res) => {
 
     const user = await prisma.user.create({
       data: {
+        displayName,
+        username,
         email,
         passwordHash,
       },

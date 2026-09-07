@@ -12,6 +12,8 @@ export default function Register() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confPassword, setConfPassword] = useState("");
+    const [displayName, setName] = useState("");
+    const [username, setUsername] = useState("");
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -26,7 +28,7 @@ export default function Register() {
             if (password !== confPassword)
                 throw new Error("Passwords do not match");
 
-            await register({ email, password });
+            await register({ displayName, username, email, password });
 
             navigate("/login");
         } catch (error) {
@@ -61,7 +63,20 @@ export default function Register() {
                 <p className="text-xs text-gray-500 text-center mb-4">OR</p>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
-                    <AuthInput id="name" label="Name" placeholder="Your name" />
+
+                    <AuthInput
+                        id="name"
+                        label="Display Name"
+                        placeholder="Display Name"
+                        onChange={(event) => setName(event.target.value)}
+                    />
+
+                    <AuthInput
+                        id="username"
+                        label="Username"
+                        placeholder="Username"
+                        onChange={(event) => setUsername(event.target.value)}
+                    />
 
                     <AuthInput
                         id="email"

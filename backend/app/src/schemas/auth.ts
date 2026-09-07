@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const registerSchema = z.object({
+  displayName: z.string().optional(),
+  username: z.string().min(1),
   email: z.email(),
   password: z.string().min(8).max(128),
 });
