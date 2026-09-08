@@ -18,11 +18,9 @@ SELECT * FROM users;
 
 ## gaming
 - board game
-- lobbies
 - host/join games
 - acheivements
 - game history
-
 
 ## mini-games
 ### 4 player

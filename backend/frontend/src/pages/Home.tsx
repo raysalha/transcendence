@@ -1,11 +1,15 @@
 import { logout } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { IRefPhaserGame, PhaserGame } from "../PhaserGame";
+import { useRef } from "react";
 
 export default function Home() {
     const auth = useAuth();
     const navigate = useNavigate();
     const isLoggedin = localStorage.getItem("hasSession");
+
+    const phaserRef = useRef<IRefPhaserGame | null>(null);
 
     async function handleLogout() {
         try {
@@ -31,6 +35,10 @@ export default function Home() {
                 ) : (
                     "Sign in"
                 )}
+
+                <div id="app">
+                    <PhaserGame ref={phaserRef} />
+                </div>
             </div>
         </>
     );

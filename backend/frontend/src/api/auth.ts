@@ -71,6 +71,24 @@ export async function setup2FA(accessToken: string) {
   })
 };
 
+export async function disable2FA(accessToken: string) {
+  return apiFetch("/auth/2fa/disable", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+};
+
+export async function check2FA(accessToken: string) {
+  return apiFetch("/auth/2fa/isenabled", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+};
+
 export async function changePassword(currentPassword: string | undefined, newPassword: string, accessToken: string) {
   return apiFetch("/auth/change-password", {
     method: "POST",

@@ -6,6 +6,72 @@ import QRCode from "qrcode";
 
 const router = Router();
 
+router.post("/2fa/isenabled",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+      select: {
+        twoFactorEnabled: true,
+      },
+    });
+
+    if (!user) {
+      res.sendStatus(404);
+      return;
+    }
+
+
+    res.json({
+      isEnabled: user.twoFactorEnabled,
+    });
+
+  }
+)
+
+router.post("/2fa/disable",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+      select: {
+        twoFactorEnabled: true,
+      },
+    });
+
+    if (!user) {
+      res.sendStatus(404);
+      return;
+    }
+
+    if (!user.twoFactorEnabled) {
+      res.status(400).json({
+        error: "2FA is already disbled",
+      });
+      return;
+    }
+
+    await prisma.user.update({
+      where: {
+        id: req.userId,
+      },
+      data: {
+        twoFactorEnabled: false,
+        twoFactorSecret: null,
+      },
+    });
+
+    res.json({
+      success: true,
+    });
+
+  }
+)
+
 router.post(
   "/2fa/setup",
   requireAuth,
