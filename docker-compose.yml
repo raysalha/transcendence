@@ -16,11 +16,11 @@ services:
 
   backend:
     build:
-      context: ./app
+      context: ./backend
 
     volumes:
-      - ./app:/app
-      - /app/node_modules
+      - ./backend:/backend
+      - /backend/node_modules
 
     restart: unless-stopped
 
@@ -28,7 +28,7 @@ services:
       - "3000:3000"
 
     env_file:
-      - ./app/.env
+      - ./backend/.env
 
     depends_on:
       - postgres
