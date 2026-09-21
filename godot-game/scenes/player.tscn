@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://b0pexn65q0lmi"]
 
 [ext_resource type="Texture2D" uid="uid://35vhr4navqvl" path="res://assets/characters/1 Pink_Monster/Pink_Monster_Idle_4.png" id="1_g2els"]
+[ext_resource type="Script" uid="uid://dw2d703omlngo" path="res://scripts/player.gd" id="1_qhqgy"]
 [ext_resource type="Texture2D" uid="uid://ba4yjcrcjvmof" path="res://assets/characters/1 Pink_Monster/Pink_Monster_Walk_6.png" id="2_qhqgy"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_dqkch"]
@@ -86,10 +87,8 @@ animations = [{
 "speed": 8.0
 }]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_p7v7m"]
-size = Vector2(8, 14)
-
-[node name="Player" type="CharacterBody2D" unique_id=1406250601]
+[node name="Player" type="Node2D" unique_id=1921436140]
+script = ExtResource("1_qhqgy")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=267296135]
 texture_filter = 1
@@ -97,7 +96,3 @@ scale = Vector2(0.5, 0.5)
 sprite_frames = SubResource("SpriteFrames_f2pal")
 animation = &"idle"
 autoplay = "idle"
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2117631700]
-position = Vector2(-0.275, 1)
-shape = SubResource("RectangleShape2D_p7v7m")

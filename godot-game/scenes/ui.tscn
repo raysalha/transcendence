@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://bkvsr4yeilf2j"]
+
+[ext_resource type="Script" uid="uid://bkt1lsxtk40bo" path="res://scripts/ui.gd" id="1_nt7q6"]
+
+[node name="UI" type="CanvasLayer" unique_id=129004307]
+script = ExtResource("1_nt7q6")
+
+[node name="TurnLabel" type="Label" parent="." unique_id=2116571759]
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="DiceButton" type="Button" parent="." unique_id=1930592562]
+offset_left = 187.0
+offset_top = 140.0
+offset_right = 262.0
+offset_bottom = 171.0
+text = "Roll Dice"
+
+[node name="DiceResult" type="Label" parent="." unique_id=1251295773]
+offset_left = 102.0
+offset_top = 280.0
+offset_right = 169.0
+offset_bottom = 303.0
+text = "Roll: -"
+
+[connection signal="pressed" from="DiceButton" to="." method="_on_dice_button_pressed"]
