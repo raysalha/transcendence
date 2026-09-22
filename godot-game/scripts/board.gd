@@ -7,7 +7,7 @@ var spaces: Array = []
 
 
 func _ready():
-	load_map("res://maps/map0.json")
+	load_map("res://maps/map1.json")
 	queue_redraw()
 
 
@@ -52,12 +52,7 @@ func _draw():
 			if next_space != null:
 				var end := get_space_position(next_space)
 
-				draw_line(
-					start,
-					end,
-					Color.WHITE,
-					20.0
-				)
+				draw_line(start, end, Color.WHITE, 20.0)
 
 	# Draw spaces
 	for space in spaces:
@@ -68,6 +63,7 @@ func _draw():
 		if space["type"] == "red":
 			color = Color(1.0, 0.25, 0.25)
 
+		draw_circle(pos, 35.0, Color.WHITE, false, 10.0)
 		draw_circle(pos, 35.0, color)
 
 
