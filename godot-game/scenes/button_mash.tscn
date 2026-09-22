@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://bq051k1nkuesp"]
+
+[ext_resource type="PackedScene" uid="uid://b0pexn65q0lmi" path="res://scenes/player.tscn" id="1_2negm"]
+[ext_resource type="Script" uid="uid://bviw5lvtm4poe" path="res://scripts/button_mash.gd" id="1_wtq5c"]
+
+[node name="Button_Mash" type="Node2D" unique_id=395884195]
+script = ExtResource("1_wtq5c")
+
+[node name="Player" parent="." unique_id=1406250601 instance=ExtResource("1_2negm")]
+
+[node name="Timer" type="Timer" parent="." unique_id=1978115789]
+one_shot = true
+
+[node name="NextButton" type="Label" parent="." unique_id=2119723611]
+offset_left = 560.0
+offset_top = 301.0
+offset_right = 600.0
+offset_bottom = 324.0
+text = "lol"
