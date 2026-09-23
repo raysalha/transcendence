@@ -5,22 +5,155 @@
 [node name="UI" type="CanvasLayer" unique_id=129004307]
 script = ExtResource("1_nt7q6")
 
-[node name="TurnLabel" type="Label" parent="." unique_id=2116571759]
-offset_right = 40.0
-offset_bottom = 23.0
+[node name="TopBar" type="Panel" parent="." unique_id=99078966]
+offset_right = 1152.0
+offset_bottom = 40.0
 
-[node name="DiceButton" type="Button" parent="." unique_id=1930592562]
-offset_left = 187.0
-offset_top = 140.0
-offset_right = 262.0
-offset_bottom = 171.0
+[node name="MarginContainer" type="MarginContainer" parent="TopBar" unique_id=2142284625]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="TopBar/MarginContainer" unique_id=1196329040]
+layout_mode = 2
+theme_override_constants/separation = 50
+
+[node name="TurnLabel" type="Label" parent="TopBar/MarginContainer/HBoxContainer" unique_id=2116571759]
+layout_mode = 2
+text = "Player #'s Turn"
+
+[node name="DiceButton" type="Button" parent="TopBar/MarginContainer/HBoxContainer" unique_id=1930592562]
+layout_mode = 2
 text = "Roll Dice"
 
-[node name="DiceResult" type="Label" parent="." unique_id=1251295773]
-offset_left = 102.0
-offset_top = 280.0
-offset_right = 169.0
-offset_bottom = 303.0
+[node name="DiceResult" type="Label" parent="TopBar/MarginContainer/HBoxContainer" unique_id=1251295773]
+layout_mode = 2
 text = "Roll: -"
 
-[connection signal="pressed" from="DiceButton" to="." method="_on_dice_button_pressed"]
+[node name="PlayersPanel" type="Panel" parent="." unique_id=1284083365]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel" unique_id=1595638143]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -332.0
+offset_right = 180.0
+grow_vertical = 0
+
+[node name="PlayerCard1" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=361378116]
+custom_minimum_size = Vector2(180, 80)
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard1" unique_id=50486354]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1691125892]
+layout_mode = 2
+text = "● PLAYER 1"
+
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1977177183]
+layout_mode = 2
+text = "Coins: 0"
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=311456112]
+layout_mode = 2
+text = "Stars: 0"
+
+[node name="PlayerCard2" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=8378411]
+custom_minimum_size = Vector2(180, 80)
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2" unique_id=1973172426]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=670240623]
+layout_mode = 2
+text = "● PLAYER 2"
+
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1131596672]
+layout_mode = 2
+text = "Coins: 0"
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1858999570]
+layout_mode = 2
+text = "Stars: 0"
+
+[node name="PlayerCard3" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1105633303]
+custom_minimum_size = Vector2(180, 80)
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3" unique_id=1108962456]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=658979267]
+layout_mode = 2
+text = "● PLAYER 3"
+
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=535924916]
+layout_mode = 2
+text = "Coins: 0"
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=1896076869]
+layout_mode = 2
+text = "Stars: 0"
+
+[node name="PlayerCard4" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1081453800]
+custom_minimum_size = Vector2(180, 80)
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4" unique_id=98739705]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1145654952]
+layout_mode = 2
+text = "● PLAYER 4"
+
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1622114259]
+layout_mode = 2
+text = "Coins: 0"
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=2091435457]
+layout_mode = 2
+text = "Stars: 0"
+
+[node name="EventMessage" type="Panel" parent="." unique_id=1201973255]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -60.0
+offset_right = 120.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Label" type="Label" parent="EventMessage" unique_id=615965501]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -11.5
+offset_right = 20.0
+offset_bottom = 11.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[connection signal="pressed" from="TopBar/MarginContainer/HBoxContainer/DiceButton" to="." method="_on_dice_button_pressed"]
