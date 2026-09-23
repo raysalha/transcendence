@@ -1,10 +1,15 @@
 extends CanvasLayer
 
 signal dice_pressed
+signal restart_pressed
 
 
 func _on_dice_button_pressed():
 	dice_pressed.emit()
+
+
+func _on_restart_button_pressed() -> void:
+	restart_pressed.emit()
 
 
 func set_dice_result(result: int):
@@ -64,6 +69,49 @@ func highlight_player(player_number: int):
 			card.modulate = Color(1.0, 1.0, 0.6)
 		else:
 			card.modulate = Color.WHITE
+
+
+func set_game_turn(current: int, maximum: int):
+	$TopBar/MarginContainer/HBoxContainer/GameTurnLabel.text = \
+		"Turn " + str(current) + " / " + str(maximum)
+
+
+func show_game_over(players: Array):
+	var panel = $GameOverPanel
+	var results = panel.get_node("CenterContainer/Panel/VBoxContainer/ResultsLabel")
+	var sorted_players = players.duplicate()
+	var text := ""
+
+	sorted_players.sort_custom(
+		func(a, b):
+			if a.stars != b.stars:
+				return a.stars > b.stars
+
+			return a.coins > b.coins
+	)
+
+	for i in range(sorted_players.size()):
+		var player = sorted_players[i]
+
+		text += (
+			str(i + 1) +
+			". Player " +
+			str(player.player_number) +
+			"    " +
+			"Stars: " +
+			str(player.stars) +
+			"    " +
+			"Coins: " +
+			str(player.coins) +
+			"\n"
+		)
+
+	results.text = text
+	panel.visible = true
+
+
+func hide_game_over():
+	$GameOverPanel.visible = false
 
 
 func set_dice_enabled(enabled: bool):

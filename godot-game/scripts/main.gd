@@ -1,18 +1,22 @@
 extends Node2D
 
-var players: Array = []
+const STAR_COST := 20
 
+var players: Array = []
 var current_player := 0
 var dice_roll := 0
 var turn_in_progress := false
 var waiting_for_path := false
 var selected_path: int = -1
 var star_space_id := 4
-const STAR_COST := 20
+var current_turn := 1
+var max_turns := 1
+var game_over := false
 
 var path_arrow_scene = preload("res://scenes/path_arrow.tscn")
 
 @onready var board = $Board
+@onready var camera: Camera2D = $Camera2D
 @onready var ui = $UI
 
 
@@ -22,6 +26,7 @@ func _ready():
 	create_players()
 	update_turn_ui()
 	update_hud()
+	update_game_turn_ui()
 
 
 func update_hud():
@@ -106,11 +111,13 @@ func move_player_steps(player, steps: int):
 			return
 
 		var target_position = board.get_space_position(next_space)
+		focus_on_player(player)
 
 		await player.move_to_space(target_position)
 
 		player.space_id = next_space_id
 		update_player_positions()
+		focus_on_player(player)
 
 		# Small pause between spaces
 		await get_tree().create_timer(0.1).timeout
@@ -220,7 +227,6 @@ func star_space_event(player):
 		)
 
 		ui.show_event_message(message)
-
 		await get_tree().create_timer(1.5).timeout
 		ui.hide_event_message()
 
@@ -236,11 +242,8 @@ func star_space_event(player):
 	)
 
 	ui.show_event_message(message)
-
 	update_hud()
-
 	await get_tree().create_timer(1.5).timeout
-
 	ui.hide_event_message()
 
 	move_star()
@@ -340,9 +343,39 @@ func roll_dice():
 
 
 func end_turn():
-	current_player = (current_player + 1) % players.size()
+	current_player += 1
+
+	if current_player >= players.size():
+		current_player = 0
+		current_turn += 1
+		#update_game_turn_ui()
+		if current_turn > max_turns:
+			end_game()
+			return
+
 	dice_roll = 0
 	update_turn_ui()
+
+
+func end_game():
+	game_over = true
+	turn_in_progress = false
+	ui.set_dice_enabled(false)
+	ui.show_game_over(players)
+
+
+func get_winner():
+	var winner = players[0]
+
+	for player in players:
+		if player.stars > winner.stars:
+			winner = player
+
+		elif player.stars == winner.stars:
+			if player.coins > winner.coins:
+				winner = player
+
+	return winner
 
 
 func update_turn_ui():
@@ -353,13 +386,23 @@ func update_turn_ui():
 func _on_ui_dice_pressed():
 	if turn_in_progress:
 		return
+
+	if game_over:
+		return
+
 	turn_in_progress = true
 	ui.set_dice_enabled(false)
 	roll_dice()
 	await get_tree().create_timer(0.5).timeout
 	await move_current_player()
-	turn_in_progress = false
-	ui.set_dice_enabled(true)
+
+	if not game_over:
+		turn_in_progress = false
+		ui.set_dice_enabled(true)
+
+
+func _on_ui_restart_pressed():
+	get_tree().reload_current_scene()
 
 
 func show_path_choices(space: Dictionary) -> int:
@@ -420,3 +463,12 @@ func _on_path_selected(space_id: int):
 func wait_for_path_selection():
 	while selected_path == -1:
 		await get_tree().process_frame
+
+
+func update_game_turn_ui():
+	ui.set_game_turn(current_turn, max_turns)
+
+
+func focus_on_player(player):
+	var tween := create_tween()
+	tween.tween_property(camera, "position", player.position, 0.25)
