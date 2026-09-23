@@ -16,5 +16,5 @@ position_smoothing_enabled = true
 
 [node name="UI" parent="." unique_id=150300144 instance=ExtResource("3_sugp2")]
 
-[connection signal="dice_pressed" from="UI" to="." method="_on_ui_dice_pressed"]
-[connection signal="restart_pressed" from="UI" to="." method="_on_ui_restart_pressed"]
+[connection signal="dice_pressed" from="UI" to="." method="_on_dice_pressed"]
+[connection signal="restart_pressed" from="UI" to="." method="_on_restart_pressed"]
