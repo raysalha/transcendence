@@ -17,29 +17,29 @@ func set_dice_result(result: int):
 		"Roll: " + str(result)
 
 
-func set_turn(player_number: int):
+func set_turn(player_number: int, player_name: String):
 	$TopBar/MarginContainer/HBoxContainer/TurnLabel.text = \
-		"Player " + str(player_number) + "'s Turn"
+		player_name + "'s Turn"
 
 	highlight_player(player_number)
 
 
 func update_player(
 	player_number: int,
+	player_name: String,
 	coins: int,
 	stars: int,
 	player_color: Color
 ):
 	var card = get_node(
-		"PlayersPanel/VBoxContainer/PlayerCard" +
-		str(player_number)
+		"PlayersPanel/VBoxContainer/PlayerCard" + str(player_number)
 	)
 
 	var name_label = card.get_node("VBoxContainer/NameLabel")
 	var coins_label = card.get_node("VBoxContainer/CoinsLabel")
 	var stars_label = card.get_node("VBoxContainer/StarsLabel")
 
-	name_label.text = "● PLAYER " + str(player_number)
+	name_label.text = "● " + player_name
 	name_label.modulate = player_color
 
 	coins_label.text = "Coins: " + str(coins)
@@ -52,6 +52,7 @@ func update_players(players: Array):
 
 		update_player(
 			i + 1,
+			player.player_name,
 			player.coins,
 			player.stars,
 			player.player_color

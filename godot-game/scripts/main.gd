@@ -13,7 +13,21 @@ func _ready():
 
 	game_manager = preload("res://scripts/game_manager.gd").new()
 	add_child(game_manager)
-	game_manager.create_players(self)
+	var player_types = get_tree().get_meta(
+		"player_types",
+		[false, true, true, true]
+	)
+
+	var player_names = get_tree().get_meta(
+		"player_names",
+		["Player 1", "Player 2", "Player 3", "Player 4"]
+	)
+
+	game_manager.create_players(
+		self,
+		player_types,
+		player_names
+	)
 
 	turn_controller = preload("res://scripts/turn_controller.gd").new()
 	add_child(turn_controller)
@@ -35,14 +49,15 @@ func _ready():
 	update_hud()
 
 	_on_turn_changed(1)
-	_on_game_turn_changed(
-		game_manager.current_turn,
-		game_manager.max_turns
-	)
+	_on_game_turn_changed(game_manager.current_turn, game_manager.max_turns)
+
+	await get_tree().process_frame
+	turn_controller.start_next_turn()
 
 
 func _on_turn_changed(player_number: int):
-	ui.set_turn(player_number)
+	var player = game_manager.players[player_number - 1]
+	ui.set_turn(player_number, player.player_name)
 
 
 func _on_game_turn_changed(current: int, maximum: int):

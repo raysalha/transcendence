@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://dxqy3sfjxu4he"]
+
+[ext_resource type="Script" uid="uid://k5fdfm48ppqt" path="res://scripts/setup.gd" id="1_krdnw"]
+
+[node name="Setup" type="Control" unique_id=938930744]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_krdnw")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=334786427]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -53.0
+offset_top = -169.0
+offset_right = 53.0
+offset_bottom = 169.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OptionButton1" type="OptionButton" parent="VBoxContainer" unique_id=57257875]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="LineEdit1" type="LineEdit" parent="VBoxContainer" unique_id=91939342]
+layout_mode = 2
+placeholder_text = "Player 1"
+
+[node name="OptionButton2" type="OptionButton" parent="VBoxContainer" unique_id=656239008]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="LineEdit2" type="LineEdit" parent="VBoxContainer" unique_id=1320398800]
+layout_mode = 2
+placeholder_text = "Player 2"
+
+[node name="OptionButton3" type="OptionButton" parent="VBoxContainer" unique_id=833266660]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="LineEdit3" type="LineEdit" parent="VBoxContainer" unique_id=690009474]
+layout_mode = 2
+placeholder_text = "Player 3"
+
+[node name="OptionButton4" type="OptionButton" parent="VBoxContainer" unique_id=260841766]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="LineEdit4" type="LineEdit" parent="VBoxContainer" unique_id=1897161079]
+layout_mode = 2
+placeholder_text = "Player 4"
+
+[node name="StartButton" type="Button" parent="VBoxContainer" unique_id=2031364961]
+layout_mode = 2
+text = "START GAME"
+
+[connection signal="pressed" from="VBoxContainer/StartButton" to="." method="_on_start_button_pressed"]

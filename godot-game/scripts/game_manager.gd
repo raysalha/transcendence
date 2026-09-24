@@ -23,7 +23,7 @@ var game_over_state := false
 var star_space_id := 4
 
 
-func create_players(parent: Node):
+func create_players(parent: Node, player_types: Array, player_names: Array):
 	var colors = [
 		Color.YELLOW,
 		Color.RED,
@@ -38,9 +38,12 @@ func create_players(parent: Node):
 
 		player.player_color = colors[i]
 		player.player_number = i + 1
-		player.is_bot = i != 0
+		player.is_bot = player_types[i]
+		player.player_name = player_names[i]
 		parent.add_child(player)
 		player.space_id = 0
+		player.setup()
+		player.queue_redraw()
 
 		players.append(player)
 
