@@ -26,14 +26,47 @@ func take_turn():
 	if game_manager.game_over_state:
 		return
 
+	var player = game_manager.players[game_manager.current_player]
 	game_manager.start_turn()
 	dice_enabled_changed.emit(false)
+
+	if player.is_bot:
+		await take_bot_turn()
+	else:
+		await take_human_turn()
+
+
+func take_human_turn():
 	game_manager.roll_dice()
 	await get_tree().create_timer(0.5).timeout
 	await move_current_player()
 
 	if not game_manager.game_over_state:
 		game_manager.end_turn()
+		await start_next_turn()
+
+
+func take_bot_turn():
+	await get_tree().create_timer(0.75).timeout
+	game_manager.roll_dice()
+	await get_tree().create_timer(0.5).timeout
+	await move_current_player()
+
+	if not game_manager.game_over_state:
+		game_manager.end_turn()
+		await get_tree().create_timer(0.5).timeout
+		await start_next_turn()
+
+
+func start_next_turn():
+	if game_manager.game_over_state:
+		return
+
+	var player = game_manager.players[game_manager.current_player]
+
+	if player.is_bot:
+		await take_turn()
+	else:
 		dice_enabled_changed.emit(true)
 
 
@@ -62,7 +95,13 @@ func move_player_steps(player, steps: int):
 		if next_ids.size() == 1:
 			next_space_id = next_ids[0]
 		else:
-			next_space_id = await show_path_choices(current_space)
+			var player_is_bot = player.is_bot
+
+			if player_is_bot:
+				next_space_id = await choose_bot_path(next_ids)
+			else:
+				next_space_id = await show_path_choices(current_space)
+
 			if next_space_id == -1:
 				return
 
@@ -77,6 +116,11 @@ func move_player_steps(player, steps: int):
 		update_player_positions()
 		focus_on_player(player)
 		await get_tree().create_timer(0.1).timeout
+
+
+func choose_bot_path(next_ids: Array) -> int:
+	await get_tree().create_timer(0.4).timeout
+	return next_ids.pick_random()
 
 
 func show_path_choices(space: Dictionary) -> int:
@@ -187,7 +231,7 @@ func star_space_event(player):
 func blue_space_event(player):
 	game_manager.add_coins(player, 3)
 
-	var message = ("Player " + str(player.player_number) +  " gained 3 coins!")
+	var message = ("Player " + str(player.player_number) + " gained 3 coins!")
 
 	event_message.emit(message)
 	await get_tree().create_timer(1.5).timeout

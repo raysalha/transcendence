@@ -2,6 +2,7 @@ extends Node2D
 
 @export var player_color := Color.YELLOW
 @export var player_number := 1
+@export var is_bot := false
 
 var space_id := 0
 var is_moving := false

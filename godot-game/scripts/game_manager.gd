@@ -38,6 +38,7 @@ func create_players(parent: Node):
 
 		player.player_color = colors[i]
 		player.player_number = i + 1
+		player.is_bot = i != 0
 		parent.add_child(player)
 		player.space_id = 0
 
