@@ -6,6 +6,9 @@ signal buy_mushroom_pressed
 signal leave_shop_pressed
 signal buy_star_pressed
 signal leave_star_pressed
+signal use_item_pressed
+signal use_mushroom_pressed
+signal close_item_menu_pressed
 
 
 func _on_dice_button_pressed():
@@ -160,7 +163,7 @@ func show_shop(coins: int):
 	$ShopPanel/VBoxContainer/CoinsLabel.text = \
 		"Coins: " + str(coins)
 
-	$ShopPanel/VBoxContainer/MushroomButton.disabled = coins < 5
+	$ShopPanel/VBoxContainer/BuyMushroomButton.disabled = coins < 5
 
 
 func hide_shop():
@@ -177,7 +180,7 @@ func hide_star_menu():
 	$StarPanel.visible = false
 
 
-func _on_mushroom_button_pressed():
+func _on_buy_mushroom_button_pressed():
 	buy_mushroom_pressed.emit()
 
 
@@ -191,3 +194,34 @@ func _on_buy_star_button_pressed():
 
 func _on_star_leave_button_pressed():
 	leave_star_pressed.emit()
+
+
+func show_item_menu(items: Array):
+	var panel = $ItemPanel
+	var container = panel.get_node("VBoxContainer")
+	var mushroom_button = container.get_node("MushroomButton")
+
+	panel.visible = true
+
+	mushroom_button.visible = items.has("mushroom")
+	mushroom_button.disabled = not items.has("mushroom")
+
+
+func hide_item_menu():
+	$ItemPanel.visible = false
+
+
+func _on_use_item_button_pressed():
+	use_item_pressed.emit()
+
+
+func _on_mushroom_button_pressed():
+	use_mushroom_pressed.emit()
+
+
+func _on_close_button_pressed():
+	close_item_menu_pressed.emit()
+
+
+func set_use_item_enabled(enabled: bool):
+	$TopBar/MarginContainer/HBoxContainer/UseItemButton.disabled = not enabled

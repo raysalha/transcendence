@@ -75,10 +75,7 @@ func end_turn():
 		current_player = 0
 		current_turn += 1
 
-		game_turn_changed.emit(
-			current_turn,
-			max_turns
-		)
+		game_turn_changed.emit(current_turn, max_turns)
 
 		if current_turn > max_turns:
 			finish_game()

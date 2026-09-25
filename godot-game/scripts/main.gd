@@ -20,7 +20,7 @@ func _ready():
 
 	turn_controller = preload("res://scripts/turn_controller.gd").new()
 	add_child(turn_controller)
-	turn_controller.setup(game_manager, board, camera)
+	turn_controller.setup(game_manager, board, camera, ui)
 
 	board.star_space_id = game_manager.star_space_id
 
@@ -30,23 +30,12 @@ func _ready():
 	game_manager.players_updated.connect(_on_players_updated)
 	game_manager.game_over.connect(_on_game_over)
 
-	ui.buy_mushroom_pressed.connect(turn_controller._on_buy_mushroom)
-	ui.leave_shop_pressed.connect(turn_controller._on_leave_shop)
-	ui.buy_star_pressed.connect(turn_controller._on_buy_star)
-	ui.leave_star_pressed.connect(turn_controller._on_leave_star)
-
-	turn_controller.star_menu_opened.connect(_on_star_menu_opened)
-	turn_controller.star_menu_closed.connect(_on_star_menu_closed)
-	turn_controller.shop_opened.connect(_on_shop_opened)
-	turn_controller.shop_closed.connect(_on_shop_closed)
-	turn_controller.event_message.connect(_on_event_message)
-	turn_controller.event_message_finished.connect(_on_event_message_finished)
-	turn_controller.dice_enabled_changed.connect(_on_dice_enabled_changed)
+	turn_controller.dice_enabled_changed.connect(ui.set_dice_enabled)
 
 	turn_controller.update_player_positions()
 	update_hud()
 
-	_on_turn_changed(1)
+	_on_turn_changed(game_manager.current_player + 1)
 	_on_game_turn_changed(game_manager.current_turn, game_manager.max_turns)
 
 	await get_tree().process_frame
@@ -56,6 +45,7 @@ func _ready():
 func _on_turn_changed(player_number: int):
 	var player = game_manager.players[player_number - 1]
 	ui.set_turn(player_number, player.player_name)
+	ui.set_use_item_enabled(not player.is_bot and not player.items.is_empty())
 
 
 func _on_game_turn_changed(current: int, maximum: int):
@@ -68,11 +58,14 @@ func _on_dice_rolled(_player_number: int, result: int):
 
 func _on_players_updated():
 	update_hud()
+	var player = game_manager.players[game_manager.current_player]
+	ui.set_use_item_enabled(not player.is_bot and not player.items.is_empty())
 
 
 func _on_game_over(players: Array):
 	ui.set_dice_enabled(false)
 	ui.show_game_over(players)
+
 
 func _on_dice_pressed():
 	turn_controller.take_turn()
@@ -82,33 +75,5 @@ func _on_restart_pressed():
 	get_tree().reload_current_scene()
 
 
-func _on_event_message(message: String):
-	ui.show_event_message(message)
-
-
-func _on_event_message_finished():
-	ui.hide_event_message()
-
-
-func _on_dice_enabled_changed(enabled: bool):
-	ui.set_dice_enabled(enabled)
-
-
 func update_hud():
 	ui.update_players(game_manager.players)
-
-
-func _on_shop_opened(coins: int):
-	ui.show_shop(coins)
-
-
-func _on_shop_closed():
-	ui.hide_shop()
-
-
-func _on_star_menu_opened(coins: int):
-	ui.show_star_menu(coins)
-
-
-func _on_star_menu_closed():
-	ui.hide_star_menu()

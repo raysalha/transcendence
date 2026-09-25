@@ -30,6 +30,10 @@ text = "Turns (0/20)"
 layout_mode = 2
 text = "Roll Dice"
 
+[node name="UseItemButton" type="Button" parent="TopBar/MarginContainer/HBoxContainer" unique_id=279951045]
+layout_mode = 2
+text = "Use Item"
+
 [node name="DiceResult" type="Label" parent="TopBar/MarginContainer/HBoxContainer" unique_id=1251295773]
 layout_mode = 2
 text = "Roll: -"
@@ -266,7 +270,7 @@ text = "S H O P"
 layout_mode = 2
 text = "# Coins"
 
-[node name="MushroomButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348788]
+[node name="BuyMushroomButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348788]
 layout_mode = 2
 text = "Mushroom - 5 Coins"
 
@@ -305,7 +309,7 @@ grow_vertical = 2
 [node name="Title" type="Label" parent="StarPanel/VBoxContainer" unique_id=1263095036]
 layout_mode = 2
 size_flags_horizontal = 4
-text = "S H O P"
+text = "BUY STAR?"
 
 [node name="CoinsLabel" type="Label" parent="StarPanel/VBoxContainer" unique_id=138366173]
 layout_mode = 2
@@ -313,15 +317,59 @@ text = "# Coins"
 
 [node name="BuyStarButton" type="Button" parent="StarPanel/VBoxContainer" unique_id=1031869581]
 layout_mode = 2
-text = "Buy Star - 20 Coins"
+text = "YES - 20 Coins"
 
 [node name="StarLeaveButton" type="Button" parent="StarPanel/VBoxContainer" unique_id=1152193283]
 layout_mode = 2
-text = "Leave Shop"
+text = "NO"
+
+[node name="ItemPanel" type="Panel" parent="." unique_id=54667843]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -80.0
+offset_right = 100.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ItemPanel" unique_id=995233814]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -81.0
+offset_top = -60.0
+offset_right = 81.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Title" type="Label" parent="ItemPanel/VBoxContainer" unique_id=1771002617]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Inventory:"
+
+[node name="MushroomButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1779210837]
+layout_mode = 2
+text = "Use Mushroom (+3 Dice)"
+
+[node name="CloseButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1051872230]
+layout_mode = 2
+text = "Close"
 
 [connection signal="pressed" from="TopBar/MarginContainer/HBoxContainer/DiceButton" to="." method="_on_dice_button_pressed"]
+[connection signal="pressed" from="TopBar/MarginContainer/HBoxContainer/UseItemButton" to="." method="_on_use_item_button_pressed"]
 [connection signal="pressed" from="GameOverPanel/CenterContainer/Panel/VBoxContainer/RestartButton" to="." method="_on_restart_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/MushroomButton" to="." method="_on_mushroom_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/ShopLeaveButton" to="." method="_on_shop_leave_button_pressed"]
 [connection signal="pressed" from="StarPanel/VBoxContainer/BuyStarButton" to="." method="_on_buy_star_button_pressed"]
 [connection signal="pressed" from="StarPanel/VBoxContainer/StarLeaveButton" to="." method="_on_star_leave_button_pressed"]
+[connection signal="pressed" from="ItemPanel/VBoxContainer/MushroomButton" to="." method="_on_mushroom_button_pressed"]
+[connection signal="pressed" from="ItemPanel/VBoxContainer/CloseButton" to="." method="_on_close_button_pressed"]
