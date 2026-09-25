@@ -8,6 +8,9 @@ signal game_over(players: Array)
 
 const PLAYER_COUNT := 4
 const STAR_COST := 20
+const MUSHROOM_BONUS := 3
+const MUSHROOM_COST := 5
+const SHOP_ITEMS := ["mushroom"]
 
 var players: Array = []
 
@@ -147,3 +150,31 @@ func add_coins(player, amount: int):
 func remove_coins(player, amount: int):
 	player.coins = max(0, player.coins - amount)
 	players_updated.emit()
+
+
+func use_mushroom(player) -> int:
+	if not player.remove_item("mushroom"):
+		return 0
+
+	players_updated.emit()
+	return MUSHROOM_BONUS
+
+
+func buy_item(player, item_name: String) -> bool:
+	if player.items.size() >= player.MAX_ITEMS:
+		return false
+
+	match item_name:
+		"mushroom":
+			if player.coins < MUSHROOM_COST:
+				return false
+			player.coins -= MUSHROOM_COST
+		_:
+			return false
+
+	if not player.add_item(item_name):
+		player.coins += MUSHROOM_COST
+		return false
+
+	players_updated.emit()
+	return true

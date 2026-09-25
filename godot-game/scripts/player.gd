@@ -11,6 +11,8 @@ var is_moving := false
 var coins := 10
 var stars := 0
 var player_name := ""
+var items: Array[String] = []
+const MAX_ITEMS := 3
 
 
 func _ready():
@@ -60,8 +62,6 @@ func setup_animations():
 
 
 func _draw():
-	draw_circle(Vector2.ZERO, 22.0, player_color)
-
 	var font := ThemeDB.fallback_font
 	var name_font_size := 14
 
@@ -90,6 +90,10 @@ func move_to_space(target_position: Vector2, duration: float = 0.3):
 	is_moving = true
 	animated_sprite.play("walk")
 
+	var movement_direction = target_position - position
+	if abs(movement_direction.x) > 0.1:
+		animated_sprite.flip_h = movement_direction.x < 0
+
 	var start_position := position
 	var tween := create_tween()
 
@@ -109,3 +113,25 @@ func move_to_space(target_position: Vector2, duration: float = 0.3):
 	position = target_position
 	is_moving = false
 	animated_sprite.play("idle")
+
+
+func has_item(item_name: String) -> bool:
+	return items.has(item_name)
+
+
+func add_item(item_name: String) -> bool:
+	if items.size() >= MAX_ITEMS:
+		return false
+
+	items.append(item_name)
+	return true
+
+
+func remove_item(item_name: String) -> bool:
+	var index = items.find(item_name)
+
+	if index == -1:
+		return false
+
+	items.remove_at(index)
+	return true

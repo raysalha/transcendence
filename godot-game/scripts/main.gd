@@ -11,23 +11,12 @@ var turn_controller: Node
 func _ready():
 	randomize()
 
+	var player_types = get_tree().get_meta("player_types", [false, true, true, true])
+	var player_names = get_tree().get_meta("player_names", ["Player 1", "Player 2", "Player 3", "Player 4"])
+
 	game_manager = preload("res://scripts/game_manager.gd").new()
 	add_child(game_manager)
-	var player_types = get_tree().get_meta(
-		"player_types",
-		[false, true, true, true]
-	)
-
-	var player_names = get_tree().get_meta(
-		"player_names",
-		["Player 1", "Player 2", "Player 3", "Player 4"]
-	)
-
-	game_manager.create_players(
-		self,
-		player_types,
-		player_names
-	)
+	game_manager.create_players(self, player_types, player_names)
 
 	turn_controller = preload("res://scripts/turn_controller.gd").new()
 	add_child(turn_controller)
@@ -41,6 +30,15 @@ func _ready():
 	game_manager.players_updated.connect(_on_players_updated)
 	game_manager.game_over.connect(_on_game_over)
 
+	ui.buy_mushroom_pressed.connect(turn_controller._on_buy_mushroom)
+	ui.leave_shop_pressed.connect(turn_controller._on_leave_shop)
+	ui.buy_star_pressed.connect(turn_controller._on_buy_star)
+	ui.leave_star_pressed.connect(turn_controller._on_leave_star)
+
+	turn_controller.star_menu_opened.connect(_on_star_menu_opened)
+	turn_controller.star_menu_closed.connect(_on_star_menu_closed)
+	turn_controller.shop_opened.connect(_on_shop_opened)
+	turn_controller.shop_closed.connect(_on_shop_closed)
 	turn_controller.event_message.connect(_on_event_message)
 	turn_controller.event_message_finished.connect(_on_event_message_finished)
 	turn_controller.dice_enabled_changed.connect(_on_dice_enabled_changed)
@@ -98,3 +96,19 @@ func _on_dice_enabled_changed(enabled: bool):
 
 func update_hud():
 	ui.update_players(game_manager.players)
+
+
+func _on_shop_opened(coins: int):
+	ui.show_shop(coins)
+
+
+func _on_shop_closed():
+	ui.hide_shop()
+
+
+func _on_star_menu_opened(coins: int):
+	ui.show_star_menu(coins)
+
+
+func _on_star_menu_closed():
+	ui.hide_star_menu()

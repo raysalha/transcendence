@@ -2,6 +2,10 @@ extends CanvasLayer
 
 signal dice_pressed
 signal restart_pressed
+signal buy_mushroom_pressed
+signal leave_shop_pressed
+signal buy_star_pressed
+signal leave_star_pressed
 
 
 func _on_dice_button_pressed():
@@ -29,21 +33,40 @@ func update_player(
 	player_name: String,
 	coins: int,
 	stars: int,
-	player_color: Color
+	player_color: Color,
+	items: Array,
 ):
-	var card = get_node(
-		"PlayersPanel/VBoxContainer/PlayerCard" + str(player_number)
-	)
+	var card = get_node("PlayersPanel/VBoxContainer/PlayerCard" + str(player_number))
 
 	var name_label = card.get_node("VBoxContainer/NameLabel")
 	var coins_label = card.get_node("VBoxContainer/CoinsLabel")
 	var stars_label = card.get_node("VBoxContainer/StarsLabel")
+	var inventory_label = card.get_node("VBoxContainer/InventoryLabel")
 
 	name_label.text = "● " + player_name
 	name_label.modulate = player_color
 
 	coins_label.text = "Coins: " + str(coins)
 	stars_label.text = "Stars: " + str(stars)
+
+	if items.is_empty():
+		inventory_label.text = "Items: None"
+	else:
+		var item_counts := {}
+		for item in items:
+			item_counts[item] = item_counts.get(item, 0) + 1
+
+		var item_texts: Array[String] = []
+		for item in item_counts:
+			var item_name = str(item).capitalize()
+			var count = item_counts[item]
+
+			if count > 1:
+				item_texts.append(item_name + " x" + str(count))
+			else:
+				item_texts.append(item_name)
+
+		inventory_label.text = "Items: " + ", ".join(item_texts)
 
 
 func update_players(players: Array):
@@ -55,7 +78,8 @@ func update_players(players: Array):
 			player.player_name,
 			player.coins,
 			player.stars,
-			player.player_color
+			player.player_color,
+			player.items,
 		)
 
 
@@ -129,3 +153,41 @@ func show_event_message(message: String):
 
 func hide_event_message():
 	$EventMessage.visible = false
+
+
+func show_shop(coins: int):
+	$ShopPanel.visible = true
+	$ShopPanel/VBoxContainer/CoinsLabel.text = \
+		"Coins: " + str(coins)
+
+	$ShopPanel/VBoxContainer/MushroomButton.disabled = coins < 5
+
+
+func hide_shop():
+	$ShopPanel.visible = false
+
+
+func show_star_menu(coins: int):
+	$StarPanel.visible = true
+	$StarPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins)
+	$StarPanel/VBoxContainer/BuyStarButton.disabled = coins < 20
+
+
+func hide_star_menu():
+	$StarPanel.visible = false
+
+
+func _on_mushroom_button_pressed():
+	buy_mushroom_pressed.emit()
+
+
+func _on_shop_leave_button_pressed():
+	leave_shop_pressed.emit()
+
+
+func _on_buy_star_button_pressed():
+	buy_star_pressed.emit()
+
+
+func _on_star_leave_button_pressed():
+	leave_star_pressed.emit()

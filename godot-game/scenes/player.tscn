@@ -6,9 +6,6 @@
 
 [node name="Player" type="Node2D" unique_id=1921436140]
 script = ExtResource("1_qhqgy")
-player_color = null
-player_number = null
-is_bot = null
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=267296135]
 texture_filter = 1

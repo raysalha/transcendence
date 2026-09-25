@@ -50,7 +50,7 @@ offset_right = 180.0
 grow_vertical = 0
 
 [node name="PlayerCard1" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=361378116]
-custom_minimum_size = Vector2(180, 80)
+custom_minimum_size = Vector2(180, 105)
 layout_mode = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard1" unique_id=50486354]
@@ -70,68 +70,84 @@ text = "Coins: 0"
 layout_mode = 2
 text = "Stars: 0"
 
-[node name="PlayerCard2" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=8378411]
-custom_minimum_size = Vector2(180, 80)
+[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1749399516]
+layout_mode = 2
+text = "Items: None"
+
+[node name="PlayerCard2" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1397468611]
+custom_minimum_size = Vector2(180, 105)
 layout_mode = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2" unique_id=1973172426]
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2" unique_id=293990372]
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=670240623]
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=388644465]
 layout_mode = 2
 text = "● PLAYER 2"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1131596672]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=767048305]
 layout_mode = 2
 text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1858999570]
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1605128198]
 layout_mode = 2
 text = "Stars: 0"
 
-[node name="PlayerCard3" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1105633303]
-custom_minimum_size = Vector2(180, 80)
+[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=154691433]
+layout_mode = 2
+text = "Items: None"
+
+[node name="PlayerCard3" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=939870766]
+custom_minimum_size = Vector2(180, 105)
 layout_mode = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3" unique_id=1108962456]
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3" unique_id=1473433593]
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=658979267]
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=344360622]
 layout_mode = 2
 text = "● PLAYER 3"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=535924916]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=169550685]
 layout_mode = 2
 text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=1896076869]
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=2086859428]
 layout_mode = 2
 text = "Stars: 0"
 
-[node name="PlayerCard4" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1081453800]
-custom_minimum_size = Vector2(180, 80)
+[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=250575854]
+layout_mode = 2
+text = "Items: None"
+
+[node name="PlayerCard4" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=718839676]
+custom_minimum_size = Vector2(180, 105)
 layout_mode = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4" unique_id=98739705]
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4" unique_id=1471879466]
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1145654952]
+[node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=9060383]
 layout_mode = 2
 text = "● PLAYER 4"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1622114259]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=207746709]
 layout_mode = 2
 text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=2091435457]
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1082414869]
 layout_mode = 2
 text = "Stars: 0"
+
+[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=101780855]
+layout_mode = 2
+text = "Items: None"
 
 [node name="EventMessage" type="Panel" parent="." unique_id=1201973255]
 visible = false
@@ -213,5 +229,99 @@ text = "1. Player #    Stars: #    Coins: #
 layout_mode = 2
 text = "PLAY AGAIN"
 
+[node name="ShopPanel" type="Panel" parent="." unique_id=1200594741]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -125.0
+offset_right = 100.0
+offset_bottom = 125.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ShopPanel" unique_id=492361697]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -81.0
+offset_top = -60.0
+offset_right = 81.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Title" type="Label" parent="ShopPanel/VBoxContainer" unique_id=264264043]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "S H O P"
+
+[node name="CoinsLabel" type="Label" parent="ShopPanel/VBoxContainer" unique_id=1566292152]
+layout_mode = 2
+text = "# Coins"
+
+[node name="MushroomButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348788]
+layout_mode = 2
+text = "Mushroom - 5 Coins"
+
+[node name="ShopLeaveButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=831100214]
+layout_mode = 2
+text = "Leave Shop"
+
+[node name="StarPanel" type="Panel" parent="." unique_id=1183462125]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -80.0
+offset_right = 100.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="StarPanel" unique_id=2011748855]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -81.0
+offset_top = -60.0
+offset_right = 81.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Title" type="Label" parent="StarPanel/VBoxContainer" unique_id=1263095036]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "S H O P"
+
+[node name="CoinsLabel" type="Label" parent="StarPanel/VBoxContainer" unique_id=138366173]
+layout_mode = 2
+text = "# Coins"
+
+[node name="BuyStarButton" type="Button" parent="StarPanel/VBoxContainer" unique_id=1031869581]
+layout_mode = 2
+text = "Buy Star - 20 Coins"
+
+[node name="StarLeaveButton" type="Button" parent="StarPanel/VBoxContainer" unique_id=1152193283]
+layout_mode = 2
+text = "Leave Shop"
+
 [connection signal="pressed" from="TopBar/MarginContainer/HBoxContainer/DiceButton" to="." method="_on_dice_button_pressed"]
 [connection signal="pressed" from="GameOverPanel/CenterContainer/Panel/VBoxContainer/RestartButton" to="." method="_on_restart_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/MushroomButton" to="." method="_on_mushroom_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/ShopLeaveButton" to="." method="_on_shop_leave_button_pressed"]
+[connection signal="pressed" from="StarPanel/VBoxContainer/BuyStarButton" to="." method="_on_buy_star_button_pressed"]
+[connection signal="pressed" from="StarPanel/VBoxContainer/StarLeaveButton" to="." method="_on_star_leave_button_pressed"]
