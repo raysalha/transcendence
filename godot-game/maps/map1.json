@@ -1,4 +1,5 @@
 {
+  "star_allowed": [4, 8, 11],
   "spaces": [
 	{
 	  "id": 0,

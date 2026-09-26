@@ -90,10 +90,12 @@ func start_next_turn():
 		return
 
 	var player = game_manager.players[game_manager.current_player]
+	await focus_on_player(player)
+
 	if player.is_bot:
-		await take_turn()
+		await take_bot_turn()
 	else:
-		dice_enabled_changed.emit(true)
+		ui.set_dice_enabled(true)
 
 
 func move_current_player():
@@ -147,8 +149,37 @@ func move_player_steps(player, steps: int):
 
 
 func choose_bot_path(next_ids: Array) -> int:
-	await get_tree().create_timer(0.4).timeout
-	return next_ids.pick_random()
+	if next_ids.is_empty():
+		return -1
+
+	var arrows: Array = []
+
+	for next_id in next_ids:
+		var current_space = board.get_space_by_id(game_manager.players[game_manager.current_player].space_id)
+		var next_space = board.get_space_by_id(next_id)
+
+		if current_space == null or next_space == null:
+			continue
+
+		var start_pos = board.get_space_position(current_space)
+		var end_pos = board.get_space_position(next_space)
+		var direction = end_pos - start_pos
+		var midpoint = (start_pos + end_pos) / 2.0
+
+		var arrow = PATH_ARROW_SCENE.instantiate()
+		arrow.setup(next_id, direction, false)
+		board.add_child(arrow)
+		arrow.position = midpoint - arrow.size / 2.0
+		arrows.append(arrow)
+
+	await get_tree().create_timer(0.8).timeout
+
+	var chosen_id = next_ids.pick_random()
+
+	for arrow in arrows:
+		arrow.queue_free()
+
+	return chosen_id
 
 
 func show_path_choices(space: Dictionary) -> int:
@@ -160,7 +191,7 @@ func show_path_choices(space: Dictionary) -> int:
 
 	waiting_for_path = true
 	selected_path = -1
-	var arrows = []
+	var arrows: Array = []
 	var start_position = board.get_space_position(space)
 
 	for next_id in next_ids:

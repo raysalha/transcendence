@@ -112,14 +112,14 @@ func finish_game():
 
 
 func move_star(board):
-	var possible_spaces = []
+	var possible_spaces: Array[int] = []
 
-	for space in board.spaces:
-		if space["id"] == 0:
-			continue
-		possible_spaces.append(space["id"])
+	for id in board.star_allowed:
+		if board.get_space_by_id(id) != null:
+			possible_spaces.append(id)
 
 	if possible_spaces.is_empty():
+		push_error("No valid star spaces found in map")
 		return
 
 	star_space_id = possible_spaces.pick_random()
