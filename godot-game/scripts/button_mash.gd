@@ -62,16 +62,16 @@ func _input(event):
 	if not game_active:
 		return
 
-	if event.is_action_pressed("triangle"):
+	if event.is_action_pressed("UP"):
 		check_input("up")
 
-	elif event.is_action_pressed("circle"):
+	elif event.is_action_pressed("RIGHT"):
 		check_input("right")
 
-	elif event.is_action_pressed("X"):
+	elif event.is_action_pressed("DOWN"):
 		check_input("down")
 
-	elif event.is_action_pressed("square"):
+	elif event.is_action_pressed("LEFT"):
 		check_input("left")
 
 
