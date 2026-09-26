@@ -79,6 +79,7 @@ router.get("/google/callback", async (req, res) => {
           data: {
             email: data.email,
             googleId: data.id,
+            username: "",
           },
         });
       }

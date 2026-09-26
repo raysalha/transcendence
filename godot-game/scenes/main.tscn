@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://bcdmhn8ncpasw"]
+
+[ext_resource type="Script" uid="uid://c3grd3ymo3l4k" path="res://scripts/main.gd" id="1_sugp2"]
+[ext_resource type="PackedScene" uid="uid://bt6jlyt4ypi6x" path="res://scenes/board.tscn" id="3_jyhfs"]
+[ext_resource type="PackedScene" uid="uid://bkvsr4yeilf2j" path="res://scenes/ui.tscn" id="3_sugp2"]
+
+[node name="Main" type="Node2D" unique_id=1057798565]
+script = ExtResource("1_sugp2")
+
+[node name="Board" parent="." unique_id=165902239 instance=ExtResource("3_jyhfs")]
+
+[node name="Players" type="Node2D" parent="." unique_id=265275044]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=814667215]
+position_smoothing_enabled = true
+
+[node name="UI" parent="." unique_id=150300144 instance=ExtResource("3_sugp2")]
+
+[connection signal="dice_pressed" from="UI" to="." method="_on_dice_pressed"]
+[connection signal="restart_pressed" from="UI" to="." method="_on_restart_pressed"]
