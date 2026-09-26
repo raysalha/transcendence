@@ -9,8 +9,6 @@ script = ExtResource("1_sugp2")
 
 [node name="Board" parent="." unique_id=165902239 instance=ExtResource("3_jyhfs")]
 
-[node name="Players" type="Node2D" parent="." unique_id=265275044]
-
 [node name="Camera2D" type="Camera2D" parent="." unique_id=814667215]
 position_smoothing_enabled = true
 

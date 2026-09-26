@@ -11,9 +11,32 @@ script = ExtResource("1_wtq5c")
 [node name="Timer" type="Timer" parent="." unique_id=1978115789]
 one_shot = true
 
-[node name="NextButton" type="Label" parent="." unique_id=2119723611]
-offset_left = 560.0
-offset_top = 301.0
-offset_right = 600.0
-offset_bottom = 324.0
-text = "lol"
+[node name="Controller" type="Node2D" parent="." unique_id=425061687]
+
+[node name="Triangle" type="TextureRect" parent="Controller" unique_id=1321575915]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Circle" type="TextureRect" parent="Controller" unique_id=122316966]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Square" type="TextureRect" parent="Controller" unique_id=347326294]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Cross" type="TextureRect" parent="Controller" unique_id=125523545]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="PlayerLabel" type="Label" parent="." unique_id=1116666553]
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="ScoreLabel" type="Label" parent="." unique_id=914157939]
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="Leaderboard" type="Label" parent="." unique_id=1742069610]
+offset_right = 40.0
+offset_bottom = 23.0
