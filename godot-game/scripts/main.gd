@@ -45,7 +45,11 @@ func _ready():
 func _on_turn_changed(player_number: int):
 	var player = game_manager.players[player_number - 1]
 	ui.set_turn(player_number, player.player_name)
-	ui.set_use_item_enabled(not player.is_bot and not player.items.is_empty())
+	ui.set_use_item_enabled(
+		not player.is_bot
+		and not player.items.is_empty()
+		and not turn_controller.item_used_this_turn
+	)
 
 
 func _on_game_turn_changed(current: int, maximum: int):
@@ -59,7 +63,11 @@ func _on_dice_rolled(_player_number: int, result: int):
 func _on_players_updated():
 	update_hud()
 	var player = game_manager.players[game_manager.current_player]
-	ui.set_use_item_enabled(not player.is_bot and not player.items.is_empty())
+	ui.set_use_item_enabled(
+		not player.is_bot
+		and not player.items.is_empty()
+		and not turn_controller.item_used_this_turn
+	)
 
 
 func _on_game_over(players: Array):
