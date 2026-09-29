@@ -1,30 +1,66 @@
 extends Control
 
 @onready var player_options = [
-	$VBoxContainer/OptionButton1,
-	$VBoxContainer/OptionButton2,
-	$VBoxContainer/OptionButton3,
-	$VBoxContainer/OptionButton4
+	$VBoxContainer/Players/Player1/OptionButton,
+	$VBoxContainer/Players/Player2/OptionButton,
+	$VBoxContainer/Players/Player3/OptionButton,
+	$VBoxContainer/Players/Player4/OptionButton
 ]
 
 @onready var player_names = [
-	$VBoxContainer/LineEdit1,
-	$VBoxContainer/LineEdit2,
-	$VBoxContainer/LineEdit3,
-	$VBoxContainer/LineEdit4
+	$VBoxContainer/Players/Player1/LineEdit,
+	$VBoxContainer/Players/Player2/LineEdit,
+	$VBoxContainer/Players/Player3/LineEdit,
+	$VBoxContainer/Players/Player4/LineEdit
 ]
 
+@onready var character_options = [
+	$VBoxContainer/Players/Player1/CharacterOption,
+	$VBoxContainer/Players/Player2/CharacterOption,
+	$VBoxContainer/Players/Player3/CharacterOption,
+	$VBoxContainer/Players/Player4/CharacterOption
+]
+
+@onready var character_previews = [
+	$VBoxContainer/Players/Player1/CharacterPreview,
+	$VBoxContainer/Players/Player2/CharacterPreview,
+	$VBoxContainer/Players/Player3/CharacterPreview,
+	$VBoxContainer/Players/Player4/CharacterPreview
+]
+
+@onready var difficulty_options = [
+	$VBoxContainer/Players/Player1/DifficultyOption,
+	$VBoxContainer/Players/Player2/DifficultyOption,
+	$VBoxContainer/Players/Player3/DifficultyOption,
+	$VBoxContainer/Players/Player4/DifficultyOption
+]
+
+@onready var turns_option = $VBoxContainer/Turns/TurnsOption
+
 func _ready():
+	turns_option.select(3)
+	_on_turns_option_item_selected(3)
+
 	player_options[0].select(0)
 	for i in range(1, 4):
 		player_options[i].select(1)
 
+	for i in range(4):
+		character_options[i].select(i)
+		difficulty_options[i].select(1)
+		_update_difficulty_control(i)
+		_update_character_preview(i)
+
 func _on_start_button_pressed():
 	var player_types := []
 	var names := []
+	var character_ids := []
+	var bot_difficulties := []
 
 	for i in range(4):
 		player_types.append(player_options[i].selected == 1)
+		character_ids.append(character_options[i].selected + 1)
+		bot_difficulties.append(difficulty_options[i].selected)
 
 		var player_name = player_names[i].text.strip_edges()
 
@@ -35,4 +71,66 @@ func _on_start_button_pressed():
 
 	get_tree().set_meta("player_types", player_types)
 	get_tree().set_meta("player_names", names)
+	get_tree().set_meta("character_ids", character_ids)
+	get_tree().set_meta("bot_difficulties", bot_difficulties)
+	get_tree().set_meta("max_turns", int(turns_option.get_item_text(turns_option.selected)))
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func _update_difficulty_control(player_index: int):
+	difficulty_options[player_index].disabled = player_options[player_index].selected == 0
+
+
+func _update_character_preview(player_index: int):
+	var character_id = character_options[player_index].selected + 1
+	character_previews[player_index].texture = load(
+		"res://assets/characters/%d/character.png" % character_id
+	)
+
+
+func _on_character_selected_1(_index: int):
+	_update_character_preview(0)
+
+
+func _on_character_selected_2(_index: int):
+	_update_character_preview(1)
+
+
+func _on_character_selected_3(_index: int):
+	_update_character_preview(2)
+
+
+func _on_character_selected_4(_index: int):
+	_update_character_preview(3)
+
+
+func _on_player_type_selected_1(_index: int):
+	_update_difficulty_control(0)
+
+
+func _on_player_type_selected_2(_index: int):
+	_update_difficulty_control(1)
+
+
+func _on_player_type_selected_3(_index: int):
+	_update_difficulty_control(2)
+
+
+func _on_player_type_selected_4(_index: int):
+	_update_difficulty_control(3)
+
+
+func _on_turns_option_item_selected(index: int) -> void:
+	match index:
+		0:
+			$VBoxContainer/Turns/ETALabel.text = "15 min."
+		1:
+			$VBoxContainer/Turns/ETALabel.text = "30 min."
+		2:
+			$VBoxContainer/Turns/ETALabel.text = "45 min."
+		3:
+			$VBoxContainer/Turns/ETALabel.text = "60 min."
+		4:
+			$VBoxContainer/Turns/ETALabel.text = "75 min."
+		5:
+			$VBoxContainer/Turns/ETALabel.text = "90 min."

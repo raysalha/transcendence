@@ -17,8 +17,8 @@ SELECT * FROM users;
 - delete account
 
 ## gaming
-- board game
-- host/join games
+- local multiplayer & controller support
+- online multiplayer & host/join games
 - acheivements
 - game history
 
@@ -38,13 +38,11 @@ SELECT * FROM users;
 - all kill one
 
 
-# Done
+# Points
 - **Major**: Frontend + Backend Frameworks **+2pts**
 - **Minor**: Prisma ORM **+1pts**
 - **Minor**: Google OAuth2 **+1pts**
 - **Minor**: TOTP 2FA **+1pts**
-
-# TODO
 - **Major**: Web-based game **+2pts**
 - **Major**: Remote players **+2pts**
 - **Major**: 3+ players **+2pts**

@@ -4,6 +4,7 @@ extends Node2D
 
 @export var player_color := Color.YELLOW
 @export var player_number := 1
+@export var character_id := 1
 @export var is_bot := false
 
 var space_id := 0
@@ -13,6 +14,7 @@ var stars := 0
 var player_name := ""
 var items: Array[String] = []
 var cursed_dice_next_roll := false
+var bot_difficulty := 1
 const MAX_ITEMS := 3
 
 
@@ -27,8 +29,8 @@ func setup():
 
 
 func setup_animations():
-	var idle_texture = load("res://assets/characters/%d/Idle_4.png" % player_number)
-	var walk_texture = load("res://assets/characters/%d/Walk_6.png" % player_number)
+	var idle_texture = load("res://assets/characters/%d/Idle_4.png" % character_id)
+	var walk_texture = load("res://assets/characters/%d/Walk_6.png" % character_id)
 
 	var sprite_frames = SpriteFrames.new()
 

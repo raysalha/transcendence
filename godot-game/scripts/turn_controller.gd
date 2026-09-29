@@ -90,6 +90,7 @@ func _roll_for_current_player() -> int:
 	pending_custom_dice_value = 1
 	item_used_this_turn = false
 	game_manager.dice_roll = result
+	ui.show_dice_roll(game_manager.last_roll_kind, game_manager.last_roll_parts, result)
 	return result
 
 
@@ -124,7 +125,9 @@ func _on_custom_dice_confirmed(value: int):
 
 
 func _bot_use_item(player):
-	if player.items.is_empty() or randf() > 0.65:
+	var item_use_chance = [0.30, 0.65, 0.90][player.bot_difficulty]
+	# Difficulty changes how aggressively a CPU spends items before its roll.
+	if player.items.is_empty() or randf() > item_use_chance:
 		return
 
 	var item_name: String = player.items.pick_random()

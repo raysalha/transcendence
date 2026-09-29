@@ -60,6 +60,10 @@ func move_player_steps(player, steps: int):
 		# when the player does not finish their movement there.
 		await player.move_to_space(board.get_space_position(next_space))
 		player.space_id = next_space_id
+		# Keep the top-center total aligned with remaining movement, not the
+		# original roll, after every completed tile-to-tile walk.
+		game_manager.dice_roll = max(0, game_manager.dice_roll - 1)
+		ui.set_dice_remaining(game_manager.dice_roll)
 		update_player_positions()
 		focus_on_player(player)
 		await get_tree().create_timer(0.1).timeout

@@ -22,6 +22,18 @@ signal close_item_menu_pressed
 signal custom_dice_confirmed(value: int)
 
 var custom_dice_value := 1
+var current_player_number := 1
+
+
+func _ready():
+	_set_mouse_passthrough($PlayersPanel)
+
+
+func _set_mouse_passthrough(node: Node):
+	if node is Control:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_set_mouse_passthrough(child)
 
 
 func _on_dice_button_pressed():
@@ -33,15 +45,47 @@ func _on_restart_button_pressed() -> void:
 
 
 func set_dice_result(result: int):
-	$TopBar/MarginContainer/HBoxContainer/DiceResult.text = \
-		"Roll: " + str(result)
+	show_dice_roll("ROLL", [result], result)
+
+
+func show_dice_roll(kind: String, parts: Array[int], total: int):
+	var detail = ""
+	if kind == "DOUBLE" or kind == "CURSED DOUBLE":
+		detail = str(parts[0]) + " + " + str(parts[1])
+	$DiceResult.text = kind + (": " + detail if not detail.is_empty() else ":") + "\n" + str(total)
+	$DiceResult.visible = true
+
+
+func set_dice_remaining(remaining: int):
+	var lines = $DiceResult.text.split("\n")
+	if lines.size() == 2:
+		$DiceResult.text = lines[0] + "\n" + str(remaining)
 
 
 func set_turn(player_number: int, player_name: String):
-	$TopBar/MarginContainer/HBoxContainer/TurnLabel.text = \
-		player_name + "'s Turn"
+	current_player_number = player_number
+	$TurnLabel.text = player_name + "'s Turn"
+	call_deferred("_position_action_controls")
 
 	highlight_player(player_number)
+
+
+func set_current_player_is_human(is_human: bool):
+	$DiceButton.visible = is_human
+	$UseItemButton.visible = is_human
+	if is_human:
+		_position_action_controls()
+
+
+func _position_action_controls():
+	var viewport_size = get_viewport().get_visible_rect().size
+	var is_left_corner = current_player_number == 1 or current_player_number == 3
+	var is_top_corner = current_player_number == 1 or current_player_number == 2
+	var card_y = 16.0 if is_top_corner else viewport_size.y - 121.0
+	var controls_x = 212.0 if is_left_corner else viewport_size.x - 350.0
+
+	$DiceButton.position = Vector2(controls_x, card_y)
+	$UseItemButton.position = Vector2(controls_x, card_y + 38.0)
 
 
 func update_player(
@@ -101,10 +145,7 @@ func update_players(players: Array):
 
 func highlight_player(player_number: int):
 	for i in range(4):
-		var card = get_node(
-			"PlayersPanel/VBoxContainer/PlayerCard" +
-			str(i + 1)
-		)
+		var card = get_node("PlayersPanel/VBoxContainer/PlayerCard" + str(i + 1))
 
 		if i + 1 == player_number:
 			card.modulate = Color(1.0, 1.0, 0.6)
@@ -113,8 +154,7 @@ func highlight_player(player_number: int):
 
 
 func set_game_turn(current: int, maximum: int):
-	$TopBar/MarginContainer/HBoxContainer/GameTurnLabel.text = \
-		"Turn " + str(current) + " / " + str(maximum)
+	$GameTurnLabel.text = "Turns:\n" + str(current) + " / " + str(maximum)
 
 
 func show_game_over(players: Array):
@@ -156,7 +196,7 @@ func hide_game_over():
 
 
 func set_dice_enabled(enabled: bool):
-	$TopBar/MarginContainer/HBoxContainer/DiceButton.disabled = not enabled
+	$DiceButton.disabled = not enabled
 
 
 func show_custom_dice_prompt(initial_value: int):
@@ -325,4 +365,4 @@ func _on_close_button_pressed():
 
 
 func set_use_item_enabled(enabled: bool):
-	$TopBar/MarginContainer/HBoxContainer/UseItemButton.disabled = not enabled
+	$UseItemButton.disabled = not enabled

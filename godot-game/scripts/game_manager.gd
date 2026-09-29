@@ -33,6 +33,9 @@ var current_turn := 1
 var max_turns := 20
 
 var dice_roll := 0
+var last_roll_kind := "ROLL"
+var last_roll_parts: Array[int] = []
+var _last_roll_was_cursed := false
 
 var turn_in_progress := false
 var game_over_state := false
@@ -40,7 +43,7 @@ var game_over_state := false
 var star_space_id := 4
 
 
-func create_players(parent: Node, player_types: Array, player_names: Array):
+func create_players(parent: Node, player_types: Array, player_names: Array, character_ids: Array, bot_difficulties: Array):
 	var colors = [
 		Color.YELLOW,
 		Color.RED,
@@ -55,7 +58,9 @@ func create_players(parent: Node, player_types: Array, player_names: Array):
 
 		player.player_color = colors[i]
 		player.player_number = i + 1
+		player.character_id = clampi(int(character_ids[i]), 1, 4)
 		player.is_bot = player_types[i]
+		player.bot_difficulty = clampi(int(bot_difficulties[i]), 0, 2)
 		player.player_name = player_names[i]
 		parent.add_child(player)
 		player.space_id = 0
@@ -67,6 +72,8 @@ func create_players(parent: Node, player_types: Array, player_names: Array):
 
 func roll_dice() -> int:
 	dice_roll = randi_range(1, _roll_maximum())
+	last_roll_kind = "CURSED" if _last_roll_was_cursed else "ROLL"
+	last_roll_parts = [dice_roll]
 	dice_rolled.emit(current_player + 1, dice_roll)
 
 	return dice_roll
@@ -74,21 +81,29 @@ func roll_dice() -> int:
 
 func roll_custom_dice(value: int) -> int:
 	dice_roll = clampi(value, 1, _roll_maximum())
+	last_roll_kind = "CURSED" if _last_roll_was_cursed else "CUSTOM"
+	last_roll_parts = [dice_roll]
 	dice_rolled.emit(current_player + 1, dice_roll)
 	return dice_roll
 
 
 func roll_double_dice() -> int:
 	var maximum = _roll_maximum()
-	dice_roll = randi_range(1, maximum) + randi_range(1, maximum)
+	var first_die = randi_range(1, maximum)
+	var second_die = randi_range(1, maximum)
+	dice_roll = first_die + second_die
+	last_roll_kind = "CURSED DOUBLE" if _last_roll_was_cursed else "DOUBLE"
+	last_roll_parts = [first_die, second_die]
 	dice_rolled.emit(current_player + 1, dice_roll)
 	return dice_roll
 
 
 func _roll_maximum() -> int:
 	var player = players[current_player]
+	_last_roll_was_cursed = false
 	if player.cursed_dice_next_roll:
 		player.cursed_dice_next_roll = false
+		_last_roll_was_cursed = true
 		return 3
 	return 6
 
