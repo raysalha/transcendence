@@ -4,6 +4,7 @@ const TILE_SIZE := 120.0
 const BOARD_OFFSET := Vector2(200, 150)
 
 var spaces: Array = []
+var star_allowed: Array[int] = []
 var star_space_id := -1
 
 
@@ -40,6 +41,22 @@ func load_map(path: String):
 		return
 
 	spaces = map_data["spaces"]
+
+	star_allowed.clear()
+
+	if map_data.has("star_allowed"):
+		for id in map_data["star_allowed"]:
+			star_allowed.append(int(id))
+	else:
+		push_error("Map JSON is missing 'star_allowed'")
+
+	star_allowed.clear()
+
+	if map_data.has("star_allowed"):
+		for id in map_data["star_allowed"]:
+			star_allowed.append(int(id))
+	else:
+		push_error("Map JSON is missing 'star_allowed'")
 
 
 func _draw():

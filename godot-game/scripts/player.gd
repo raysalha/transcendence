@@ -4,6 +4,7 @@ extends Node2D
 
 @export var player_color := Color.YELLOW
 @export var player_number := 1
+@export var character_id := 1
 @export var is_bot := false
 
 var space_id := 0
@@ -12,6 +13,8 @@ var coins := 10
 var stars := 0
 var player_name := ""
 var items: Array[String] = []
+var cursed_dice_next_roll := false
+var bot_difficulty := 1
 const MAX_ITEMS := 3
 
 
@@ -26,13 +29,8 @@ func setup():
 
 
 func setup_animations():
-	var idle_texture = load(
-		"res://assets/characters/%d/Idle_4.png" % player_number
-	)
-
-	var walk_texture = load(
-		"res://assets/characters/%d/Walk_6.png" % player_number
-	)
+	var idle_texture = load("res://assets/characters/%d/Idle_4.png" % character_id)
+	var walk_texture = load("res://assets/characters/%d/Walk_6.png" % character_id)
 
 	var sprite_frames = SpriteFrames.new()
 
@@ -74,10 +72,7 @@ func _draw():
 
 	draw_string(
 		font,
-		Vector2(
-			-name_size.x / 2.0,
-			-32.0
-		),
+		Vector2(-name_size.x / 2.0, -32.0),
 		player_name,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
@@ -86,7 +81,7 @@ func _draw():
 	)
 
 
-func move_to_space(target_position: Vector2, duration: float = 0.3):
+func move_to_space(target_position: Vector2, duration: float = 0.5):
 	is_moving = true
 	animated_sprite.play("walk")
 
@@ -94,19 +89,8 @@ func move_to_space(target_position: Vector2, duration: float = 0.3):
 	if abs(movement_direction.x) > 0.1:
 		animated_sprite.flip_h = movement_direction.x < 0
 
-	var start_position := position
 	var tween := create_tween()
-
-	tween.tween_method(
-		func(t):
-			var new_position = start_position.lerp(target_position, t)
-			var jump = sin(t * PI) * 25.0
-			new_position.y -= jump
-			position = new_position,
-		0.0,
-		1.0,
-		duration
-	)
+	tween.tween_property(self, "position", target_position, duration)
 
 	await tween.finished
 

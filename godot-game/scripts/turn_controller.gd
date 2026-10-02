@@ -1,30 +1,20 @@
-extends Node
+extends "res://scripts/turn_movement_controller.gd"
 
-signal dice_enabled_changed(enabled: bool)
-
-const PATH_ARROW_SCENE = preload("res://scenes/path_arrow.tscn")
 const SPACE_EVENTS_SCRIPT = preload("res://scripts/space_events.gd")
 
-var game_manager
-var board
-var camera: Camera2D
-var ui
-var space_events
-
-var pending_dice_bonus := 0
-var waiting_for_path := false
-var selected_path := -1
+var pending_dice_mode := "normal"
+var pending_custom_dice_value := 1
+var item_used_this_turn := false
+var waiting_for_custom_dice := false
 
 
 func setup(game_manager_ref, board_ref, camera_ref, ui_ref):
-	game_manager = game_manager_ref
-	board = board_ref
-	camera = camera_ref
-	ui = ui_ref
+	setup_movement(game_manager_ref, board_ref, camera_ref, ui_ref)
 
 	space_events = SPACE_EVENTS_SCRIPT.new()
 	add_child(space_events)
 	space_events.setup(game_manager, board, ui, self)
+	ui.custom_dice_confirmed.connect(_on_custom_dice_confirmed)
 
 
 func take_turn():
@@ -34,6 +24,7 @@ func take_turn():
 	var player = game_manager.players[game_manager.current_player]
 	game_manager.start_turn()
 	dice_enabled_changed.emit(false)
+	ui.set_use_item_enabled(false)
 
 	if player.is_bot:
 		await take_bot_turn()
@@ -43,13 +34,13 @@ func take_turn():
 
 func take_human_turn():
 	var player = game_manager.players[game_manager.current_player]
-	var bonus = pending_dice_bonus
-	pending_dice_bonus = 0
+	var used_mushroom = pending_dice_mode == "mushroom"
+	if pending_dice_mode == "custom_dice":
+		await choose_custom_dice_value()
+	_roll_for_current_player()
 
-	game_manager.dice_roll = game_manager.roll_dice() + bonus
-
-	if bonus > 0:
-		space_events.show_message(player.player_name + " used a Mushroom! +" + str(bonus) + " steps!")
+	if used_mushroom:
+		space_events.show_message(player.player_name + " used a Mushroom! +" + str(game_manager.MUSHROOM_BONUS) + " steps!")
 		await get_tree().create_timer(1.5).timeout
 		space_events.hide_message()
 
@@ -58,21 +49,20 @@ func take_human_turn():
 
 	if not game_manager.game_over_state:
 		game_manager.end_turn()
+		await _play_round_minigame_if_needed()
 		await start_next_turn()
 
 
 func take_bot_turn():
 	await get_tree().create_timer(0.75).timeout
 	var player = game_manager.players[game_manager.current_player]
-	var bonus := 0
+	await _bot_use_item(player)
 
-	if player.has_item("mushroom"):
-		bonus = game_manager.use_mushroom(player)
+	var used_mushroom = pending_dice_mode == "mushroom"
+	_roll_for_current_player()
 
-	game_manager.dice_roll = game_manager.roll_dice() + bonus
-
-	if bonus > 0:
-		space_events.show_message(player.player_name + " used a Mushroom! +" + str(bonus) + " steps!")
+	if used_mushroom:
+		space_events.show_message(player.player_name + " used a Mushroom! +" + str(game_manager.MUSHROOM_BONUS) + " steps!")
 		await get_tree().create_timer(1.5).timeout
 		space_events.hide_message()
 
@@ -81,8 +71,36 @@ func take_bot_turn():
 
 	if not game_manager.game_over_state:
 		game_manager.end_turn()
+		await _play_round_minigame_if_needed()
 		await get_tree().create_timer(0.5).timeout
 		await start_next_turn()
+
+
+func _play_round_minigame_if_needed():
+	# end_turn resets current_player to 0 after player four. Do not start a
+	# minigame after the final round because the game-over screen takes priority.
+	if game_manager.current_player == 0 and not game_manager.game_over_state:
+		await get_tree().current_scene.play_coin_scramble()
+
+
+func _roll_for_current_player() -> int:
+	var mode = pending_dice_mode
+	var result: int
+	match mode:
+		"custom_dice":
+			result = game_manager.roll_custom_dice(pending_custom_dice_value)
+		"double_dice":
+			result = game_manager.roll_double_dice()
+		"mushroom":
+			result = game_manager.roll_dice() + game_manager.MUSHROOM_BONUS
+		_:
+			result = game_manager.roll_dice()
+	pending_dice_mode = "normal"
+	pending_custom_dice_value = 1
+	item_used_this_turn = false
+	game_manager.dice_roll = result
+	ui.show_dice_roll(game_manager.last_roll_kind, game_manager.last_roll_parts, result)
+	return result
 
 
 func start_next_turn():
@@ -90,147 +108,77 @@ func start_next_turn():
 		return
 
 	var player = game_manager.players[game_manager.current_player]
+	await focus_on_player(player)
+
 	if player.is_bot:
 		await take_turn()
 	else:
-		dice_enabled_changed.emit(true)
+		ui.set_dice_enabled(true)
+		ui.set_use_item_enabled(not player.items.is_empty() and not item_used_this_turn)
 
 
-func move_current_player():
-	var player = game_manager.players[game_manager.current_player]
-	if game_manager.dice_roll <= 0:
-		return
-
-	await move_player_steps(player, game_manager.dice_roll)
-
-	if not game_manager.game_over_state:
-		await space_events.resolve_landed_space(player)
-
-
-func move_player_steps(player, steps: int):
-	for _i in range(steps):
-		var current_space = board.get_space_by_id(player.space_id)
-		if current_space == null:
-			return
-
-		var next_ids = current_space["next"]
-		if next_ids.is_empty():
-			print("Reached the end of the path.")
-			break
-
-		var next_space_id: int
-		if next_ids.size() == 1:
-			next_space_id = next_ids[0]
-		elif player.is_bot:
-			next_space_id = await choose_bot_path(next_ids)
-		else:
-			next_space_id = await show_path_choices(current_space)
-
-		if next_space_id == -1:
-			return
-
-		var next_space = board.get_space_by_id(next_space_id)
-		if next_space == null:
-			return
-
-		var target_position = board.get_space_position(next_space)
-		focus_on_player(player)
-		await player.move_to_space(target_position)
-		player.space_id = next_space_id
-		update_player_positions()
-		focus_on_player(player)
-		await get_tree().create_timer(0.1).timeout
-
-		await space_events.resolve_passed_space(player)
-		if game_manager.game_over_state:
-			return
-
-
-func choose_bot_path(next_ids: Array) -> int:
-	await get_tree().create_timer(0.4).timeout
-	return next_ids.pick_random()
-
-
-func show_path_choices(space: Dictionary) -> int:
-	var next_ids = space["next"]
-	if next_ids.is_empty():
-		return -1
-	if next_ids.size() == 1:
-		return next_ids[0]
-
-	waiting_for_path = true
-	selected_path = -1
-	var arrows = []
-	var start_position = board.get_space_position(space)
-
-	for next_id in next_ids:
-		var next_space = board.get_space_by_id(next_id)
-		if next_space == null:
-			continue
-
-		var end_position = board.get_space_position(next_space)
-		var direction = end_position - start_position
-		var midpoint = (start_position + end_position) / 2.0
-
-		var arrow = PATH_ARROW_SCENE.instantiate()
-		arrow.setup(next_id, direction)
-		board.add_child(arrow)
-		arrow.position = midpoint - arrow.size / 2.0
-		arrow.path_selected.connect(_on_path_selected)
-		arrows.append(arrow)
-
-	while selected_path == -1:
+func choose_custom_dice_value():
+	waiting_for_custom_dice = true
+	ui.show_custom_dice_prompt(pending_custom_dice_value)
+	while waiting_for_custom_dice:
 		await get_tree().process_frame
 
-	for arrow in arrows:
-		if is_instance_valid(arrow):
-			arrow.queue_free()
 
-	waiting_for_path = false
-	return selected_path
+func _on_custom_dice_confirmed(value: int):
+	if not waiting_for_custom_dice:
+		return
 
-
-func _on_path_selected(space_id: int):
-	selected_path = space_id
+	pending_custom_dice_value = clampi(value, 1, 6)
+	waiting_for_custom_dice = false
+	ui.hide_custom_dice_prompt()
 
 
-func update_player_positions():
-	var players_by_space := {}
-	for player in game_manager.players:
-		if not players_by_space.has(player.space_id):
-			players_by_space[player.space_id] = []
-		players_by_space[player.space_id].append(player)
+func _bot_use_item(player):
+	var item_use_chance = [0.30, 0.65, 0.90][player.bot_difficulty]
+	# Difficulty changes how aggressively a CPU spends items before its roll.
+	if player.items.is_empty() or randf() > item_use_chance:
+		return
 
-	for space_id in players_by_space:
-		var players_here = players_by_space[space_id]
-		var space = board.get_space_by_id(space_id)
-		if space == null:
-			continue
-
-		var center = board.get_space_position(space)
-		for i in range(players_here.size()):
-			var player = players_here[i]
-			player.position = center + get_group_offset(i, players_here.size())
-
-
-func get_group_offset(index: int, count: int) -> Vector2:
-	if count == 1:
-		return Vector2.ZERO
-	if count == 2:
-		return [Vector2(-22, 0), Vector2(22, 0)][index]
-	if count == 3:
-		return [Vector2(0, -25), Vector2(-22, 18), Vector2(22, 18)][index]
-	if count == 4:
-		return [
-			Vector2(-22, -22), Vector2(22, -22),
-			Vector2(-22, 22), Vector2(22, 22)
-		][index]
-
-	var angle = (TAU / count) * index
-	return Vector2(cos(angle), sin(angle)) * 25.0
-
-
-func focus_on_player(player):
-	var tween := create_tween()
-	tween.tween_property(camera, "position", player.position, 0.25)
-	await tween.finished
+	var item_name: String = player.items.pick_random()
+	match item_name:
+		"mushroom", "double_dice":
+			game_manager.use_item(player, item_name)
+			pending_dice_mode = item_name
+			space_events.show_message(player.player_name + " used " + game_manager.ITEM_DEFINITIONS[item_name]["label"] + "!")
+			await get_tree().create_timer(1.0).timeout
+			space_events.hide_message()
+		"custom_dice":
+			game_manager.use_item(player, item_name)
+			pending_dice_mode = item_name
+			pending_custom_dice_value = randi_range(1, 6)
+			space_events.show_message(player.player_name + " set Custom Dice to " + str(pending_custom_dice_value) + ".")
+			await get_tree().create_timer(1.0).timeout
+			space_events.hide_message()
+		"curse_dice":
+			var targets: Array = game_manager.players.filter(func(candidate): return candidate != player)
+			if targets.is_empty():
+				return
+			var target = targets.pick_random()
+			game_manager.use_item(player, item_name)
+			target.cursed_dice_next_roll = true
+			space_events.show_message(player.player_name + " cursed " + target.player_name + "!")
+			await get_tree().create_timer(1.0).timeout
+			space_events.hide_message()
+		"swap_block":
+			var swap_targets: Array = game_manager.players.filter(func(candidate): return candidate != player)
+			if swap_targets.is_empty():
+				return
+			var swap_target = swap_targets.pick_random()
+			game_manager.use_item(player, item_name)
+			var player_space = player.space_id
+			player.space_id = swap_target.space_id
+			swap_target.space_id = player_space
+			update_player_positions()
+			space_events.show_message(player.player_name + " swapped with " + swap_target.player_name + "!")
+			await get_tree().create_timer(1.0).timeout
+			space_events.hide_message()
+		"gold_pipe":
+			if player.coins < game_manager.STAR_COST:
+				return
+			game_manager.use_item(player, item_name)
+			await use_gold_pipe(player)

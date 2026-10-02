@@ -9,8 +9,22 @@ signal game_over(players: Array)
 const PLAYER_COUNT := 4
 const STAR_COST := 20
 const MUSHROOM_BONUS := 3
-const MUSHROOM_COST := 5
-const SHOP_ITEMS := ["mushroom"]
+const ITEM_DEFINITIONS := {
+	"mushroom": {"label": "Mushroom", "cost": 5},
+	"custom_dice": {"label": "Custom Dice", "cost": 8},
+	"double_dice": {"label": "Double Dice", "cost": 12},
+	"curse_dice": {"label": "Curse Dice", "cost": 8},
+	"gold_pipe": {"label": "Gold Pipe", "cost": 15},
+	"swap_block": {"label": "Swap Block", "cost": 10},
+}
+const SHOP_ITEMS := [
+	"mushroom",
+	"custom_dice",
+	"double_dice",
+	"curse_dice",
+	"gold_pipe",
+	"swap_block"
+]
 
 var players: Array = []
 
@@ -19,6 +33,9 @@ var current_turn := 1
 var max_turns := 20
 
 var dice_roll := 0
+var last_roll_kind := "ROLL"
+var last_roll_parts: Array[int] = []
+var _last_roll_was_cursed := false
 
 var turn_in_progress := false
 var game_over_state := false
@@ -26,11 +43,11 @@ var game_over_state := false
 var star_space_id := 4
 
 
-func create_players(parent: Node, player_types: Array, player_names: Array):
+func create_players(parent: Node, player_types: Array, player_names: Array, character_ids: Array, bot_difficulties: Array):
 	var colors = [
 		Color.YELLOW,
 		Color.RED,
-		Color.BLUE,
+		Color.DODGER_BLUE,
 		Color.GREEN
 	]
 
@@ -41,7 +58,9 @@ func create_players(parent: Node, player_types: Array, player_names: Array):
 
 		player.player_color = colors[i]
 		player.player_number = i + 1
+		player.character_id = clampi(int(character_ids[i]), 1, 4)
 		player.is_bot = player_types[i]
+		player.bot_difficulty = clampi(int(bot_difficulties[i]), 0, 2)
 		player.player_name = player_names[i]
 		parent.add_child(player)
 		player.space_id = 0
@@ -52,10 +71,41 @@ func create_players(parent: Node, player_types: Array, player_names: Array):
 
 
 func roll_dice() -> int:
-	dice_roll = randi_range(1, 6)
+	dice_roll = randi_range(1, _roll_maximum())
+	last_roll_kind = "CURSED" if _last_roll_was_cursed else "ROLL"
+	last_roll_parts = [dice_roll]
 	dice_rolled.emit(current_player + 1, dice_roll)
 
 	return dice_roll
+
+
+func roll_custom_dice(value: int) -> int:
+	dice_roll = clampi(value, 1, _roll_maximum())
+	last_roll_kind = "CURSED" if _last_roll_was_cursed else "CUSTOM"
+	last_roll_parts = [dice_roll]
+	dice_rolled.emit(current_player + 1, dice_roll)
+	return dice_roll
+
+
+func roll_double_dice() -> int:
+	var maximum = _roll_maximum()
+	var first_die = randi_range(1, maximum)
+	var second_die = randi_range(1, maximum)
+	dice_roll = first_die + second_die
+	last_roll_kind = "CURSED DOUBLE" if _last_roll_was_cursed else "DOUBLE"
+	last_roll_parts = [first_die, second_die]
+	dice_rolled.emit(current_player + 1, dice_roll)
+	return dice_roll
+
+
+func _roll_maximum() -> int:
+	var player = players[current_player]
+	_last_roll_was_cursed = false
+	if player.cursed_dice_next_roll:
+		player.cursed_dice_next_roll = false
+		_last_roll_was_cursed = true
+		return 3
+	return 6
 
 
 func start_turn():
@@ -112,14 +162,14 @@ func finish_game():
 
 
 func move_star(board):
-	var possible_spaces = []
+	var possible_spaces: Array[int] = []
 
-	for space in board.spaces:
-		if space["id"] == 0:
-			continue
-		possible_spaces.append(space["id"])
+	for id in board.star_allowed:
+		if board.get_space_by_id(id) != null:
+			possible_spaces.append(id)
 
 	if possible_spaces.is_empty():
+		push_error("No valid star spaces found in map")
 		return
 
 	star_space_id = possible_spaces.pick_random()
@@ -149,29 +199,28 @@ func remove_coins(player, amount: int):
 	players_updated.emit()
 
 
-func use_mushroom(player) -> int:
-	if not player.remove_item("mushroom"):
-		return 0
-
-	players_updated.emit()
-	return MUSHROOM_BONUS
-
-
 func buy_item(player, item_name: String) -> bool:
 	if player.items.size() >= player.MAX_ITEMS:
 		return false
 
-	match item_name:
-		"mushroom":
-			if player.coins < MUSHROOM_COST:
-				return false
-			player.coins -= MUSHROOM_COST
-		_:
-			return false
-
-	if not player.add_item(item_name):
-		player.coins += MUSHROOM_COST
+	if not ITEM_DEFINITIONS.has(item_name):
 		return false
 
+	var cost: int = ITEM_DEFINITIONS[item_name]["cost"]
+	if player.coins < cost:
+		return false
+	player.coins -= cost
+
+	if not player.add_item(item_name):
+		player.coins += cost
+		return false
+
+	players_updated.emit()
+	return true
+
+
+func use_item(player, item_name: String) -> bool:
+	if not player.remove_item(item_name):
+		return false
 	players_updated.emit()
 	return true
