@@ -9,7 +9,7 @@ extends Node2D
 
 var space_id := 0
 var is_moving := false
-var coins := 50
+var coins := 10
 var stars := 0
 var player_name := ""
 var items: Array[String] = []

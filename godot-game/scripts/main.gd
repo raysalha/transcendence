@@ -3,6 +3,8 @@ extends Node2D
 var game_manager: Node
 var turn_controller: Node
 
+const COIN_SCRAMBLE_SCENE = preload("res://scenes/minigames/coin_scramble.tscn")
+
 @onready var board = $Board
 @onready var ui = $UI
 @onready var camera: Camera2D = $Camera2D
@@ -87,6 +89,40 @@ func _on_dice_pressed():
 
 func _on_restart_pressed():
 	get_tree().reload_current_scene()
+
+
+func play_coin_scramble():
+	var minigame = COIN_SCRAMBLE_SCENE.instantiate()
+	minigame.configure_players(game_manager.players)
+	minigame.minigame_finished.connect(_on_coin_scramble_finished)
+
+	# The minigame owns its own arena/UI. Hide board actors and the board HUD
+	# while it is active, then restore exactly the same main-game state.
+	board.visible = false
+	ui.visible = false
+	camera.enabled = false
+	for player in game_manager.players:
+		player.visible = false
+	add_child(minigame)
+
+	var results: Array = await minigame.minigame_finished
+	for result in results:
+		var player_index = int(result["player_number"]) - 1
+		if player_index >= 0 and player_index < game_manager.players.size():
+			game_manager.add_coins(game_manager.players[player_index], int(result["coins"]))
+
+	minigame.queue_free()
+	board.visible = true
+	ui.visible = true
+	camera.enabled = true
+	for player in game_manager.players:
+		player.visible = true
+	turn_controller.update_player_positions()
+
+
+func _on_coin_scramble_finished(_results: Array):
+	# The awaited signal in play_coin_scramble performs the reward transfer.
+	pass
 
 
 func update_hud():

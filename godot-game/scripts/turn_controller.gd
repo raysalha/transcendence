@@ -49,6 +49,7 @@ func take_human_turn():
 
 	if not game_manager.game_over_state:
 		game_manager.end_turn()
+		await _play_round_minigame_if_needed()
 		await start_next_turn()
 
 
@@ -70,8 +71,16 @@ func take_bot_turn():
 
 	if not game_manager.game_over_state:
 		game_manager.end_turn()
+		await _play_round_minigame_if_needed()
 		await get_tree().create_timer(0.5).timeout
 		await start_next_turn()
+
+
+func _play_round_minigame_if_needed():
+	# end_turn resets current_player to 0 after player four. Do not start a
+	# minigame after the final round because the game-over screen takes priority.
+	if game_manager.current_player == 0 and not game_manager.game_over_state:
+		await get_tree().current_scene.play_coin_scramble()
 
 
 func _roll_for_current_player() -> int:

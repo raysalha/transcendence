@@ -47,7 +47,7 @@ func create_players(parent: Node, player_types: Array, player_names: Array, char
 	var colors = [
 		Color.YELLOW,
 		Color.RED,
-		Color.BLUE,
+		Color.DODGER_BLUE,
 		Color.GREEN
 	]
 
