@@ -1,11 +1,31 @@
 import express from "express";
 import cors from "cors";
+import { createServer } from "http";
+import { Server } from "socket.io";
+import jwt from "jsonwebtoken";
 import { prisma } from "./prisma.js";
 import authRouter from "./routes/auth.js";
+import messagesRouter from "./routes/messages.js";
+import usersRouter from "./routes/users.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
 
+const JWT_SECRET = process.env.JWT_SECRET ?? "";
+
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is not set");
+}
+
 const app = express();
+
+const httpServer = createServer(app);
+
+const io = new Server(httpServer, {
+  cors: {
+    origin: "http://localhost:8080",
+    credentials: true,
+  },
+});
 
 app.use(
   cors({
@@ -13,6 +33,7 @@ app.use(
     credentials: true,
   })
 );
+
 app.use(express.json());
 app.use(cookieParser());
 
@@ -39,7 +60,80 @@ app.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use(messagesRouter);
+app.use(usersRouter);
 
-app.listen(3000, () => {
+// Socket.IO authentication
+io.use((socket, next) => {
+  const token = socket.handshake.auth.token;
+
+  if (!token) {
+    return next(new Error("Authentication required"));
+  }
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+
+    if (
+      typeof payload === "string" ||
+      typeof payload.sub !== "string"
+    ) {
+      return next(new Error("Invalid token"));
+    }
+
+    socket.data.userId = payload.sub;
+
+    next();
+  } catch {
+    next(new Error("Invalid or expired token"));
+  }
+});
+
+// Socket.IO connections
+io.on("connection", (socket) => {
+  const userId = socket.data.userId;
+
+  console.log("Socket connected:", socket.id);
+  console.log("User:", userId);
+
+  socket.join(`user:${userId}`);
+
+  socket.on("send_message", async (data) => {
+    try {
+      const { receiverId, content } = data;
+
+      if (
+        typeof receiverId !== "string" ||
+        typeof content !== "string" ||
+        !content.trim()
+      ) {
+        return;
+      }
+
+      const message = await prisma.message.create({
+        data: {
+          senderId: userId,
+          receiverId,
+          content: content.trim(),
+        },
+      });
+
+      // Send to the receiver
+      io.to(`user:${receiverId}`).emit("new_message", message);
+
+      // Send back to the sender
+      io.to(`user:${userId}`).emit("new_message", message);
+    } catch (error) {
+      console.error("Failed to send message:", error);
+    }
+  });
+
+  socket.on("disconnect", () => {
+    console.log("Socket disconnected:", socket.id);
+  });
+});
+
+// Start the HTTP server
+httpServer.listen(3000, () => {
   console.log("Server running on port 3000");
 });
