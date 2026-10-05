@@ -29,18 +29,14 @@ router.post("/login", async (req, res) => {
     });
 
     if (!user || !user.passwordHash) {
-      res.status(401).json({
-        error: "Invalid email or password",
-      });
+      res.status(401).json({ error: "Invalid email or password" });
       return;
     }
 
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
 
     if (!passwordMatches) {
-      res.status(401).json({
-        error: "Invalid email or password",
-      });
+      res.status(401).json({ error: "Invalid email or password" });
       return;
     }
 
@@ -48,9 +44,7 @@ router.post("/login", async (req, res) => {
       const challenge = await prisma.loginChallenge.create({
         data: {
           userId: user.id,
-          expiresAt: new Date(
-            Date.now() + 5 * 60 * 1000,
-          ),
+          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
         },
       });
 
@@ -67,9 +61,10 @@ router.post("/login", async (req, res) => {
     const refreshHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshExpiration();
 
-    const label = typeof req.body.sessionLabel === "string"
-      ? req.body.sessionLabel.trim().slice(0, 100)
-      : "Web Session";
+    const label =
+      typeof req.body.sessionLabel === "string"
+        ? req.body.sessionLabel.trim().slice(0, 100)
+        : "Web Session";
 
     const token_data = await prisma.refreshToken.create({
       data: {
@@ -101,9 +96,7 @@ router.post("/login", async (req, res) => {
   } catch (error) {
     console.error(error);
 
-    res.status(500).json({
-      error: "Internal server error",
-    });
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -121,61 +114,46 @@ router.post("/login/2fa", async (req, res) => {
     });
 
     if (!challenge) {
-      res.status(401).json({
-        error: "Invalid challenge",
-      });
+      res.status(401).json({ error: "Invalid challenge" });
       return;
     }
 
     if (challenge.expiresAt < new Date()) {
       await prisma.loginChallenge.delete({
-        where: {
-          id: challenge.id,
-        },
+        where: { id: challenge.id },
       });
 
-      res.status(401).json({
-        error: "Challenge expired",
-      });
+      res.status(401).json({ error: "Challenge expired" });
       return;
     }
 
     if (!challenge.user || !token) {
-      res.status(400).json({
-        error: "User and 2FA code are required",
-      });
+      res.status(400).json({ error: "User and 2FA code are required" });
       return;
     }
 
     const user = await prisma.user.findUnique({
-      where: {
-        id: challenge.user.id,
-      },
+      where: { id: challenge.user.id },
     });
 
     if (!user) {
-      res.status(401).json({
-        error: "Invalid login",
-      });
+      res.status(401).json({ error: "Invalid login" });
       return;
     }
 
     if (!user.twoFactorEnabled || !user.twoFactorSecret) {
-      res.status(400).json({
-        error: "2FA is not enabled",
-      });
+      res.status(400).json({ error: "2FA is not enabled" });
       return;
     }
 
     const result = await verify({
       token,
       secret: user.twoFactorSecret,
+      epochTolerance: [5, 0],
     });
 
     if (!result.valid) {
-      res.status(401).json({
-        error: "Invalid code",
-      });
+      res.status(401).json({ error: "Invalid code" });
       return;
     }
 
@@ -184,9 +162,10 @@ router.post("/login/2fa", async (req, res) => {
     const refreshHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshExpiration();
 
-    const label = typeof req.body.sessionLabel === "string"
-      ? req.body.sessionLabel.trim().slice(0, 100)
-      : null;
+    const label =
+      typeof req.body.sessionLabel === "string"
+        ? req.body.sessionLabel.trim().slice(0, 100)
+        : null;
 
     const token_data = await prisma.refreshToken.create({
       data: {
@@ -220,9 +199,7 @@ router.post("/login/2fa", async (req, res) => {
   } catch (error) {
     console.error(error);
 
-    res.status(500).json({
-      error: "Internal server error",
-    });
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 

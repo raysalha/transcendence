@@ -16,10 +16,6 @@
 - boo (steal star)
 - chain chop (move star)
 
-### QOL/minor fix (backend)
-- add 2fa previous code
-- fix google oauth username
-
 ### QOL/minor fix (game)
 - player rank
 - map overview
