@@ -5,7 +5,7 @@ import authRouter from "./routes/auth.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
 import { createServer } from "node:http";
-import { WebSocketServer, WebSocket } from "ws";
+import { WebSocketServer } from "ws";
 import { verifyAccessToken } from "./utils/ws-auth.js";
 import { RoomManager } from "./game/room-manager.js";
 
@@ -20,12 +20,7 @@ function findPlayerRoom(roomManager: RoomManager, userId: string) {
 const app = express();
 const roomManager = new RoomManager();
 
-app.use(
-  cors({
-    origin: "http://localhost:8080",
-    credentials: true,
-  }),
-);
+app.use(cors({ origin: "http://localhost:8080", credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -76,64 +71,39 @@ wss.on("connection", (socket, request) => {
 
           room.addPlayer(userId, socket);
 
-          socket.send(
-            JSON.stringify({
-              type: "room_created",
-              roomId: room.id,
-              players: room.getPlayers(),
-            }),
-          );
+          socket.send(JSON.stringify({ type: "room_created", roomId: room.id, players: room.getPlayers() }));
 
-          room.broadcast({
-            type: "room_state",
-            roomId: room.id,
-            players: room.getPlayers(),
-          });
+          room.broadcast({ type: "room_state", roomId: room.id, players: room.getPlayers() });
 
           break;
         }
 
         case "join_room": {
           if (typeof data.roomId !== "string") {
-            socket.send(
-              JSON.stringify({ type: "error", message: "Room ID is required" }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "Room ID is required" }));
             return;
           }
 
           const room = roomManager.getRoom(data.roomId.toUpperCase());
 
           if (!room) {
-            socket.send(
-              JSON.stringify({ type: "error", message: "Room not found" }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "Room not found" }));
             return;
           }
 
           if (room.isFull()) {
-            socket.send(
-              JSON.stringify({ type: "error", message: "Room is full" }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "Room is full" }));
             return;
           }
 
           if (room.hasPlayer(userId)) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You are already in this room",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You are already in this room" }));
             return;
           }
 
           room.addPlayer(userId, socket);
 
-          room.broadcast({
-            type: "room_state",
-            roomId: room.id,
-            players: room.getPlayers(),
-          });
+          room.broadcast({ type: "room_state", roomId: room.id, players: room.getPlayers() });
 
           if (room.isFull()) {
             room.gameState.gameStarted = true;
@@ -148,51 +118,30 @@ wss.on("connection", (socket, request) => {
           const room = findPlayerRoom(roomManager, userId);
 
           if (!room) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You are not in a room",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
             return;
           }
-          socket.send(
-            JSON.stringify({ type: "game_state", state: room.gameState }),
-          );
+          socket.send(JSON.stringify({ type: "game_state", state: room.gameState }));
 
           break;
         }
 
         case "roll_dice": {
           const room = findPlayerRoom(roomManager, userId);
-
           if (!room) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You are not in a room",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
             return;
           }
 
           const result = room.rollDice(userId);
-
           if (result === null) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You cannot roll the dice right now",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You cannot roll the dice right now" }));
             return;
           }
 
           room.broadcast({
             type: "dice_rolled",
-            playerNumber: room.gameState.players.find(
-              (player) => player.userId === userId,
-            )!.playerNumber,
+            playerNumber: room.gameState.players.find((player) => player.userId === userId)!.playerNumber,
             result,
           });
 
@@ -205,28 +154,15 @@ wss.on("connection", (socket, request) => {
           const room = findPlayerRoom(roomManager, userId);
 
           if (!room) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You are not in a room",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
             return;
           }
 
-          const player = room.gameState.players.find(
-            (player) => player.userId === userId,
-          );
-
+          const player = room.gameState.players.find((player) => player.userId === userId);
           const result = room.movePlayer(userId);
 
           if (!result || !player) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You cannot move right now",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You cannot move right now" }));
             return;
           }
 
@@ -254,38 +190,20 @@ wss.on("connection", (socket, request) => {
           const room = findPlayerRoom(roomManager, userId);
 
           if (!room) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You are not in a room",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
             return;
           }
 
           if (!Number.isInteger(data.spaceId)) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "Invalid space ID",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "Invalid space ID" }));
             return;
           }
 
-          const player = room.gameState.players.find(
-            (player) => player.userId === userId,
-          );
-
+          const player = room.gameState.players.find((player) => player.userId === userId);
           const result = room.choosePath(userId, data.spaceId);
 
           if (!result || !player) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "Invalid path choice",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "Invalid path choice" }));
             return;
           }
 
@@ -311,33 +229,19 @@ wss.on("connection", (socket, request) => {
 
         case "end_turn": {
           const room = findPlayerRoom(roomManager, userId);
-
           if (!room) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You are not in a room",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
             return;
           }
 
           const success = room.endTurn(userId);
-
           if (!success) {
-            socket.send(
-              JSON.stringify({
-                type: "error",
-                message: "You cannot end the turn right now",
-              }),
-            );
+            socket.send(JSON.stringify({ type: "error", message: "You cannot end the turn right now" }));
             return;
           }
 
           if (room.gameState.gameOver) {
-            room.broadcast({
-              type: "game_over",
-            });
+            room.broadcast({ type: "game_over" });
           } else {
             room.broadcast({
               type: "turn_changed",
@@ -352,17 +256,10 @@ wss.on("connection", (socket, request) => {
         }
 
         default:
-          socket.send(
-            JSON.stringify({
-              type: "error",
-              message: `Unknown message type: ${data.type}`,
-            }),
-          );
+          socket.send(JSON.stringify({ type: "error", message: `Unknown message type: ${data.type}` }));
       }
     } catch {
-      socket.send(
-        JSON.stringify({ type: "error", message: "Invalid message" }),
-      );
+      socket.send(JSON.stringify({ type: "error", message: "Invalid message" }));
     }
   });
 

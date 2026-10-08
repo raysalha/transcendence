@@ -6,6 +6,9 @@ var pending_dice_mode := "normal"
 var pending_custom_dice_value := 1
 var item_used_this_turn := false
 var waiting_for_custom_dice := false
+var _online_network
+var _online_moving := false
+var _online_path_pending := false
 
 
 func setup(game_manager_ref, board_ref, camera_ref, ui_ref):
@@ -17,7 +20,21 @@ func setup(game_manager_ref, board_ref, camera_ref, ui_ref):
 	ui.custom_dice_confirmed.connect(_on_custom_dice_confirmed)
 
 
+func enable_online(network):
+	_online_network = network
+	network.dice_rolled.connect(_on_online_dice_rolled)
+	network.player_moved.connect(_on_online_player_moved)
+	network.path_choice_required.connect(_on_online_path_choice_required)
+
+
 func take_turn():
+	if game_manager.online_mode:
+		if game_manager.can_local_player_act():
+			dice_enabled_changed.emit(false)
+			ui.set_use_item_enabled(false)
+			_online_network.roll_dice()
+		return
+
 	if game_manager.turn_in_progress or game_manager.game_over_state:
 		return
 
@@ -30,6 +47,51 @@ func take_turn():
 		await take_bot_turn()
 	else:
 		await take_human_turn()
+
+
+func _on_online_dice_rolled(player_number: int, result: int):
+	game_manager.dice_roll = result
+	ui.show_dice_roll("ROLL", [result], result)
+	if player_number == game_manager.online_local_player_number:
+		_online_network.move_player()
+
+
+func _on_online_player_moved(player_number: int, spaces_visited: Array):
+	var player_index = player_number - 1
+	if player_index < 0 or player_index >= game_manager.players.size():
+		return
+
+	_online_moving = true
+	await move_player_along_spaces(game_manager.players[player_index], spaces_visited)
+	_online_moving = false
+
+	# The server sends a path-choice packet directly after a partial move.
+	# Wait one frame so that packet can mark the move as incomplete before ending.
+	await get_tree().process_frame
+	if player_number == game_manager.online_local_player_number and not _online_path_pending:
+		_online_network.end_turn()
+
+
+func _on_online_path_choice_required(player_number: int, options: Array):
+	if player_number != game_manager.online_local_player_number:
+		return
+
+	_online_path_pending = true
+	while _online_moving:
+		await get_tree().process_frame
+
+	var player = game_manager.players[player_number - 1]
+	var current_space = board.get_space_by_id(player.space_id)
+	if current_space == null:
+		_online_path_pending = false
+		return
+
+	var path_space = current_space.duplicate(true)
+	path_space["next"] = options
+	var selected_space = await show_path_choices(path_space)
+	_online_path_pending = false
+	if selected_space != -1:
+		_online_network.choose_path(selected_space)
 
 
 func take_human_turn():

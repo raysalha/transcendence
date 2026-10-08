@@ -36,6 +36,11 @@ extends Control
 ]
 
 @onready var turns_option = $VBoxContainer/Turns/TurnsOption
+@onready var online_mode = $VBoxContainer/Online/OnlineMode
+@onready var server_url = $VBoxContainer/Online/ServerUrl
+@onready var access_token = $VBoxContainer/Online/AccessToken
+@onready var room_id = $VBoxContainer/Online/RoomId
+@onready var status_label = $VBoxContainer/Online/StatusLabel
 
 func _ready():
 	turns_option.select(3)
@@ -74,6 +79,30 @@ func _on_start_button_pressed():
 	get_tree().set_meta("character_ids", character_ids)
 	get_tree().set_meta("bot_difficulties", bot_difficulties)
 	get_tree().set_meta("max_turns", int(turns_option.get_item_text(turns_option.selected)))
+	if online_mode.button_pressed:
+		await _start_online_game()
+		return
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func _start_online_game():
+	if access_token.text.strip_edges().is_empty():
+		status_label.text = "Enter a JWT access token for online play."
+		return
+	status_label.text = "Connecting to game server..."
+	NetworkManager.connect_to_server(server_url.text.strip_edges(), access_token.text.strip_edges())
+	var user_id: String = await NetworkManager.connected
+	if user_id.is_empty():
+		status_label.text = "The game server did not authenticate this client."
+		return
+
+	get_tree().set_meta("online_mode", true)
+	if room_id.text.strip_edges().is_empty():
+		NetworkManager.create_room()
+		await NetworkManager.room_created
+	else:
+		NetworkManager.join_room(room_id.text.strip_edges())
+		await NetworkManager.room_state
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 

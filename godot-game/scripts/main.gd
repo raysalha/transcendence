@@ -2,6 +2,7 @@ extends Node2D
 
 var game_manager: Node
 var turn_controller: Node
+var online_mode := false
 
 const COIN_SCRAMBLE_SCENE = preload("res://scenes/minigames/coin_scramble.tscn")
 
@@ -12,6 +13,7 @@ const COIN_SCRAMBLE_SCENE = preload("res://scenes/minigames/coin_scramble.tscn")
 
 func _ready():
 	randomize()
+	online_mode = get_tree().get_meta("online_mode", false) and NetworkManager.is_online
 
 	var player_types = get_tree().get_meta("player_types", [false, true, true, true])
 	var player_names = get_tree().get_meta("player_names", ["Player 1", "Player 2", "Player 3", "Player 4"])
@@ -44,19 +46,46 @@ func _ready():
 	_on_turn_changed(game_manager.current_player + 1)
 	_on_game_turn_changed(game_manager.current_turn, game_manager.max_turns)
 
-	await get_tree().process_frame
-	turn_controller.start_next_turn()
+	if online_mode:
+		game_manager.enable_online(NetworkManager)
+		turn_controller.enable_online(NetworkManager)
+		game_manager.online_game_started.connect(_on_online_game_started)
+		NetworkManager.server_error.connect(_on_online_error)
+		NetworkManager.disconnected.connect(_on_online_disconnected)
+		NetworkManager.get_state()
+		ui.show_event_message("Room " + NetworkManager.room_id + " — waiting for four online players...")
+	else:
+		await get_tree().process_frame
+		turn_controller.start_next_turn()
+
+
+func _on_online_game_started():
+	board.star_space_id = game_manager.star_space_id
+	turn_controller.update_player_positions()
+	ui.hide_event_message()
+
+
+func _on_online_error(message: String):
+	ui.show_event_message("Online error: " + message)
+
+
+func _on_online_disconnected():
+	ui.set_current_player_is_human(false)
+	ui.show_event_message("Disconnected from the game server.")
 
 
 func _on_turn_changed(player_number: int):
 	var player = game_manager.players[player_number - 1]
 	ui.set_turn(player_number, player.player_name)
-	ui.set_current_player_is_human(not player.is_bot)
+	var can_act = game_manager.can_local_player_act() if online_mode else not player.is_bot
+	ui.set_current_player_is_human(can_act)
 	ui.set_use_item_enabled(
-		not player.is_bot
+		can_act
 		and not player.items.is_empty()
 		and not turn_controller.item_used_this_turn
+		and not online_mode
 	)
+	ui.set_dice_enabled(can_act)
 
 
 func _on_game_turn_changed(current: int, maximum: int):
@@ -71,7 +100,7 @@ func _on_players_updated():
 	update_hud()
 	var player = game_manager.players[game_manager.current_player]
 	ui.set_use_item_enabled(
-		not player.is_bot
+		(not online_mode and not player.is_bot)
 		and not player.items.is_empty()
 		and not turn_controller.item_used_this_turn
 	)
@@ -92,6 +121,8 @@ func _on_restart_pressed():
 
 
 func play_coin_scramble():
+	if online_mode:
+		return
 	var minigame = COIN_SCRAMBLE_SCENE.instantiate()
 	minigame.configure_players(game_manager.players)
 	minigame.minigame_finished.connect(_on_coin_scramble_finished)

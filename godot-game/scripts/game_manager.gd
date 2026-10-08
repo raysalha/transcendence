@@ -5,6 +5,7 @@ signal game_turn_changed(current_turn: int, max_turns: int)
 signal dice_rolled(player_number: int, result: int)
 signal players_updated
 signal game_over(players: Array)
+signal online_game_started
 
 const PLAYER_COUNT := 4
 const STAR_COST := 20
@@ -41,6 +42,10 @@ var turn_in_progress := false
 var game_over_state := false
 
 var star_space_id := 4
+var online_mode := false
+var online_started := false
+var online_local_player_number := 0
+var _online_network
 
 
 func create_players(parent: Node, player_types: Array, player_names: Array, character_ids: Array, bot_difficulties: Array):
@@ -68,6 +73,66 @@ func create_players(parent: Node, player_types: Array, player_names: Array, char
 		player.queue_redraw()
 
 		players.append(player)
+
+
+func enable_online(network):
+	online_mode = true
+	_online_network = network
+	network.game_state_received.connect(_apply_online_state)
+	network.game_over_received.connect(func(): finish_game())
+
+
+func can_local_player_act() -> bool:
+	return (
+		online_mode
+		and online_started
+		and not game_over_state
+		and not turn_in_progress
+		and current_player + 1 == online_local_player_number
+	)
+
+
+func _apply_online_state(state: Dictionary):
+	var remote_players: Array = state.get("players", [])
+	var just_started = bool(state.get("gameStarted", false)) and not online_started
+	online_started = bool(state.get("gameStarted", false))
+
+	for remote_player in remote_players:
+		var index = int(remote_player.get("playerNumber", 0)) - 1
+		if index < 0 or index >= players.size():
+			continue
+
+		var player = players[index]
+		player.player_name = "Player " + str(index + 1)
+		player.coins = int(remote_player.get("coins", player.coins))
+		player.stars = int(remote_player.get("stars", player.stars))
+
+		var synced_items: Array[String] = []
+		for item in remote_player.get("items", []):
+			synced_items.append(str(item))
+		player.items = synced_items
+
+		if just_started:
+			# Future positions are advanced by TurnController's network move events.
+			# Applying server final positions here would snap over that animation.
+			player.space_id = int(remote_player.get("spaceId", player.space_id))
+
+		if str(remote_player.get("userId", "")) == _online_network.user_id:
+			online_local_player_number = index + 1
+
+	current_player = int(state.get("currentPlayer", 0))
+	current_turn = int(state.get("currentTurn", 1))
+	max_turns = int(state.get("maxTurns", max_turns))
+	turn_in_progress = bool(state.get("turnInProgress", false))
+	game_over_state = bool(state.get("gameOver", false))
+	star_space_id = int(state.get("starSpaceId", star_space_id))
+	players_updated.emit()
+	game_turn_changed.emit(current_turn, max_turns)
+	turn_changed.emit(current_player + 1)
+	if just_started:
+		online_game_started.emit()
+	if game_over_state:
+		game_over.emit(players)
 
 
 func roll_dice() -> int:

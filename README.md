@@ -5,7 +5,15 @@
 - delete account
 
 ### gaming
-- online multiplayer & host/join games & guest accounts
+- online multiplayer
+  - handle disconnection
+  - fix camera on turn change
+  - add message broadcasts
+  - add turns settings
+  - add bots settings
+  - add items/shop/star
+  - add guest accounts
+  - add minigames
 - local multiplayer & controller support & offline/PWA
 - achievements
 - game history
@@ -20,6 +28,8 @@
 - player rank
 - map overview
 - star distance
+- inventory icons
+- fix actions buttons
 - fix play again button
 
 ## mini-games

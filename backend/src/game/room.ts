@@ -8,6 +8,7 @@ export class GameRoom {
 
   private players = new Map<string, RoomPlayer>();
   private playerHasMoved = new Set<string>();
+  private stepsMoved = new Map<string, number>();
 
   private pendingPathChoice: {
     userId: string;
@@ -37,12 +38,10 @@ export class GameRoom {
   addPlayer(userId: string, socket: WebSocket): boolean {
     if (this.players.size >= this.maxPlayers) return false;
     if (this.players.has(userId)) return false;
+
     const playerNumber = this.players.size + 1;
 
-    this.players.set(userId, {
-      userId,
-      socket,
-    });
+    this.players.set(userId, { userId, socket });
 
     this.gameState.players.push({
       userId,
@@ -64,9 +63,7 @@ export class GameRoom {
   removePlayer(userId: string): void {
     this.players.delete(userId);
 
-    this.gameState.players = this.gameState.players.filter(
-      (player) => player.userId !== userId,
-    );
+    this.gameState.players = this.gameState.players.filter((player) => player.userId !== userId);
   }
 
   hasPlayer(userId: string): boolean {
@@ -102,6 +99,7 @@ export class GameRoom {
 
     this.gameState.lastDiceRoll = result;
     this.gameState.turnInProgress = true;
+    this.stepsMoved.set(userId, 0);
 
     return result;
   }
@@ -121,7 +119,7 @@ export class GameRoom {
     const spacesVisited: number[] = [];
     let currentSpaceId = player.spaceId;
 
-    while (spacesVisited.length < this.gameState.lastDiceRoll) {
+    while ((this.stepsMoved.get(userId) ?? 0) < this.gameState.lastDiceRoll) {
       const space = board.getSpace(currentSpaceId);
 
       if (!space || space.next.length === 0) {
@@ -141,6 +139,7 @@ export class GameRoom {
       player.spaceId = currentSpaceId;
 
       spacesVisited.push(currentSpaceId);
+      this.stepsMoved.set(userId, (this.stepsMoved.get(userId) ?? 0) + 1);
     }
 
     this.playerHasMoved.add(userId);
@@ -169,7 +168,9 @@ export class GameRoom {
 
     const spacesVisited = [spaceId];
 
-    while (spacesVisited.length < this.gameState.lastDiceRoll) {
+    this.stepsMoved.set(userId, (this.stepsMoved.get(userId) ?? 0) + 1);
+
+    while ((this.stepsMoved.get(userId) ?? 0) < this.gameState.lastDiceRoll) {
       const space = board.getSpace(player.spaceId);
 
       if (!space || space.next.length === 0) {
@@ -183,6 +184,7 @@ export class GameRoom {
 
       player.spaceId = space.next[0];
       spacesVisited.push(player.spaceId);
+      this.stepsMoved.set(userId, (this.stepsMoved.get(userId) ?? 0) + 1);
     }
 
     this.playerHasMoved.add(userId);
@@ -200,6 +202,7 @@ export class GameRoom {
     if (!this.gameState.turnInProgress) return false;
 
     this.playerHasMoved.delete(userId);
+    this.stepsMoved.delete(userId);
 
     this.gameState.currentPlayer++;
 
@@ -229,10 +232,7 @@ export class GameRoom {
   }
 
   broadcastState(): void {
-    this.broadcast({
-      type: "game_state",
-      state: this.gameState,
-    });
+    this.broadcast({ type: "game_state", state: this.gameState });
   }
 }
 

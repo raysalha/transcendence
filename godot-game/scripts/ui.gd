@@ -48,7 +48,7 @@ func set_dice_result(result: int):
 	show_dice_roll("ROLL", [result], result)
 
 
-func show_dice_roll(kind: String, parts: Array[int], total: int):
+func show_dice_roll(kind: String, parts: Array, total: int):
 	var detail = ""
 	if kind == "DOUBLE" or kind == "CURSED DOUBLE":
 		detail = str(parts[0]) + " + " + str(parts[1])

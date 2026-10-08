@@ -231,6 +231,31 @@ popup/item_5/id = 5
 [node name="ETALabel" type="Label" parent="VBoxContainer/Turns" unique_id=606554440]
 layout_mode = 2
 
+[node name="Online" type="VBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+
+[node name="OnlineMode" type="CheckButton" parent="VBoxContainer/Online"]
+layout_mode = 2
+text = "Online mode (four connected players)"
+
+[node name="ServerUrl" type="LineEdit" parent="VBoxContainer/Online"]
+layout_mode = 2
+placeholder_text = "Server URL"
+text = "ws://localhost:3000"
+
+[node name="AccessToken" type="LineEdit" parent="VBoxContainer/Online"]
+layout_mode = 2
+placeholder_text = "JWT access token"
+secret = true
+
+[node name="RoomId" type="LineEdit" parent="VBoxContainer/Online"]
+layout_mode = 2
+placeholder_text = "Room ID (leave blank to create)"
+
+[node name="StatusLabel" type="Label" parent="VBoxContainer/Online"]
+layout_mode = 2
+autowrap_mode = 2
+
 [node name="StartButton" type="Button" parent="VBoxContainer" unique_id=2031364961]
 layout_mode = 2
 text = "START GAME"
