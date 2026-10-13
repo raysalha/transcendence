@@ -10,6 +10,10 @@ export interface PlayerState {
   items: string[];
 
   ready: boolean;
+  isBot?: boolean;
+  botDifficulty?: number; // 0 = easy, 1 = normal, 2 = hard
+  playerName?: string;
+  characterId?: number;
 }
 
 export interface GameState {

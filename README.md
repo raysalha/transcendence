@@ -7,10 +7,8 @@
 ### gaming
 - online multiplayer
   - handle disconnection
-  - fix camera on turn change
-  - add message broadcasts
-  - add turns settings
-  - add bots settings
+  - fix bots speed
+  - fix real time update
   - add items/shop/star
   - add guest accounts
   - add minigames
@@ -23,14 +21,14 @@
 - more minigames & bot ai
 - boo (steal star)
 - chain chop (move star)
+- roll for player order
 
 ### QOL/minor fix (game)
 - player rank
 - map overview
 - star distance
 - inventory icons
-- fix actions buttons
-- fix play again button
+- replace play again button with main menu button
 
 ## mini-games
 ### 4 player

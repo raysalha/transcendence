@@ -27,7 +27,7 @@ router.delete(
   async (req: AuthenticatedRequest, res) => {
     const result = await prisma.refreshToken.deleteMany({
       where: {
-        id: req.params.id,
+        id: Array.isArray(req.params.id) ? req.params.id[0] : req.params.id,
         userId: req.userId,
       },
     });

@@ -1,12 +1,10 @@
 extends Node
 
-# Thin client for backend/src/index.ts. The backend remains authoritative:
-# this script only sends intent and renders the state/events it receives.
 signal connected(user_id: String)
 signal connection_failed(message: String)
 signal disconnected
 signal room_created(room_id: String)
-signal room_state(room_id: String, players: Array)
+signal room_state(room_id: String, players: Array, host_user_id: String)
 signal game_starting(room_id: String)
 signal game_state_received(state: Dictionary)
 signal dice_rolled(player_number: int, result: int)
@@ -14,6 +12,7 @@ signal player_moved(player_number: int, spaces_visited: Array)
 signal path_choice_required(player_number: int, options: Array)
 signal turn_changed(current_player: int, current_turn: int)
 signal game_over_received
+signal event_message_received(message: String)
 signal server_error(message: String)
 
 var is_online := false
@@ -85,6 +84,25 @@ func choose_path(space_id: int):
 func end_turn():
 	_send({"type": "end_turn"})
 
+func add_bot(bot_difficulty: int = 1):
+	_send({"type": "add_bot", "botDifficulty": bot_difficulty})
+
+
+func remove_bot(bot_user_id: String = ""):
+	if bot_user_id.is_empty(): return
+	_send({"type": "remove_bot", "botUserId": bot_user_id})
+
+
+func start_game():
+	_send({"type": "start_game"})
+
+
+func set_room_settings(settings: Dictionary):
+	var msg = {"type": "set_room_settings"}
+	for key in settings.keys():
+		msg[key] = settings[key]
+	_send(msg)
+
 
 func _send(message: Dictionary):
 	if is_online and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
@@ -105,12 +123,15 @@ func _handle_packet(raw_message: String):
 			room_created.emit(room_id)
 		"room_state":
 			room_id = str(message.get("roomId", ""))
-			room_state.emit(room_id, message.get("players", []))
-		"game_starting": game_starting.emit(str(message.get("roomId", "")))
+			room_state.emit(room_id, message.get("players", []), str(message.get("hostUserId", "")))
+		"game_starting":
+			room_id = str(message.get("roomId", ""))
+			game_starting.emit(str(message.get("roomId", "")))
 		"game_state": game_state_received.emit(message.get("state", {}))
 		"dice_rolled": dice_rolled.emit(int(message.get("playerNumber", 0)), int(message.get("result", 0)))
 		"player_moved": player_moved.emit(int(message.get("playerNumber", 0)), message.get("spacesVisited", []))
 		"path_choice_required": path_choice_required.emit(int(message.get("playerNumber", 0)), message.get("options", []))
 		"turn_changed": turn_changed.emit(int(message.get("currentPlayer", 0)), int(message.get("currentTurn", 1)))
 		"game_over": game_over_received.emit()
+		"event_message": event_message_received.emit(str(message.get("message", "")))
 		"error": server_error.emit(str(message.get("message", "Unknown server error")))

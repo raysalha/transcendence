@@ -4,7 +4,7 @@ import { GameRoom } from "./room.js";
 export class RoomManager {
   private rooms = new Map<string, GameRoom>();
 
-  createRoom(): GameRoom {
+  createRoom(hostUserId: string): GameRoom {
     let roomId: string;
 
     do {
@@ -12,6 +12,7 @@ export class RoomManager {
     } while (this.rooms.has(roomId));
 
     const room = new GameRoom(roomId);
+    room.setHost(hostUserId);
 
     this.rooms.set(roomId, room);
 
@@ -45,6 +46,7 @@ export class RoomManager {
           type: "room_state",
           roomId,
           players: room.getPlayers(),
+          hostUserId: room.hostUserId,
         });
       }
 

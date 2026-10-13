@@ -67,13 +67,26 @@ wss.on("connection", (socket, request) => {
 
       switch (data.type) {
         case "create_room": {
-          const room = roomManager.createRoom();
+          const room = roomManager.createRoom(userId);
 
           room.addPlayer(userId, socket);
 
-          socket.send(JSON.stringify({ type: "room_created", roomId: room.id, players: room.getPlayers() }));
-
-          room.broadcast({ type: "room_state", roomId: room.id, players: room.getPlayers() });
+          socket.send(
+            JSON.stringify({
+              type: "room_created",
+              roomId: room.id,
+              players: room.getPlayers(),
+              hostUserId: room.hostUserId,
+            }),
+          );
+          socket.send(
+            JSON.stringify({
+              type: "room_state",
+              roomId: room.id,
+              players: room.getPlayers(),
+              hostUserId: room.hostUserId,
+            }),
+          );
 
           break;
         }
@@ -103,13 +116,12 @@ wss.on("connection", (socket, request) => {
 
           room.addPlayer(userId, socket);
 
-          room.broadcast({ type: "room_state", roomId: room.id, players: room.getPlayers() });
-
-          if (room.isFull()) {
-            room.gameState.gameStarted = true;
-            room.broadcast({ type: "game_starting", roomId: room.id });
-            room.broadcastState();
-          }
+          room.broadcast({
+            type: "room_state",
+            roomId: room.id,
+            players: room.getPlayers(),
+            hostUserId: room.hostUserId,
+          });
 
           break;
         }
@@ -145,6 +157,11 @@ wss.on("connection", (socket, request) => {
             result,
           });
 
+          room.broadcast({
+            type: "event_message",
+            message: `Player ${room.gameState.currentPlayer + 1} rolled ${result}!`,
+          });
+
           room.broadcastState();
 
           break;
@@ -172,6 +189,11 @@ wss.on("connection", (socket, request) => {
             spacesVisited: result.spacesVisited,
             finalSpaceId: player.spaceId,
           });
+
+          if (!result.pathOptions) {
+            const eventMessage = room.resolveLandedSpace(userId);
+            if (eventMessage) room.broadcast({ type: "event_message", message: eventMessage });
+          }
 
           if (result.pathOptions) {
             room.broadcast({
@@ -214,6 +236,11 @@ wss.on("connection", (socket, request) => {
             finalSpaceId: player.spaceId,
           });
 
+          if (!result.pathOptions) {
+            const eventMessage = room.resolveLandedSpace(userId);
+            if (eventMessage) room.broadcast({ type: "event_message", message: eventMessage });
+          }
+
           if (result.pathOptions) {
             room.broadcast({
               type: "path_choice_required",
@@ -224,6 +251,121 @@ wss.on("connection", (socket, request) => {
 
           room.broadcastState();
 
+          break;
+        }
+
+        case "set_room_settings": {
+          const room = findPlayerRoom(roomManager, userId);
+          if (!room) {
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
+            return;
+          }
+          if (room.hostUserId !== userId) {
+            socket.send(JSON.stringify({ type: "error", message: "Only host can change settings" }));
+            return;
+          }
+          if (room.gameState.gameStarted) {
+            socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
+            return;
+          }
+          if (typeof data.maxTurns === "number") {
+            room.setMaxTurns(data.maxTurns);
+          }
+          room.broadcast({
+            type: "room_state",
+            roomId: room.id,
+            players: room.getPlayers(),
+            hostUserId: room.hostUserId,
+          });
+          room.broadcastState();
+          break;
+        }
+
+        case "add_bot": {
+          const room = findPlayerRoom(roomManager, userId);
+          if (!room) {
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
+            return;
+          }
+          if (room.hostUserId !== userId) {
+            socket.send(JSON.stringify({ type: "error", message: "Only host can add bots" }));
+            return;
+          }
+          if (room.gameState.gameStarted) {
+            socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
+            return;
+          }
+          if (room.gameState.players.length >= 4) {
+            socket.send(JSON.stringify({ type: "error", message: "Room is full" }));
+            return;
+          }
+          const botDiff = typeof data.botDifficulty === "number" ? data.botDifficulty : 1;
+          room.addBot(botDiff);
+          room.broadcast({
+            type: "room_state",
+            roomId: room.id,
+            players: room.getPlayers(),
+            hostUserId: room.hostUserId,
+          });
+          break;
+        }
+
+        case "remove_bot": {
+          const room = findPlayerRoom(roomManager, userId);
+          if (!room) {
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
+            return;
+          }
+          if (room.hostUserId !== userId) {
+            socket.send(JSON.stringify({ type: "error", message: "Only host can remove bots" }));
+            return;
+          }
+          if (room.gameState.gameStarted) {
+            socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
+            return;
+          }
+          let removed = false;
+          if (typeof data.botUserId === "string") {
+            removed = room.removeBot(data.botUserId);
+          } else if (typeof data.playerNumber === "number") {
+            const bot = room.gameState.players.find((p) => p.playerNumber === data.playerNumber && p.isBot);
+            if (bot) removed = room.removeBot(bot.userId);
+          }
+          if (removed) {
+            room.broadcast({
+              type: "room_state",
+              roomId: room.id,
+              players: room.getPlayers(),
+              hostUserId: room.hostUserId,
+            });
+          } else {
+            socket.send(JSON.stringify({ type: "error", message: "Bot not found" }));
+          }
+          break;
+        }
+
+        case "start_game": {
+          const room = findPlayerRoom(roomManager, userId);
+          if (!room) {
+            socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
+            return;
+          }
+          if (room.hostUserId !== userId) {
+            socket.send(JSON.stringify({ type: "error", message: "Only host can start the game" }));
+            return;
+          }
+          if (room.gameState.gameStarted) {
+            socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
+            return;
+          }
+          if (room.gameState.players.length !== 4) {
+            socket.send(JSON.stringify({ type: "error", message: "Not enough players in room" }));
+            return;
+          }
+          const started = room.startGame();
+          if (!started) {
+            socket.send(JSON.stringify({ type: "error", message: "Cannot start game" }));
+          }
           break;
         }
 
@@ -248,9 +390,11 @@ wss.on("connection", (socket, request) => {
               currentPlayer: room.gameState.currentPlayer,
               currentTurn: room.gameState.currentTurn,
             });
+            room.broadcast({ type: "event_message", message: `Player ${room.gameState.currentPlayer + 1}'s turn!` });
           }
 
           room.broadcastState();
+          (room as any).triggerBotTurnIfNeeded?.();
 
           break;
         }

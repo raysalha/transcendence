@@ -103,7 +103,10 @@ func _apply_online_state(state: Dictionary):
 			continue
 
 		var player = players[index]
-		player.player_name = "Player " + str(index + 1)
+		player.player_name = str(remote_player.get("playerName", "Player " + str(index + 1)))
+		player.character_id = clampi(int(remote_player.get("characterId", player.character_id)), 1, 4)
+		player.is_bot = bool(remote_player.get("isBot", false))
+		player.bot_difficulty = int(remote_player.get("botDifficulty", player.bot_difficulty))
 		player.coins = int(remote_player.get("coins", player.coins))
 		player.stars = int(remote_player.get("stars", player.stars))
 

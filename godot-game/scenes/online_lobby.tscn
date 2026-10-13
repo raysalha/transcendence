@@ -1,0 +1,101 @@
+[gd_scene format=3 uid="uid://clblobbyid123"]
+
+[ext_resource type="Script" uid="uid://blobbyonline" path="res://scripts/online_lobby.gd" id="1_lobby"]
+
+[node name="OnlineLobby" type="Control" unique_id=1593394519]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_lobby")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=479855813]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -240.0
+offset_right = 300.0
+offset_bottom = 240.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="VBoxContainer" unique_id=548203242]
+layout_mode = 2
+text = "Online Lobby"
+horizontal_alignment = 1
+
+[node name="RoomInfo" type="VBoxContainer" parent="VBoxContainer" unique_id=104677868]
+layout_mode = 2
+
+[node name="RoomCodeLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=965657509]
+layout_mode = 2
+text = "Room Code: "
+
+[node name="HostLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=115487320]
+layout_mode = 2
+text = "Host: "
+
+[node name="PlayersLabel" type="Label" parent="VBoxContainer" unique_id=1884672257]
+layout_mode = 2
+text = "Players:"
+
+[node name="PlayersList" type="Label" parent="VBoxContainer" unique_id=808460620]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="BotSlots" type="VBoxContainer" parent="VBoxContainer" unique_id=939593284]
+layout_mode = 2
+
+[node name="Settings" type="HBoxContainer" parent="VBoxContainer" unique_id=324883520]
+layout_mode = 2
+
+[node name="TurnsLabel" type="Label" parent="VBoxContainer/Settings" unique_id=697475996]
+layout_mode = 2
+text = "Max Turns:"
+
+[node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Settings" unique_id=577895831]
+layout_mode = 2
+item_count = 6
+popup/item_0/text = "5"
+popup/item_0/id = 0
+popup/item_1/text = "10"
+popup/item_1/id = 1
+popup/item_2/text = "15"
+popup/item_2/id = 2
+popup/item_3/text = "20"
+popup/item_3/id = 3
+popup/item_4/text = "25"
+popup/item_4/id = 4
+popup/item_5/text = "30"
+popup/item_5/id = 5
+
+[node name="AddBotButton" type="Button" parent="VBoxContainer/Settings" unique_id=1890959719]
+layout_mode = 2
+text = "Add Bot"
+
+[node name="Controls" type="HBoxContainer" parent="VBoxContainer" unique_id=1199900887]
+layout_mode = 2
+
+[node name="StartButton" type="Button" parent="VBoxContainer/Controls" unique_id=779531394]
+layout_mode = 2
+text = "Start Game (need 4 total)"
+
+[node name="LeaveButton" type="Button" parent="VBoxContainer/Controls" unique_id=1018902741]
+layout_mode = 2
+text = "Leave"
+
+[node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=1463209854]
+layout_mode = 2
+autowrap_mode = 3
+
+[connection signal="item_selected" from="VBoxContainer/Settings/TurnsOption" to="." method="_on_turns_selected"]
+[connection signal="pressed" from="VBoxContainer/Settings/AddBotButton" to="." method="_on_add_bot_pressed"]
+[connection signal="pressed" from="VBoxContainer/Controls/StartButton" to="." method="_on_start_game_pressed"]
+[connection signal="pressed" from="VBoxContainer/Controls/LeaveButton" to="." method="_on_leave_pressed"]

@@ -3,6 +3,7 @@ extends Node2D
 var game_manager: Node
 var turn_controller: Node
 var online_mode := false
+var last_online_turn_player := -1
 
 const COIN_SCRAMBLE_SCENE = preload("res://scenes/minigames/coin_scramble.tscn")
 
@@ -52,8 +53,9 @@ func _ready():
 		game_manager.online_game_started.connect(_on_online_game_started)
 		NetworkManager.server_error.connect(_on_online_error)
 		NetworkManager.disconnected.connect(_on_online_disconnected)
+		NetworkManager.event_message_received.connect(_on_online_event_message)
 		NetworkManager.get_state()
-		ui.show_event_message("Room " + NetworkManager.room_id + " — waiting for four online players...")
+		ui.show_event_message("Room " + NetworkManager.room_id + " — online game in progress...")
 	else:
 		await get_tree().process_frame
 		turn_controller.start_next_turn()
@@ -69,6 +71,12 @@ func _on_online_error(message: String):
 	ui.show_event_message("Online error: " + message)
 
 
+func _on_online_event_message(message: String):
+	ui.show_event_message(message)
+	await get_tree().create_timer(1.5).timeout
+	ui.hide_event_message()
+
+
 func _on_online_disconnected():
 	ui.set_current_player_is_human(false)
 	ui.show_event_message("Disconnected from the game server.")
@@ -76,6 +84,13 @@ func _on_online_disconnected():
 
 func _on_turn_changed(player_number: int):
 	var player = game_manager.players[player_number - 1]
+
+	if online_mode and player_number != last_online_turn_player:
+		# Online state arrives after end_turn. Reuse the same camera tween local
+		# turns use, but only when ownership actually advances to another player.
+		turn_controller.focus_on_player(player)
+		last_online_turn_player = player_number
+
 	ui.set_turn(player_number, player.player_name)
 	var can_act = game_manager.can_local_player_act() if online_mode else not player.is_bot
 	ui.set_current_player_is_human(can_act)
