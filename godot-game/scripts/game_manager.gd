@@ -46,6 +46,7 @@ var online_mode := false
 var online_started := false
 var online_local_player_number := 0
 var _online_network
+var turn_controller = null
 
 
 func create_players(parent: Node, player_types: Array, player_names: Array, character_ids: Array, bot_difficulties: Array):
@@ -83,11 +84,15 @@ func enable_online(network):
 
 
 func can_local_player_act() -> bool:
+	var animation_busy := false
+	if turn_controller != null and turn_controller.has_method("is_online_animation_busy"):
+		animation_busy = bool(turn_controller.is_online_animation_busy())
 	return (
 		online_mode
 		and online_started
 		and not game_over_state
 		and not turn_in_progress
+		and not animation_busy
 		and current_player + 1 == online_local_player_number
 	)
 

@@ -25,9 +25,8 @@ func _ready():
 	if room_code_label:
 		room_code_label.text = "Room Code: " + str(room_id)
 	turns_option.select(3)
-	turns_option.item_selected.connect(_on_turns_selected)
-	if add_bot_button:
-		add_bot_button.pressed.connect(_on_add_bot_pressed)
+	if NetworkManager.has_room_state:
+		_on_room_state(NetworkManager.last_room_id, NetworkManager.last_room_players, NetworkManager.last_host_user_id)
 	_update_ui()
 
 func _on_turns_selected(index: int):
@@ -106,6 +105,7 @@ func _on_start_game_pressed():
 		NetworkManager.start_game()
 
 func _on_leave_pressed():
+	NetworkManager.leave_room()
 	get_tree().change_scene_to_file("res://scenes/setup.tscn")
 
 func _on_game_starting(_rid: String):

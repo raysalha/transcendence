@@ -30,6 +30,7 @@ func _ready():
 	turn_controller = preload("res://scripts/turn_controller.gd").new()
 	add_child(turn_controller)
 	turn_controller.setup(game_manager, board, camera, ui)
+	game_manager.turn_controller = turn_controller
 
 	board.star_space_id = game_manager.star_space_id
 
@@ -88,7 +89,7 @@ func _on_turn_changed(player_number: int):
 	if online_mode and player_number != last_online_turn_player:
 		# Online state arrives after end_turn. Reuse the same camera tween local
 		# turns use, but only when ownership actually advances to another player.
-		turn_controller.focus_on_player(player)
+		turn_controller.focus_on_player_when_ready(player)
 		last_online_turn_player = player_number
 
 	ui.set_turn(player_number, player.player_name)

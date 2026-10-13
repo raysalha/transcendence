@@ -7,8 +7,6 @@
 ### gaming
 - online multiplayer
   - handle disconnection
-  - fix bots speed
-  - fix real time update
   - add items/shop/star
   - add guest accounts
   - add minigames

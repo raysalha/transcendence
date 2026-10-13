@@ -1,16 +1,18 @@
 import { WebSocket } from "ws";
 import type { GameState, PlayerState } from "./game-state.js";
 import { board } from "./board-data.js";
+import { executeBotTurn } from "./bot-turn.js";
+import { movePlayer as movePlayerImpl, choosePath as choosePathImpl } from "./room-movement.js";
 
 export class GameRoom {
   readonly id: string;
   readonly maxPlayers = 4;
 
-  private players = new Map<string, RoomPlayer>();
-  private playerHasMoved = new Set<string>();
-  private stepsMoved = new Map<string, number>();
+  players = new Map<string, RoomPlayer>();
+  playerHasMoved = new Set<string>();
+  stepsMoved = new Map<string, number>();
 
-  private pendingPathChoice: {
+  pendingPathChoice: {
     userId: string;
     options: number[];
   } | null = null;
@@ -51,7 +53,14 @@ export class GameRoom {
     }
   }
 
-  addPlayer(userId: string, socket: WebSocket, isBot = false, botDifficulty = 1, playerName?: string, characterId?: number): boolean {
+  addPlayer(
+    userId: string,
+    socket: WebSocket,
+    isBot = false,
+    botDifficulty = 1,
+    playerName?: string,
+    characterId?: number
+  ): boolean {
     if (this.gameState.players.length >= this.maxPlayers) return false;
     if (this.players.has(userId) || this.gameState.players.some((p) => p.userId === userId)) return false;
 
@@ -62,6 +71,11 @@ export class GameRoom {
     this.gameState.players.push({
       userId,
       playerNumber,
+      playerName: playerName || (isBot ? `Bot ${playerNumber}` : `Player ${playerNumber}`),
+      characterId: characterId || playerNumber,
+
+      isBot,
+      botDifficulty,
 
       spaceId: 0,
 
@@ -71,10 +85,6 @@ export class GameRoom {
       items: [],
 
       ready: false,
-      isBot,
-      botDifficulty,
-      playerName: playerName || (isBot ? `Bot ${playerNumber}` : `Player ${playerNumber}`),
-      characterId: characterId || playerNumber,
     });
 
     return true;
@@ -115,15 +125,15 @@ export class GameRoom {
     const botPlayer: PlayerState = {
       userId: botUserId,
       playerNumber,
+      isBot: true,
+      playerName: `Bot ${playerNumber}`,
+      characterId: playerNumber,
+      botDifficulty: botDifficulty >= 0 && botDifficulty <= 2 ? botDifficulty : 1,
       spaceId: 0,
       coins: 10,
       stars: 0,
       items: [],
       ready: true,
-      isBot: true,
-      botDifficulty: botDifficulty >= 0 && botDifficulty <= 2 ? botDifficulty : 1,
-      playerName: `Bot ${playerNumber}`,
-      characterId: playerNumber,
     };
     this.gameState.players.push(botPlayer);
     return botPlayer;
@@ -158,114 +168,11 @@ export class GameRoom {
     if (this.gameState.gameOver || !this.gameState.gameStarted) return;
     const currentPlayer = this.gameState.players[this.gameState.currentPlayer];
     if (currentPlayer && currentPlayer.isBot) {
-      this.executeBotTurn(currentPlayer.userId);
+      void executeBotTurn(this, currentPlayer.userId);
     }
   }
 
-  private botTurnInProgress = false;
-
-  private executeBotTurn(botUserId: string): void {
-    if (this.botTurnInProgress) return;
-    const player = this.gameState.players.find((p) => p.userId === botUserId);
-    if (!player || !player.isBot) return;
-    if (player.playerNumber - 1 !== this.gameState.currentPlayer) return;
-    if (!this.gameState.gameStarted || this.gameState.gameOver) return;
-
-    this.botTurnInProgress = true;
-
-    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    (async () => {
-      try {
-        await delay(600);
-        const result = this.rollDice(botUserId);
-        if (result !== null) {
-          const botPlayer = this.gameState.players.find((p) => p.userId === botUserId);
-          this.broadcast({
-            type: "dice_rolled",
-            playerNumber: botPlayer!.playerNumber,
-            result,
-          });
-          this.broadcast({
-            type: "event_message",
-            message: `Player ${this.gameState.currentPlayer + 1} rolled ${result}!`,
-          });
-          this.broadcastState();
-        }
-        await delay(400);
-        let moveResult = this.movePlayer(botUserId);
-        while (moveResult && moveResult.pathOptions) {
-          const options = moveResult.pathOptions;
-          if (options.length === 0) break;
-          const chosen = options[Math.floor(Math.random() * options.length)];
-          const botPlayer = this.gameState.players.find((p) => p.userId === botUserId);
-          const chooseRes = this.choosePath(botUserId, chosen);
-          if (!chooseRes || !botPlayer) break;
-          this.broadcast({
-            type: "player_moved",
-            playerNumber: botPlayer.playerNumber,
-            spacesVisited: chooseRes.spacesVisited,
-            finalSpaceId: botPlayer.spaceId,
-          });
-          if (!chooseRes.pathOptions) {
-            const eventMessage = this.resolveLandedSpace(botUserId);
-            if (eventMessage) this.broadcast({ type: "event_message", message: eventMessage });
-          }
-          if (chooseRes.pathOptions) {
-            this.broadcast({
-              type: "path_choice_required",
-              playerNumber: botPlayer.playerNumber,
-              options: chooseRes.pathOptions,
-            });
-          }
-          this.broadcastState();
-          await delay(400);
-          moveResult = this.movePlayer(botUserId);
-        }
-        const finalBotPlayer = this.gameState.players.find((p) => p.userId === botUserId);
-        if (moveResult && finalBotPlayer) {
-          this.broadcast({
-            type: "player_moved",
-            playerNumber: finalBotPlayer.playerNumber,
-            spacesVisited: moveResult.spacesVisited,
-            finalSpaceId: finalBotPlayer.spaceId,
-          });
-          if (!moveResult.pathOptions) {
-            const eventMessage = this.resolveLandedSpace(botUserId);
-            if (eventMessage) this.broadcast({ type: "event_message", message: eventMessage });
-          }
-          if (moveResult.pathOptions) {
-            this.broadcast({
-              type: "path_choice_required",
-              playerNumber: finalBotPlayer.playerNumber,
-              options: moveResult.pathOptions,
-            });
-          }
-          this.broadcastState();
-        }
-        await delay(600);
-        this.endTurn(botUserId);
-        if (this.gameState.gameOver) {
-          this.broadcast({ type: "game_over" });
-        } else {
-          this.broadcast({
-            type: "turn_changed",
-            currentPlayer: this.gameState.currentPlayer,
-            currentTurn: this.gameState.currentTurn,
-          });
-          this.broadcast({
-            type: "event_message",
-            message: `Player ${this.gameState.currentPlayer + 1}'s turn!`,
-          });
-        }
-        this.broadcastState();
-      } catch (e) {
-        // ignore
-      } finally {
-        this.botTurnInProgress = false;
-        this.triggerBotTurnIfNeeded();
-      }
-    })();
-  }
+  botTurnInProgress = false;
 
   getPlayers() {
     return this.gameState.players;
@@ -297,88 +204,17 @@ export class GameRoom {
     spacesVisited: number[];
     pathOptions: number[] | null;
   } | null {
-    const player = this.getPlayer(userId);
-
-    if (!player) return null;
-    if (!this.gameState.gameStarted || this.gameState.gameOver) return null;
-    if (player.playerNumber - 1 !== this.gameState.currentPlayer) return null;
-    if (!this.gameState.turnInProgress) return null;
-    if (this.playerHasMoved.has(userId)) return null;
-
-    const spacesVisited: number[] = [];
-    let currentSpaceId = player.spaceId;
-
-    while ((this.stepsMoved.get(userId) ?? 0) < this.gameState.lastDiceRoll) {
-      const space = board.getSpace(currentSpaceId);
-
-      if (!space || space.next.length === 0) {
-        break;
-      }
-
-      if (space.next.length > 1) {
-        this.pendingPathChoice = {
-          userId,
-          options: space.next,
-        };
-
-        return { spacesVisited, pathOptions: space.next };
-      }
-
-      currentSpaceId = space.next[0];
-      player.spaceId = currentSpaceId;
-
-      spacesVisited.push(currentSpaceId);
-      this.stepsMoved.set(userId, (this.stepsMoved.get(userId) ?? 0) + 1);
-    }
-
-    this.playerHasMoved.add(userId);
-
-    return { spacesVisited, pathOptions: null };
+    return movePlayerImpl(this, userId);
   }
 
   choosePath(
     userId: string,
-    spaceId: number,
+    spaceId: number
   ): {
     spacesVisited: number[];
     pathOptions: number[] | null;
   } | null {
-    const pending = this.pendingPathChoice;
-    if (!pending) return null;
-    if (pending.userId !== userId) return null;
-    if (!pending.options.includes(spaceId)) return null;
-
-    const player = this.getPlayer(userId);
-    if (!player) return null;
-
-    this.pendingPathChoice = null;
-
-    player.spaceId = spaceId;
-
-    const spacesVisited = [spaceId];
-
-    this.stepsMoved.set(userId, (this.stepsMoved.get(userId) ?? 0) + 1);
-
-    while ((this.stepsMoved.get(userId) ?? 0) < this.gameState.lastDiceRoll) {
-      const space = board.getSpace(player.spaceId);
-
-      if (!space || space.next.length === 0) {
-        break;
-      }
-
-      if (space.next.length > 1) {
-        this.pendingPathChoice = { userId, options: space.next };
-        return { spacesVisited, pathOptions: space.next };
-      }
-
-      player.spaceId = space.next[0];
-      spacesVisited.push(player.spaceId);
-      this.stepsMoved.set(userId, (this.stepsMoved.get(userId) ?? 0) + 1);
-    }
-
-    this.playerHasMoved.add(userId);
-
-    return { spacesVisited, pathOptions: null };
+    return choosePathImpl(this, userId, spaceId);
   }
 
   endTurn(userId: string): boolean {
@@ -458,7 +294,7 @@ export class GameRoom {
   }
 }
 
-interface RoomPlayer {
+export interface RoomPlayer {
   userId: string;
   socket: WebSocket | null;
   isBot?: boolean;

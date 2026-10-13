@@ -5,6 +5,7 @@ signal connection_failed(message: String)
 signal disconnected
 signal room_created(room_id: String)
 signal room_state(room_id: String, players: Array, host_user_id: String)
+signal left_room
 signal game_starting(room_id: String)
 signal game_state_received(state: Dictionary)
 signal dice_rolled(player_number: int, result: int)
@@ -18,6 +19,10 @@ signal server_error(message: String)
 var is_online := false
 var user_id := ""
 var room_id := ""
+var last_room_id := ""
+var last_room_players: Array = []
+var last_host_user_id := ""
+var has_room_state := false
 
 var _socket := WebSocketPeer.new()
 var _connecting := false
@@ -93,6 +98,10 @@ func remove_bot(bot_user_id: String = ""):
 	_send({"type": "remove_bot", "botUserId": bot_user_id})
 
 
+func leave_room():
+	_send({"type": "leave_room"})
+
+
 func start_game():
 	_send({"type": "start_game"})
 
@@ -123,7 +132,11 @@ func _handle_packet(raw_message: String):
 			room_created.emit(room_id)
 		"room_state":
 			room_id = str(message.get("roomId", ""))
-			room_state.emit(room_id, message.get("players", []), str(message.get("hostUserId", "")))
+			last_room_id = room_id
+			last_room_players = message.get("players", [])
+			last_host_user_id = str(message.get("hostUserId", ""))
+			has_room_state = true
+			room_state.emit(room_id, last_room_players, last_host_user_id)
 		"game_starting":
 			room_id = str(message.get("roomId", ""))
 			game_starting.emit(str(message.get("roomId", "")))
@@ -134,4 +147,11 @@ func _handle_packet(raw_message: String):
 		"turn_changed": turn_changed.emit(int(message.get("currentPlayer", 0)), int(message.get("currentTurn", 1)))
 		"game_over": game_over_received.emit()
 		"event_message": event_message_received.emit(str(message.get("message", "")))
+		"left_room":
+			room_id = ""
+			last_room_id = ""
+			last_room_players = []
+			last_host_user_id = ""
+			has_room_state = false
+			left_room.emit()
 		"error": server_error.emit(str(message.get("message", "Unknown server error")))
