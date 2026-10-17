@@ -48,6 +48,9 @@ func _ready():
 	_on_turn_changed(game_manager.current_player + 1)
 	_on_game_turn_changed(game_manager.current_turn, game_manager.max_turns)
 
+	if get_window():
+		get_window().focus_entered.connect(_on_window_focus_entered)
+
 	if online_mode:
 		game_manager.enable_online(NetworkManager)
 		turn_controller.enable_online(NetworkManager)
@@ -77,6 +80,23 @@ func _on_online_event_message(message: String):
 	await get_tree().create_timer(1.5).timeout
 	ui.hide_event_message()
 
+
+func _notification(what: int):
+	# Web builds throttle rAF while the tab is hidden, so WebSocket packets (and
+	# therefore turn updates) may be missed or delayed. Refresh authoritative
+	# state when focus/visibility returns so the action buttons re-evaluate.
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
+			_refresh_online_state()
+
+
+func _on_window_focus_entered():
+	_refresh_online_state()
+
+
+func _refresh_online_state():
+	if online_mode and NetworkManager.is_online:
+		NetworkManager.get_state()
 
 func _on_online_disconnected():
 	ui.set_current_player_is_human(false)

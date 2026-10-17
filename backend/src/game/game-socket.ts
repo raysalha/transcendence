@@ -355,8 +355,8 @@ export function registerGameSocket(server: Server, roomManager: RoomManager): vo
               socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
               return;
             }
-            if (room.gameState.players.length !== 4) {
-              socket.send(JSON.stringify({ type: "error", message: "Not enough players in room" }));
+            if (room.gameState.players.length < 4) {
+              socket.send(JSON.stringify({ type: "error", message: "Need 4 total players (humans + bots) to start" }));
               return;
             }
             const started = room.startGame();

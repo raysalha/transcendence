@@ -118,3 +118,9 @@ func _on_server_error(msg: String):
 
 func _on_disconnected():
 	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+
+func _exit_tree():
+	NetworkManager.room_state.disconnect(_on_room_state)
+	NetworkManager.game_starting.disconnect(_on_game_starting)
+	NetworkManager.server_error.disconnect(_on_server_error)
+	NetworkManager.disconnected.disconnect(_on_disconnected)
