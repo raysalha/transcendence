@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { isUserOnline } from "../presence.js";
 
 const router = Router();
 
@@ -63,7 +64,11 @@ router.get(
         id: user.id,
         username: user.username,
         displayName: user.displayName,
-        friends,
+        isOnline: isUserOnline(user.id),
+        friends: friends.map((friend) => ({
+          ...friend,
+          isOnline: isUserOnline(friend.id),
+        })),
         relationship: {
           isOwnProfile: true,
           areFriends: false,
@@ -167,7 +172,11 @@ router.get(
         id: user.id,
         username: user.username,
         displayName: user.displayName,
-        friends,
+        isOnline: isUserOnline(user.id),
+        friends: friends.map((friend) => ({
+          ...friend,
+          isOnline: isUserOnline(friend.id),
+        })),
         relationship,
       });
     } catch (error) {

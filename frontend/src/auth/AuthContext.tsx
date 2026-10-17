@@ -1,6 +1,7 @@
-import { createContext, useContext, useState } from "react";
-import { useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { refresh } from "../api/auth";
+import { createSocket } from "../socket";
+import type { Socket } from "socket.io-client";
 
 interface User {
     id: string;
@@ -14,9 +15,9 @@ interface AuthContextType {
     accessToken: string | null;
     sessionId: string | null;
     loading: boolean;
+    socket: Socket | null;
 
     login: (accessToken: string, sessionId: string, user: User) => void;
-
     logout: () => void;
 }
 
@@ -24,21 +25,23 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
-
     const [accessToken, setAccessToken] = useState<string | null>(null);
-    const [sessionId, setsessionId] = useState<string | null>(null);
+    const [sessionId, setSessionId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
+    const [socket, setSocket] = useState<Socket | null>(null);
 
+    // Restore the existing session when the app starts.
     useEffect(() => {
         if (localStorage.getItem("hasSession") !== "true") {
             setLoading(false);
             return;
         }
+
         refresh()
             .then((result) => {
                 if (result) {
                     setAccessToken(result.accessToken);
-                    setsessionId(result.sessionId);
+                    setSessionId(result.sessionId);
                     setUser(result.user);
                 }
             })
@@ -47,16 +50,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             });
     }, []);
 
-    function login(token: string, sessionId: string, user: User) {
+    // Maintain one shared Socket.IO connection while authenticated.
+    useEffect(() => {
+        if (!accessToken) {
+            setSocket(null);
+            return;
+        }
+
+        const newSocket = createSocket(accessToken);
+
+        newSocket.on("connect_error", (err) => {
+            console.error("Socket connection error:", err.message);
+        });
+
+        setSocket(newSocket);
+
+        return () => {
+            newSocket.disconnect();
+        };
+    }, [accessToken]);
+
+    function login(token: string, newSessionId: string, user: User) {
         setAccessToken(token);
-        setsessionId(sessionId);
+        setSessionId(newSessionId);
         setUser(user);
         localStorage.setItem("hasSession", "true");
     }
 
     function logout() {
         setAccessToken(null);
-        setsessionId(null);
+        setSessionId(null);
         setUser(null);
         localStorage.removeItem("hasSession");
     }
@@ -68,6 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 accessToken,
                 sessionId,
                 loading,
+                socket,
                 login,
                 logout,
             }}

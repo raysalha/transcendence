@@ -10,6 +10,7 @@ import usersRouter from "./routes/users.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
 import friendsRouter from "./routes/friends.js";
+import { addUserSocket, removeUserSocket } from "./presence.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "";
 
@@ -96,6 +97,7 @@ io.on("connection", (socket) => {
   console.log("User:", userId);
 
   socket.join(`user:${userId}`);
+  addUserSocket(userId, socket.id);
 
   socket.on("send_message", async (data) => {
     try {
@@ -161,6 +163,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
+    removeUserSocket(userId, socket.id);
     console.log("Socket disconnected:", socket.id);
   });
 });

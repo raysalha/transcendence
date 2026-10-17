@@ -8,6 +8,7 @@ interface ProfileUser {
     id: string;
     username: string;
     displayName: string | null;
+    isOnline: boolean;
 }
 
 interface ProfileData extends ProfileUser {
@@ -240,6 +241,25 @@ export default function Profile() {
                                 @{profile.username}
                             </p>
 
+                            <div className="mt-2 flex items-center gap-2">
+                                <span
+                                    className={`h-2.5 w-2.5 rounded-full ${
+                                        profile.isOnline
+                                            ? "bg-green-500"
+                                            : "bg-slate-500"
+                                    }`}
+                                />
+                                <span
+                                    className={`text-sm ${
+                                        profile.isOnline
+                                            ? "text-green-400"
+                                            : "text-slate-400"
+                                    }`}
+                                >
+                                    {profile.isOnline ? "Online" : "Offline"}
+                                </span>
+                            </div>
+
                             {isOwnProfile && (
                                 <div className="mt-3">
                                     <p className="mb-3 text-sm text-blue-400">
@@ -336,6 +356,27 @@ export default function Profile() {
                                         <p className="truncate text-sm text-slate-400">
                                             @{friend.username}
                                         </p>
+
+                                        <div className="mt-1 flex items-center gap-2">
+                                            <span
+                                                className={`h-2 w-2 rounded-full ${
+                                                    friend.isOnline
+                                                        ? "bg-green-500"
+                                                        : "bg-slate-500"
+                                                }`}
+                                            />
+                                            <span
+                                                className={`text-xs ${
+                                                    friend.isOnline
+                                                        ? "text-green-400"
+                                                        : "text-slate-400"
+                                                }`}
+                                            >
+                                                {friend.isOnline
+                                                    ? "Online"
+                                                    : "Offline"}
+                                            </span>
+                                        </div>
                                     </div>
                                 </Link>
                             ))}

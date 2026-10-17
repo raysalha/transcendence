@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { createSocket } from "../socket";
-import type { Socket } from "socket.io-client";
 
 interface Message {
     id: number;
@@ -19,33 +17,23 @@ interface UserResult {
 }
 
 export default function Chat() {
-    const { accessToken, user } = useAuth();
+    const { accessToken, user, socket } = useAuth();
     const [searchParams] = useSearchParams();
     const profileUsername = searchParams.get("username");
 
     const [otherUser, setOtherUser] = useState<UserResult | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [messageText, setMessageText] = useState("");
-    const [socket, setSocket] = useState<Socket | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     const otherUserIdRef = useRef<string | null>(null);
 
-    // Connect to Socket.IO.
+    // Listen for messages using the shared app-wide socket.
     useEffect(() => {
-        if (!accessToken) {
-            setSocket(null);
-            return;
-        }
+        if (!socket) return;
 
-        const newSocket = createSocket(accessToken);
-
-        newSocket.on("connect_error", (err) => {
-            console.error("Socket connection error:", err.message);
-        });
-
-        newSocket.on("new_message", (message: Message) => {
+        function handleNewMessage(message: Message) {
             const conversationUserId = otherUserIdRef.current;
 
             if (
@@ -62,15 +50,14 @@ export default function Chat() {
                     return [...previous, message];
                 });
             }
-        });
+        }
 
-        setSocket(newSocket);
+        socket.on("new_message", handleNewMessage);
 
         return () => {
-            newSocket.disconnect();
-            setSocket(null);
+            socket.off("new_message", handleNewMessage);
         };
-    }, [accessToken]);
+    }, [socket]);
 
     // Load the conversation selected from a friend's profile.
     const loadChat = useCallback(async () => {
@@ -145,7 +132,7 @@ export default function Chat() {
         void loadChat();
     }, [loadChat]);
 
-    // Send a message to the selected user.
+    // Send a message using the shared socket.
     function sendMessage() {
         if (!socket || !otherUser || !messageText.trim() || !socket.connected) {
             return;
@@ -170,7 +157,6 @@ export default function Chat() {
     return (
         <main className="min-h-screen bg-slate-950 p-6 text-white sm:p-8">
             <div className="mx-auto flex h-[80vh] max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-                {/* Conversation header */}
                 <header className="border-b border-slate-800 px-6 py-4">
                     <h1 className="text-lg font-semibold">
                         {otherUser
@@ -187,7 +173,6 @@ export default function Chat() {
                     )}
                 </header>
 
-                {/* Conversation content */}
                 <section className="flex-1 space-y-3 overflow-y-auto p-6">
                     {loading ? (
                         <p className="text-center text-slate-400">
@@ -238,7 +223,6 @@ export default function Chat() {
                     )}
                 </section>
 
-                {/* Message input */}
                 <footer className="border-t border-slate-800 p-4">
                     <form
                         className="flex gap-3"
