@@ -1,3 +1,6 @@
+up:
+	docker compose up
+
 run:
 	docker compose up --build
 

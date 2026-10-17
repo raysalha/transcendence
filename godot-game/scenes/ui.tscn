@@ -174,16 +174,25 @@ grow_vertical = 2
 text = "Turns:
 0/20"
 
-[node name="DiceButton" type="Button" parent="." unique_id=1930592562]
-visible = false
-offset_right = 130.0
-offset_bottom = 32.0
+[node name="ActionButtons" type="VBoxContainer" parent="." unique_id=1456579385]
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -152.0
+offset_top = -26.0
+offset_right = -32.0
+offset_bottom = 26.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="DiceButton" type="Button" parent="ActionButtons" unique_id=1930592562]
+layout_mode = 2
 text = "Roll Dice"
 
-[node name="UseItemButton" type="Button" parent="." unique_id=279951045]
-visible = false
-offset_right = 130.0
-offset_bottom = 32.0
+[node name="UseItemButton" type="Button" parent="ActionButtons" unique_id=279951045]
+layout_mode = 2
 text = "Use Item"
 
 [node name="DiceResult" type="Label" parent="." unique_id=1251295773]
@@ -508,8 +517,8 @@ text = "→"
 layout_mode = 2
 text = "Roll selected number"
 
-[connection signal="pressed" from="DiceButton" to="." method="_on_dice_button_pressed"]
-[connection signal="pressed" from="UseItemButton" to="." method="_on_use_item_button_pressed"]
+[connection signal="pressed" from="ActionButtons/DiceButton" to="." method="_on_dice_button_pressed"]
+[connection signal="pressed" from="ActionButtons/UseItemButton" to="." method="_on_use_item_button_pressed"]
 [connection signal="pressed" from="GameOverPanel/CenterContainer/Panel/VBoxContainer/RestartButton" to="." method="_on_restart_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCustomDiceButton" to="." method="_on_buy_custom_dice_button_pressed"]

@@ -5,6 +5,31 @@ import { generateRefreshToken, hashRefreshToken } from "../../utils/refresh.js";
 import { googleOAuth2Client } from "../../auth/google.js";
 import { google } from "googleapis";
 
+function randomDigits() {
+  return Math.floor(1000 + Math.random() * 9000).toString();
+}
+
+async function generateUsername(email: string) {
+  const base = email.split("@")[0];
+
+  while (true) {
+    const username = `${base}_${randomDigits()}`;
+
+    const existing = await prisma.user.findUnique({
+      where: {
+        username,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!existing) {
+      return username;
+    }
+  }
+}
+
 const router = Router();
 
 router.get("/google", (req, res) => {
@@ -21,9 +46,7 @@ router.get("/google/callback", async (req, res) => {
     const { code } = req.query;
 
     if (typeof code !== "string") {
-      res.status(400).json({
-        error: "Missing authorization code",
-      });
+      res.status(400).json({ error: "Missing authorization code" });
       return;
     }
 
@@ -49,37 +72,30 @@ router.get("/google/callback", async (req, res) => {
 
     // Find user by Google ID
     let user = await prisma.user.findUnique({
-      where: {
-        googleId: data.id,
-      },
+      where: { googleId: data.id },
     });
 
     // Google account doesn't exist yet
     if (!user) {
       // Check whether an account already exists with this email
       user = await prisma.user.findUnique({
-        where: {
-          email: data.email,
-        },
+        where: { email: data.email },
       });
 
       if (user) {
         // Link Google to existing account
         user = await prisma.user.update({
-          where: {
-            id: user.id,
-          },
-          data: {
-            googleId: data.id,
-          },
+          where: { id: user.id },
+          data: { googleId: data.id },
         });
       } else {
         // Create new account
+        const username = await generateUsername(data.email);
         user = await prisma.user.create({
           data: {
             email: data.email,
             googleId: data.id,
-            username: "",
+            username: username,
           },
         });
       }
@@ -115,9 +131,7 @@ router.get("/google/callback", async (req, res) => {
   } catch (error) {
     console.error(error);
 
-    res.status(500).json({
-      error: "Google OAuth failed",
-    });
+    res.status(500).json({ error: "Google OAuth failed" });
   }
 });
 

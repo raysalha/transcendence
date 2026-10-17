@@ -19,9 +19,7 @@ export function requireAuth(
   const authorization = req.headers.authorization;
 
   if (!authorization?.startsWith("Bearer ")) {
-    res.status(401).json({
-      error: "Unauthorized",
-    });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
@@ -31,9 +29,7 @@ export function requireAuth(
     const payload = jwt.verify(token, JWT_SECRET);
 
     if (typeof payload === "string" || typeof payload.sub !== "string") {
-      res.status(401).json({
-        error: "Invalid token",
-      });
+      res.status(401).json({ error: "Invalid token" });
       return;
     }
 
@@ -41,8 +37,6 @@ export function requireAuth(
 
     next();
   } catch {
-    res.status(401).json({
-      error: "Invalid or expired token",
-    });
+    res.status(401).json({ error: "Invalid or expired token" });
   }
 }

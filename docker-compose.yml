@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:18
-    container_name: todo-postgres
+    container_name: ft_postgres
 
     restart: unless-stopped
 
@@ -15,6 +15,8 @@ services:
       - postgres_data:/var/lib/postgresql
 
   backend:
+    container_name: ft_backend
+
     build:
       context: ./backend
 
@@ -34,6 +36,8 @@ services:
       - postgres
 
   frontend:
+    container_name: ft_frontend
+
     build:
       context: ./frontend
 

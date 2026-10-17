@@ -4,15 +4,16 @@ import { AuthenticatedRequest, requireAuth } from "../../middleware/auth.js";
 import { verify, generateSecret, generateURI } from "otplib";
 import QRCode from "qrcode";
 
+const APP_NAME = "42 Party";
+
 const router = Router();
 
-router.post("/2fa/isenabled",
+router.post(
+  "/2fa/isenabled",
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     const user = await prisma.user.findUnique({
-      where: {
-        id: req.userId,
-      },
+      where: { id: req.userId },
       select: {
         twoFactorEnabled: true,
       },
@@ -23,21 +24,16 @@ router.post("/2fa/isenabled",
       return;
     }
 
+    res.json({ isEnabled: user.twoFactorEnabled });
+  },
+);
 
-    res.json({
-      isEnabled: user.twoFactorEnabled,
-    });
-
-  }
-)
-
-router.post("/2fa/disable",
+router.post(
+  "/2fa/disable",
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     const user = await prisma.user.findUnique({
-      where: {
-        id: req.userId,
-      },
+      where: { id: req.userId },
       select: {
         twoFactorEnabled: true,
       },
@@ -56,30 +52,23 @@ router.post("/2fa/disable",
     }
 
     await prisma.user.update({
-      where: {
-        id: req.userId,
-      },
+      where: { id: req.userId },
       data: {
         twoFactorEnabled: false,
         twoFactorSecret: null,
       },
     });
 
-    res.json({
-      success: true,
-    });
-
-  }
-)
+    res.json({ success: true });
+  },
+);
 
 router.post(
   "/2fa/setup",
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     const user = await prisma.user.findUnique({
-      where: {
-        id: req.userId,
-      },
+      where: { id: req.userId },
       select: {
         email: true,
         twoFactorEnabled: true,
@@ -101,17 +90,14 @@ router.post(
     const secret = generateSecret();
 
     const otpAuthUrl = generateURI({
-      issuer: "Todo App",
+      issuer: APP_NAME,
       label: user.email,
       secret,
     });
 
     const qrCode = await QRCode.toDataURL(otpAuthUrl);
 
-    res.json({
-      secret,
-      qrCode,
-    });
+    res.json({ secret, qrCode });
   },
 );
 
@@ -124,6 +110,7 @@ router.post(
     const result = await verify({
       token,
       secret,
+      epochTolerance: [5, 0],
     });
 
     if (!result.valid) {
@@ -134,18 +121,14 @@ router.post(
     }
 
     await prisma.user.update({
-      where: {
-        id: req.userId,
-      },
+      where: { id: req.userId },
       data: {
         twoFactorEnabled: true,
         twoFactorSecret: secret,
       },
     });
 
-    res.json({
-      success: true,
-    });
+    res.json({ success: true });
   },
 );
 

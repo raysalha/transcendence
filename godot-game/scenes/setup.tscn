@@ -24,7 +24,11 @@ offset_right = 276.0
 offset_bottom = 132.5
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 40
+theme_override_constants/separation = 20
+
+[node name="LocalLabel" type="Label" parent="VBoxContainer" unique_id=1735139407]
+layout_mode = 2
+text = "Local Game Setup"
 
 [node name="Players" type="HBoxContainer" parent="VBoxContainer" unique_id=125495730]
 layout_mode = 2
@@ -233,7 +237,46 @@ layout_mode = 2
 
 [node name="StartButton" type="Button" parent="VBoxContainer" unique_id=2031364961]
 layout_mode = 2
-text = "START GAME"
+text = "START LOCAL GAME"
+
+[node name="HSeparator" type="HSeparator" parent="VBoxContainer" unique_id=1245440467]
+layout_mode = 2
+
+[node name="OnlineLabel" type="Label" parent="VBoxContainer" unique_id=1448652239]
+layout_mode = 2
+text = "Online Multiplayer"
+
+[node name="Online" type="VBoxContainer" parent="VBoxContainer" unique_id=1422095948]
+layout_mode = 2
+
+[node name="ServerUrl" type="LineEdit" parent="VBoxContainer/Online" unique_id=1337247498]
+layout_mode = 2
+text = "ws://localhost:3000"
+placeholder_text = "Server URL"
+
+[node name="AccessToken" type="LineEdit" parent="VBoxContainer/Online" unique_id=854561587]
+layout_mode = 2
+placeholder_text = "JWT access token"
+secret = true
+
+[node name="RoomId" type="LineEdit" parent="VBoxContainer/Online" unique_id=1423183985]
+layout_mode = 2
+placeholder_text = "Room ID to join"
+
+[node name="StatusLabel" type="Label" parent="VBoxContainer/Online" unique_id=299430838]
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="OnlineButtons" type="HBoxContainer" parent="VBoxContainer" unique_id=1814223639]
+layout_mode = 2
+
+[node name="HostButton" type="Button" parent="VBoxContainer/OnlineButtons" unique_id=1260825766]
+layout_mode = 2
+text = "Host Game"
+
+[node name="JoinButton" type="Button" parent="VBoxContainer/OnlineButtons" unique_id=917958221]
+layout_mode = 2
+text = "Join Game"
 
 [connection signal="item_selected" from="VBoxContainer/Players/Player1/CharacterOption" to="." method="_on_character_selected_1"]
 [connection signal="item_selected" from="VBoxContainer/Players/Player1/OptionButton" to="." method="_on_player_type_selected_1"]
@@ -245,3 +288,5 @@ text = "START GAME"
 [connection signal="item_selected" from="VBoxContainer/Players/Player4/OptionButton" to="." method="_on_player_type_selected_4"]
 [connection signal="item_selected" from="VBoxContainer/Turns/TurnsOption" to="." method="_on_turns_option_item_selected"]
 [connection signal="pressed" from="VBoxContainer/StartButton" to="." method="_on_start_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/OnlineButtons/HostButton" to="." method="_on_host_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/OnlineButtons/JoinButton" to="." method="_on_join_button_pressed"]

@@ -10,44 +10,32 @@ router.post("/refresh", async (req, res) => {
     const token = req.cookies.refreshToken;
 
     if (!token) {
-      res.status(401).json({
-        error: "Missing refresh token",
-      });
+      res.status(401).json({ error: "Missing refresh token" });
       return;
     }
 
     const hash = hashRefreshToken(token);
 
     const refreshToken = await prisma.refreshToken.findUnique({
-      where: {
-        tokenHash: hash,
-      },
+      where: { tokenHash: hash },
     });
 
     if (!refreshToken) {
-      res.status(401).json({
-        error: "Invalid refresh token",
-      });
+      res.status(401).json({ error: "Invalid refresh token" });
       return;
     }
 
     if (refreshToken.expiresAt < new Date()) {
       await prisma.refreshToken.delete({
-        where: {
-          id: refreshToken.id,
-        },
+        where: { id: refreshToken.id },
       });
 
-      res.status(401).json({
-        error: "Refresh token expired",
-      });
+      res.status(401).json({ error: "Refresh token expired" });
       return;
     }
 
     const user = await prisma.user.findUnique({
-      where: {
-        id: refreshToken.userId,
-      },
+      where: { id: refreshToken.userId },
       select: {
         id: true,
         email: true,
@@ -57,9 +45,7 @@ router.post("/refresh", async (req, res) => {
     });
 
     if (!user) {
-      res.status(401).json({
-        error: "User not found",
-      });
+      res.status(401).json({ error: "User not found" });
       return;
     }
 
@@ -77,10 +63,7 @@ router.post("/refresh", async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Internal server error",
-    });
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -91,9 +74,7 @@ router.post("/logout", async (req, res) => {
     const hash = hashRefreshToken(token);
 
     await prisma.refreshToken.deleteMany({
-      where: {
-        tokenHash: hash,
-      },
+      where: { tokenHash: hash },
     });
   }
 

@@ -5,7 +5,11 @@
 - delete account
 
 ### gaming
-- online multiplayer & host/join games & guest accounts
+- online multiplayer
+  - handle disconnection
+  - add items/shop/star
+  - add guest accounts
+  - add minigames
 - local multiplayer & controller support & offline/PWA
 - achievements
 - game history
@@ -15,16 +19,14 @@
 - more minigames & bot ai
 - boo (steal star)
 - chain chop (move star)
-
-### QOL/minor fix (backend)
-- add 2fa previous code
-- fix google oauth username
+- roll for player order
 
 ### QOL/minor fix (game)
 - player rank
 - map overview
 - star distance
-- fix play again button
+- inventory icons
+- replace play again button with main menu button
 
 ## mini-games
 ### 4 player

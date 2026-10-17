@@ -19,29 +19,16 @@ router.post("/register", async (req, res) => {
 
     const { displayName, username, email, password } = result.data;
 
-    const existingUser = await prisma.user.findUnique({
-      where: {
-        username,
-      },
-    });
-
-    const existingEmail = await prisma.user.findUnique({
-      where: {
-        email,
-      },
-    });
+    const existingUser = await prisma.user.findUnique({ where: { username } });
+    const existingEmail = await prisma.user.findUnique({ where: { email } });
 
     if (existingUser) {
-      res.status(409).json({
-        error: "Username already registered",
-      });
+      res.status(409).json({ error: "Username already registered" });
       return;
     }
 
     if (existingEmail) {
-      res.status(409).json({
-        error: "Email already registered",
-      });
+      res.status(409).json({ error: "Email already registered" });
       return;
     }
 
@@ -61,15 +48,10 @@ router.post("/register", async (req, res) => {
       },
     });
 
-    res.status(201).json({
-      user,
-    });
+    res.status(201).json({ user });
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Internal server error",
-    });
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 

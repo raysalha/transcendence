@@ -7,15 +7,7 @@ if (!JWT_SECRET) {
 }
 
 export function createAccessToken(userId: string): string {
-  return jwt.sign(
-    {
-      sub: userId,
-    },
-    JWT_SECRET,
-    {
-      expiresIn: "15m",
-    },
-  );
+  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "15m" });
 }
 
 export function getRefreshExpiration() {

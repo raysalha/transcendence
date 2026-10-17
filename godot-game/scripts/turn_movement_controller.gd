@@ -52,24 +52,35 @@ func move_player_steps(player, steps: int):
 		if next_space_id == -1:
 			return
 
-		var next_space = board.get_space_by_id(next_space_id)
-		if next_space == null:
+		if not await move_player_to_space(player, next_space_id):
 			return
 
 		# Resolve pass-through spaces after each step so stars and shops work even
 		# when the player does not finish their movement there.
-		await player.move_to_space(board.get_space_position(next_space))
-		player.space_id = next_space_id
-		# Keep the top-center total aligned with remaining movement, not the
-		# original roll, after every completed tile-to-tile walk.
-		game_manager.dice_roll = max(0, game_manager.dice_roll - 1)
-		ui.set_dice_remaining(game_manager.dice_roll)
-		update_player_positions()
-		focus_on_player(player)
-		await get_tree().create_timer(0.1).timeout
 		await space_events.resolve_passed_space(player)
 		if game_manager.game_over_state:
 			return
+
+
+func move_player_along_spaces(player, space_ids: Array):
+	for space_id in space_ids:
+		if not await move_player_to_space(player, int(space_id)):
+			return
+
+
+func move_player_to_space(player, space_id: int) -> bool:
+	var next_space = board.get_space_by_id(space_id)
+	if next_space == null:
+		return false
+	# Local and remote moves share one camera-following walk implementation.
+	await player.move_to_space(board.get_space_position(next_space))
+	player.space_id = space_id
+	game_manager.dice_roll = max(0, game_manager.dice_roll - 1)
+	ui.set_dice_remaining(game_manager.dice_roll)
+	update_player_positions()
+	await focus_on_player(player)
+	await get_tree().create_timer(0.1).timeout
+	return true
 
 
 func choose_bot_path(next_ids: Array) -> int:
