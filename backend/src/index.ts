@@ -32,7 +32,7 @@ app.use(
   cors({
     origin: "http://localhost:8080",
     credentials: true,
-  })
+  }),
 );
 
 app.use(express.json());
@@ -76,10 +76,7 @@ io.use((socket, next) => {
   try {
     const payload = jwt.verify(token, JWT_SECRET);
 
-    if (
-      typeof payload === "string" ||
-      typeof payload.sub !== "string"
-    ) {
+    if (typeof payload === "string" || typeof payload.sub !== "string") {
       return next(new Error("Invalid token"));
     }
 
@@ -102,16 +99,49 @@ io.on("connection", (socket) => {
 
   socket.on("send_message", async (data) => {
     try {
-      const { receiverId, content } = data;
+      const { receiverId, content } = data ?? {};
 
       if (
         typeof receiverId !== "string" ||
         typeof content !== "string" ||
+        !receiverId.trim() ||
         !content.trim()
       ) {
         return;
       }
 
+      if (receiverId === userId) {
+        return;
+      }
+
+      // Verify that the sender and receiver are accepted friends.
+      const friendship = await prisma.friendRequest.findFirst({
+        where: {
+          status: "ACCEPTED",
+          OR: [
+            {
+              senderId: userId,
+              receiverId,
+            },
+            {
+              senderId: receiverId,
+              receiverId: userId,
+            },
+          ],
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!friendship) {
+        console.warn(
+          `Blocked message: ${userId} attempted to message non-friend ${receiverId}`,
+        );
+        return;
+      }
+
+      // Save the message only after verifying the friendship.
       const message = await prisma.message.create({
         data: {
           senderId: userId,
@@ -120,10 +150,10 @@ io.on("connection", (socket) => {
         },
       });
 
-      // Send to the receiver
+      // Notify the receiver.
       io.to(`user:${receiverId}`).emit("new_message", message);
 
-      // Send back to the sender
+      // Notify the sender.
       io.to(`user:${userId}`).emit("new_message", message);
     } catch (error) {
       console.error("Failed to send message:", error);

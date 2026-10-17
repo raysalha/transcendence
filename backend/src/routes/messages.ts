@@ -16,6 +16,40 @@ router.get("/messages/:userId", requireAuth, async (req, res) => {
       return;
     }
 
+    if (currentUserId === otherUserId) {
+      res.status(400).json({
+        error: "You cannot open a chat with yourself",
+      });
+      return;
+    }
+
+    // Only allow users who are already friends.
+    const friendship = await prisma.friendRequest.findFirst({
+      where: {
+        status: "ACCEPTED",
+        OR: [
+          {
+            senderId: currentUserId,
+            receiverId: otherUserId,
+          },
+          {
+            senderId: otherUserId,
+            receiverId: currentUserId,
+          },
+        ],
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!friendship) {
+      res.status(403).json({
+        error: "You can only view conversations with friends",
+      });
+      return;
+    }
+
     const messages = await prisma.message.findMany({
       where: {
         OR: [

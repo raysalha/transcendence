@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { createSocket } from "../socket";
 import type { Socket } from "socket.io-client";
@@ -19,61 +20,81 @@ interface UserResult {
 
 export default function Chat() {
     const { accessToken, user } = useAuth();
+    const [searchParams] = useSearchParams();
+    const profileUsername = searchParams.get("username");
 
-    const [otherUserId, setOtherUserId] = useState("");
-    const [username, setUsername] = useState("");
-    const [messageText, setMessageText] = useState("");
+    const [otherUser, setOtherUser] = useState<UserResult | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
+    const [messageText, setMessageText] = useState("");
     const [socket, setSocket] = useState<Socket | null>(null);
-
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const otherUserIdRef = useRef<string | null>(null);
+
+    // Connect to Socket.IO.
     useEffect(() => {
         if (!accessToken) {
+            setSocket(null);
             return;
         }
 
         const newSocket = createSocket(accessToken);
 
-        newSocket.on("connect", () => {
-            console.log("Socket connected:", newSocket.id);
-        });
-
-        newSocket.on("connect_error", (error) => {
-            console.error("Socket connection error:", error.message);
+        newSocket.on("connect_error", (err) => {
+            console.error("Socket connection error:", err.message);
         });
 
         newSocket.on("new_message", (message: Message) => {
-            setMessages((previous) => [...previous, message]);
+            const conversationUserId = otherUserIdRef.current;
+
+            if (
+                conversationUserId &&
+                (message.senderId === conversationUserId ||
+                    message.receiverId === conversationUserId)
+            ) {
+                setMessages((previous) => {
+                    // Avoid adding the same message twice.
+                    if (previous.some((item) => item.id === message.id)) {
+                        return previous;
+                    }
+
+                    return [...previous, message];
+                });
+            }
         });
 
         setSocket(newSocket);
 
         return () => {
             newSocket.disconnect();
+            setSocket(null);
         };
     }, [accessToken]);
 
-    async function loadChat() {
-        if (!accessToken || !username.trim()) {
+    // Load the conversation selected from a friend's profile.
+    const loadChat = useCallback(async () => {
+        if (!accessToken || !profileUsername) {
+            setLoading(false);
             return;
         }
 
         setLoading(true);
         setError("");
         setMessages([]);
-        setOtherUserId("");
+        setOtherUser(null);
+        otherUserIdRef.current = null;
 
         try {
-            // Find the user by username
             const userResponse = await fetch(
-                `http://localhost:3000/users/${encodeURIComponent(username.trim())}`,
+                `http://localhost:3000/users/${encodeURIComponent(
+                    profileUsername,
+                )}`,
                 {
                     headers: {
                         Authorization: `Bearer ${accessToken}`,
                     },
-                }
+                },
             );
 
             if (!userResponse.ok) {
@@ -81,137 +102,133 @@ export default function Chat() {
                 throw new Error(data.error ?? "User not found");
             }
 
-            const otherUser: UserResult = await userResponse.json();
+            const selectedUser: UserResult = await userResponse.json();
 
-            // Store their UUID internally
-            setOtherUserId(otherUser.id);
+            // Prevent accidentally opening a conversation with yourself.
+            if (selectedUser.id === user?.id) {
+                throw new Error("You cannot chat with yourself.");
+            }
 
-            // Get conversation history
+            otherUserIdRef.current = selectedUser.id;
+            setOtherUser(selectedUser);
+
             const messagesResponse = await fetch(
-                `http://localhost:3000/messages/${otherUser.id}`,
+                `http://localhost:3000/messages/${selectedUser.id}`,
                 {
                     headers: {
                         Authorization: `Bearer ${accessToken}`,
                     },
-                }
+                },
             );
 
             if (!messagesResponse.ok) {
                 const data = await messagesResponse.json();
-                throw new Error(
-                    data.error ?? "Failed to load messages"
-                );
+                throw new Error(data.error ?? "Failed to load conversation");
             }
 
-            const data: Message[] = await messagesResponse.json();
-
-            setMessages(data);
-        } catch (error) {
+            const history: Message[] = await messagesResponse.json();
+            setMessages(history);
+        } catch (err) {
+            otherUserIdRef.current = null;
+            setOtherUser(null);
             setError(
-                error instanceof Error
-                    ? error.message
-                    : "Something went wrong"
+                err instanceof Error
+                    ? err.message
+                    : "Failed to load conversation",
             );
         } finally {
             setLoading(false);
         }
-    }
+    }, [accessToken, profileUsername, user?.id]);
 
+    useEffect(() => {
+        void loadChat();
+    }, [loadChat]);
+
+    // Send a message to the selected user.
     function sendMessage() {
-        if (!socket || !otherUserId || !messageText.trim()) {
+        if (!socket || !otherUser || !messageText.trim() || !socket.connected) {
             return;
         }
 
         socket.emit("send_message", {
-            receiverId: otherUserId,
-            content: messageText,
+            receiverId: otherUser.id,
+            content: messageText.trim(),
         });
 
         setMessageText("");
     }
 
-    return (
-        <div className="min-h-screen bg-slate-950 text-white p-8">
-            <div className="mx-auto max-w-4xl h-[80vh] rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden flex flex-col">
+    if (!accessToken) {
+        return (
+            <main className="min-h-screen bg-slate-950 p-8 text-white">
+                Please log in to use chat.
+            </main>
+        );
+    }
 
-                {/* Header */}
-                <div className="border-b border-slate-800 px-6 py-4">
+    return (
+        <main className="min-h-screen bg-slate-950 p-6 text-white sm:p-8">
+            <div className="mx-auto flex h-[80vh] max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+                {/* Conversation header */}
+                <header className="border-b border-slate-800 px-6 py-4">
                     <h1 className="text-lg font-semibold">
-                        Chat
+                        {otherUser
+                            ? `Chat with ${
+                                  otherUser.displayName || otherUser.username
+                              }`
+                            : "Chat"}
                     </h1>
 
-                    <p className="text-sm text-slate-400">
-                        Logged in as: {user?.email}
-                    </p>
-                </div>
-
-                {/* Select user */}
-                <div className="border-b border-slate-800 p-4">
-                    <div className="flex gap-3">
-                        <input
-                            type="text"
-                            value={username}
-                            onChange={(event) =>
-                                setUsername(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                    loadChat();
-                                }
-                            }}
-                            placeholder="Enter username"
-                            className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                        />
-
-                        <button
-                            type="button"
-                            onClick={loadChat}
-                            disabled={loading || !username.trim()}
-                            className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50"
-                        >
-                            {loading ? "Loading..." : "Load Chat"}
-                        </button>
-                    </div>
-
-                    {error && (
-                        <p className="mt-2 text-sm text-red-400">
-                            {error}
+                    {otherUser && (
+                        <p className="text-sm text-slate-400">
+                            @{otherUser.username}
                         </p>
                     )}
-                </div>
+                </header>
 
-                {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-3">
-                    {messages.length === 0 ? (
-                        <div className="flex items-center justify-center h-full text-slate-500">
-                            No messages yet
-                        </div>
+                {/* Conversation content */}
+                <section className="flex-1 space-y-3 overflow-y-auto p-6">
+                    {loading ? (
+                        <p className="text-center text-slate-400">
+                            Loading conversation...
+                        </p>
+                    ) : error ? (
+                        <p className="text-center text-red-400">{error}</p>
+                    ) : !profileUsername ? (
+                        <p className="text-center text-slate-400">
+                            Open a friend's profile and press Message to start a
+                            conversation.
+                        </p>
+                    ) : messages.length === 0 ? (
+                        <p className="text-center text-slate-400">
+                            No messages yet. Say hello!
+                        </p>
                     ) : (
                         messages.map((message) => {
-                            const isMine =
-                                message.senderId === user?.id;
+                            const isMine = message.senderId === user?.id;
 
                             return (
                                 <div
                                     key={message.id}
                                     className={`flex ${
-                                        isMine
-                                            ? "justify-end"
-                                            : "justify-start"
+                                        isMine ? "justify-end" : "justify-start"
                                     }`}
                                 >
                                     <div
-                                        className={`max-w-[70%] rounded-2xl px-4 py-3 ${
+                                        className={`max-w-[75%] rounded-2xl px-4 py-3 ${
                                             isMine
                                                 ? "bg-blue-600"
                                                 : "bg-slate-800"
                                         }`}
                                     >
-                                        <p>{message.content}</p>
+                                        <p className="break-words">
+                                            {message.content}
+                                        </p>
 
                                         <p className="mt-1 text-xs opacity-60">
                                             {new Date(
-                                                message.createdAt
+                                                message.createdAt,
                                             ).toLocaleTimeString()}
                                         </p>
                                     </div>
@@ -219,44 +236,46 @@ export default function Chat() {
                             );
                         })
                     )}
-                </div>
+                </section>
 
                 {/* Message input */}
-                <div className="border-t border-slate-800 p-4">
-                    <div className="flex gap-3">
+                <footer className="border-t border-slate-800 p-4">
+                    <form
+                        className="flex gap-3"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            sendMessage();
+                        }}
+                    >
                         <input
                             type="text"
                             value={messageText}
                             onChange={(event) =>
                                 setMessageText(event.target.value)
                             }
-                            onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                    sendMessage();
-                                }
-                            }}
                             placeholder="Type a message..."
-                            disabled={!otherUserId}
+                            disabled={
+                                !otherUser || loading || !socket?.connected
+                            }
                             className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 text-sm outline-none focus:border-blue-500 disabled:opacity-50"
                         />
 
                         <button
-                            type="button"
-                            onClick={sendMessage}
+                            type="submit"
                             disabled={
-                                !otherUserId ||
+                                !otherUser ||
                                 !messageText.trim() ||
-                                !socket
+                                loading ||
+                                !socket?.connected
                             }
                             className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50"
                         >
                             Send
                         </button>
-                    </div>
-                </div>
-
+                    </form>
+                </footer>
             </div>
-        </div>
+        </main>
     );
 }
 
