@@ -8,21 +8,24 @@ datasource db {
 }
 
 model User {
-  id               String         @id @default(uuid())
-  email            String         @unique
-  username         String         @unique
+  id               String   @id @default(uuid())
+  email            String   @unique
+  username         String   @unique
   displayName      String?
   passwordHash     String?
-  googleId         String?        @unique
-  twoFactorEnabled Boolean        @default(false)
+  googleId         String?  @unique
+  twoFactorEnabled Boolean  @default(false)
   twoFactorSecret  String?
-  createdAt        DateTime       @default(now())
+  createdAt        DateTime @default(now())
 
   loginChallenges LoginChallenge[]
-  refreshTokens RefreshToken[]
+  refreshTokens   RefreshToken[]
 
   sentMessages     Message[] @relation("SentMessages")
   receivedMessages Message[] @relation("ReceivedMessages")
+
+  sentFriendRequests     FriendRequest[] @relation("SentFriendRequests")
+  receivedFriendRequests FriendRequest[] @relation("ReceivedFriendRequests")
 
   @@map("users")
 }
@@ -35,7 +38,7 @@ model RefreshToken {
   createdAt DateTime @default(now())
 
   userId String
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("refresh_tokens")
 }
@@ -57,6 +60,27 @@ model Message {
   receiverId String
   createdAt  DateTime @default(now())
 
-  sender     User @relation("SentMessages", fields: [senderId], references: [id])
-  receiver   User @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
+}
+
+model FriendRequest {
+  id         String              @id @default(uuid())
+  senderId   String
+  receiverId String
+  status     FriendRequestStatus @default(PENDING)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  sender   User @relation("SentFriendRequests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReceivedFriendRequests", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+enum FriendRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }

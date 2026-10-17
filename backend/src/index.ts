@@ -9,6 +9,7 @@ import messagesRouter from "./routes/messages.js";
 import usersRouter from "./routes/users.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
+import friendsRouter from "./routes/friends.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "";
 
@@ -61,6 +62,7 @@ app.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
 
 app.use("/auth", authRouter);
 app.use(messagesRouter);
+app.use(friendsRouter);
 app.use(usersRouter);
 
 // Socket.IO authentication

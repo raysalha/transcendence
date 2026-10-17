@@ -10,6 +10,7 @@ import Settings from "./pages/Settings";
 import Setup2FA from "./pages/2FASetup";
 import Login2FA from "./pages/Login2FA";
 import Chat from "./pages/Chat";
+import Friends from "./pages/Friends";
 
 function App() {
     return (
@@ -21,6 +22,7 @@ function App() {
                     <Link to="/register">Register</Link>
                     <Link to="/settings">Settings</Link>
                     <Link to="/chat">Chat</Link>
+                    <Link to="/friends">Friends</Link>
                 </nav>
 
                 <Routes>
@@ -34,6 +36,7 @@ function App() {
                     <Route path="/settings/sessions" element={<Sessions />} />
                     <Route path="/oauth/success" element={<OAuthSuccess />} />
                     <Route path="/chat" element={<Chat />} />
+                    <Route path="/friends" element={<Friends />} />
                 </Routes>
             </BrowserRouter>
         </>
