@@ -4,28 +4,28 @@ import { refresh } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 
 export default function OAuthSuccess() {
-    const navigate = useNavigate();
-    const { login } = useAuth();
+  const navigate = useNavigate();
+  const { login } = useAuth();
 
-    useEffect(() => {
-        refresh()
-            .then((result) => {
-                if (!result) {
-                    navigate("/login");
-                    return;
-                }
+  useEffect(() => {
+    refresh()
+      .then((result) => {
+        if (!result) {
+          navigate("/login");
+          return;
+        }
 
-                login(result.accessToken, result.sessionId, result.user);
+        login(result.accessToken, result.sessionId, result.user);
 
-                localStorage.setItem("hasSession", "true");
+        localStorage.setItem("hasSession", "true");
 
-                navigate("/");
-            })
-            .catch(() => {
-                navigate("/login");
-            });
-    }, [login, navigate]);
+        navigate("/");
+      })
+      .catch(() => {
+        navigate("/login");
+      });
+  }, [login, navigate]);
 
-    return <p>Signing you in...</p>;
+  return <p>Signing you in...</p>;
 }
 

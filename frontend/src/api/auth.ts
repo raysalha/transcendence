@@ -68,8 +68,8 @@ export async function setup2FA(accessToken: string) {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-  })
-};
+  });
+}
 
 export async function disable2FA(accessToken: string) {
   return apiFetch("/auth/2fa/disable", {
@@ -77,8 +77,8 @@ export async function disable2FA(accessToken: string) {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-  })
-};
+  });
+}
 
 export async function check2FA(accessToken: string) {
   return apiFetch("/auth/2fa/isenabled", {
@@ -86,8 +86,8 @@ export async function check2FA(accessToken: string) {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-  })
-};
+  });
+}
 
 export async function changePassword(currentPassword: string | undefined, newPassword: string, accessToken: string) {
   return apiFetch("/auth/change-password", {
@@ -98,10 +98,9 @@ export async function changePassword(currentPassword: string | undefined, newPas
     body: JSON.stringify({
       currentPassword,
       newPassword,
-    })
-  })
-};
-
+    }),
+  });
+}
 
 export async function verify2FA(accessToken: string, secret: string, token: string) {
   return apiFetch("/auth/2fa/verify", {
@@ -125,3 +124,4 @@ export async function login2FA(challengeId: string, token: string) {
     }),
   });
 }
+

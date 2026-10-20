@@ -10,16 +10,12 @@ router.get("/messages/:userId", requireAuth, async (req, res) => {
     const otherUserId = req.params.userId;
 
     if (!currentUserId) {
-      res.status(401).json({
-        error: "Unauthorized",
-      });
+      res.status(401).json({ error: "Unauthorized" });
       return;
     }
 
     if (currentUserId === otherUserId) {
-      res.status(400).json({
-        error: "You cannot open a chat with yourself",
-      });
+      res.status(400).json({ error: "You cannot open a chat with yourself" });
       return;
     }
 
@@ -44,9 +40,7 @@ router.get("/messages/:userId", requireAuth, async (req, res) => {
     });
 
     if (!friendship) {
-      res.status(403).json({
-        error: "You can only view conversations with friends",
-      });
+      res.status(403).json({ error: "You can only view conversations with friends" });
       return;
     }
 
@@ -63,18 +57,14 @@ router.get("/messages/:userId", requireAuth, async (req, res) => {
           },
         ],
       },
-      orderBy: {
-        createdAt: "asc",
-      },
+      orderBy: { createdAt: "asc" },
     });
 
     res.json(messages);
   } catch (error) {
     console.error(error);
 
-    res.status(500).json({
-      error: "Failed to get messages",
-    });
+    res.status(500).json({ error: "Failed to get messages" });
   }
 });
 

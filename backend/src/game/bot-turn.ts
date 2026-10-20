@@ -90,10 +90,7 @@ export async function executeBotTurn(room: GameRoom, botUserId: string): Promise
         room.broadcastState();
       }
 
-      await delay(
-        moveDelay(chooseRes.spacesVisited.length) +
-          (chooseRes.pathOptions ? BOT_FORK_THINK_MS : 0)
-      );
+      await delay(moveDelay(chooseRes.spacesVisited.length) + (chooseRes.pathOptions ? BOT_FORK_THINK_MS : 0));
 
       if (!chooseRes.pathOptions) {
         moveResult = null;

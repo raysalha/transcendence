@@ -16,9 +16,7 @@ router.get("/users/search", requireAuth, async (req, res) => {
     }
 
     if (username.length < 2) {
-      res.status(400).json({
-        error: "Username search must contain at least 2 characters",
-      });
+      res.status(400).json({ error: "Username search must contain at least 2 characters" });
       return;
     }
 
@@ -86,10 +84,7 @@ router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
     }
 
     if (existingRequest?.status === "PENDING") {
-      if (
-        existingRequest.senderId === receiverId &&
-        existingRequest.receiverId === currentUserId
-      ) {
+      if (existingRequest.senderId === receiverId && existingRequest.receiverId === currentUserId) {
         // Accept the incoming request instead of creating a duplicate.
         const acceptedRequest = await prisma.friendRequest.update({
           where: { id: existingRequest.id },
@@ -203,86 +198,78 @@ router.get("/friends/requests/outgoing", requireAuth, async (req, res) => {
 });
 
 // Accept a friend request
-router.patch(
-  "/friends/requests/:requestId/accept",
-  requireAuth,
-  async (req, res) => {
-    try {
-      const currentUserId = req.userId;
-      const requestId = req.params.requestId;
+router.patch("/friends/requests/:requestId/accept", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = req.userId;
+    const requestId = req.params.requestId;
 
-      if (!currentUserId) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-      }
-
-      const request = await prisma.friendRequest.findUnique({
-        where: { id: requestId },
-      });
-
-      if (!request || request.receiverId !== currentUserId) {
-        res.status(404).json({ error: "Friend request not found" });
-        return;
-      }
-
-      if (request.status !== "PENDING") {
-        res.status(409).json({ error: "Friend request is no longer pending" });
-        return;
-      }
-
-      const updatedRequest = await prisma.friendRequest.update({
-        where: { id: requestId },
-        data: { status: "ACCEPTED" },
-      });
-
-      res.json(updatedRequest);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Failed to accept friend request" });
+    if (!currentUserId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
     }
-  },
-);
+
+    const request = await prisma.friendRequest.findUnique({
+      where: { id: requestId },
+    });
+
+    if (!request || request.receiverId !== currentUserId) {
+      res.status(404).json({ error: "Friend request not found" });
+      return;
+    }
+
+    if (request.status !== "PENDING") {
+      res.status(409).json({ error: "Friend request is no longer pending" });
+      return;
+    }
+
+    const updatedRequest = await prisma.friendRequest.update({
+      where: { id: requestId },
+      data: { status: "ACCEPTED" },
+    });
+
+    res.json(updatedRequest);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to accept friend request" });
+  }
+});
 
 // Decline a friend request
-router.patch(
-  "/friends/requests/:requestId/decline",
-  requireAuth,
-  async (req, res) => {
-    try {
-      const currentUserId = req.userId;
-      const requestId = req.params.requestId;
+router.patch("/friends/requests/:requestId/decline", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = req.userId;
+    const requestId = req.params.requestId;
 
-      if (!currentUserId) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-      }
-
-      const request = await prisma.friendRequest.findUnique({
-        where: { id: requestId },
-      });
-
-      if (!request || request.receiverId !== currentUserId) {
-        res.status(404).json({ error: "Friend request not found" });
-        return;
-      }
-
-      if (request.status !== "PENDING") {
-        res.status(409).json({ error: "Friend request is no longer pending" });
-        return;
-      }
-
-      const updatedRequest = await prisma.friendRequest.update({
-        where: { id: requestId },
-        data: { status: "DECLINED" },
-      });
-
-      res.json(updatedRequest);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Failed to decline friend request" });
+    if (!currentUserId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
     }
-  },
-);
+
+    const request = await prisma.friendRequest.findUnique({
+      where: { id: requestId },
+    });
+
+    if (!request || request.receiverId !== currentUserId) {
+      res.status(404).json({ error: "Friend request not found" });
+      return;
+    }
+
+    if (request.status !== "PENDING") {
+      res.status(409).json({ error: "Friend request is no longer pending" });
+      return;
+    }
+
+    const updatedRequest = await prisma.friendRequest.update({
+      where: { id: requestId },
+      data: { status: "DECLINED" },
+    });
+
+    res.json(updatedRequest);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to decline friend request" });
+  }
+});
 
 // List accepted friends
 router.get("/friends", requireAuth, async (req, res) => {
@@ -319,9 +306,7 @@ router.get("/friends", requireAuth, async (req, res) => {
     });
 
     const friends = friendships.map((friendship) =>
-      friendship.senderId === currentUserId
-        ? friendship.receiver
-        : friendship.sender,
+      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender
     );
 
     res.json(friends);

@@ -1,7 +1,9 @@
 # TODO
 ### account/social
 - verify/change email
-- profiles/friends/chats
+- edit displayname
+- clear error messages (mostly register and 2fa page)
+- generate 2fa qr client side to avoid lag
 - delete account
 
 ### gaming
@@ -10,6 +12,7 @@
   - add items/shop/star
   - add guest accounts
   - add minigames
+  - react integration
 - local multiplayer & controller support & offline/PWA
 - achievements
 - game history

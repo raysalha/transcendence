@@ -14,38 +14,35 @@ import Friends from "./pages/Friends";
 import Profile from "./pages/Profile";
 
 function App() {
-    return (
-        <>
-            <BrowserRouter>
-                <nav>
-                    <Link to="/">Home</Link>
-                    <Link to="/login">Login</Link>
-                    <Link to="/register">Register</Link>
-                    <Link to="/settings">Settings</Link>
-                    <Link to="/profile">My Profile</Link>
-                </nav>
+  return (
+    <>
+      <BrowserRouter>
+        <nav>
+          <Link to="/">Home</Link>
+          <Link to="/login">Login</Link>
+          <Link to="/register">Register</Link>
+          <Link to="/settings">Settings</Link>
+          <Link to="/profile">My Profile</Link>
+        </nav>
 
-                <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/login" element={<Login />} />
-                    <Route path="/login/2fa" element={<Login2FA />} />
-                    <Route path="/register" element={<Register />} />
-                    <Route path="/settings" element={<Settings />} />
-                    <Route path="/settings/2fa" element={<Setup2FA />} />
-                    <Route
-                        path="/settings/password"
-                        element={<ChangePassword />}
-                    />
-                    <Route path="/settings/sessions" element={<Sessions />} />
-                    <Route path="/oauth/success" element={<OAuthSuccess />} />
-                    <Route path="/chat" element={<Chat />} />
-                    <Route path="/friends" element={<Friends />} />
-                    <Route path="/profile" element={<Profile />} />
-                    <Route path="/profile/:username" element={<Profile />} />
-                </Routes>
-            </BrowserRouter>
-        </>
-    );
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/login/2fa" element={<Login2FA />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/2fa" element={<Setup2FA />} />
+          <Route path="/settings/password" element={<ChangePassword />} />
+          <Route path="/settings/sessions" element={<Sessions />} />
+          <Route path="/oauth/success" element={<OAuthSuccess />} />
+          <Route path="/chat" element={<Chat />} />
+          <Route path="/friends" element={<Friends />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/profile/:username" element={<Profile />} />
+        </Routes>
+      </BrowserRouter>
+    </>
+  );
 }
 
 export default App;
