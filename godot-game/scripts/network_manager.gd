@@ -26,6 +26,8 @@ var has_room_state := false
 
 var _socket := WebSocketPeer.new()
 var _connecting := false
+var _auth_sent := false
+var _pending_access_token := ""
 
 
 func connect_to_server(server_url: String, access_token: String):
@@ -33,13 +35,15 @@ func connect_to_server(server_url: String, access_token: String):
 		connection_failed.emit("An access token is required for online play.")
 		return
 
-	var url = server_url.trim_suffix("/") + "/game?token=" + access_token.uri_encode()
+	var url = server_url.trim_suffix("/") + "/game"
+	_pending_access_token = access_token
 	_socket = WebSocketPeer.new()
 	var error = _socket.connect_to_url(url)
 	if error != OK:
 		connection_failed.emit("Could not connect to the game server.")
 		return
 	_connecting = true
+	_auth_sent = false
 	is_online = true
 
 
@@ -49,8 +53,10 @@ func _process(_delta):
 	_socket.poll()
 	var state = _socket.get_ready_state()
 	if state == WebSocketPeer.STATE_OPEN:
-		if _connecting:
-			_connecting = false
+		if _connecting and not _auth_sent:
+			_socket.send_text(JSON.stringify({"type": "authenticate", "token": _pending_access_token}))
+			_pending_access_token = ""
+			_auth_sent = true
 		while _socket.get_available_packet_count() > 0:
 			_handle_packet(_socket.get_packet().get_string_from_utf8())
 	elif state == WebSocketPeer.STATE_CLOSED:
@@ -125,6 +131,7 @@ func _handle_packet(raw_message: String):
 	var message: Dictionary = json.data
 	match message.get("type", ""):
 		"connected":
+			_connecting = false
 			user_id = str(message.get("userId", ""))
 			connected.emit(user_id)
 		"room_created":

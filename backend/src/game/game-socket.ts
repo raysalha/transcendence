@@ -15,24 +15,31 @@ function findPlayerRoom(roomManager: RoomManager, userId: string): GameRoom | un
 export function registerGameSocket(server: Server, roomManager: RoomManager): void {
   const wss = new WebSocketServer({ server, path: "/game" });
 
-  wss.on("connection", (socket, request) => {
-    const url = new URL(request.url ?? "", `http://${request.headers.host}`);
+  wss.on("connection", (socket) => {
+    // Browser WebSocket clients cannot set Authorization headers. Authenticate
+    // with the first WebSocket frame instead of putting the bearer token in the URL.
+    const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), 5000);
+    socket.once("message", (message) => {
+      clearTimeout(authTimeout);
+      let auth: { type?: string; token?: string };
+      try {
+        auth = JSON.parse(message.toString());
+      } catch {
+        socket.close(1008, "Invalid authentication message");
+        return;
+      }
+      if (auth.type !== "authenticate" || typeof auth.token !== "string") {
+        socket.close(1008, "Authentication required");
+        return;
+      }
+      const userId = verifyAccessToken(auth.token);
+      if (!userId) {
+        socket.close(1008, "Invalid or expired token");
+        return;
+      }
+      socket.send(JSON.stringify({ type: "connected", userId }));
 
-    const token = url.searchParams.get("token");
-    if (!token) {
-      socket.close(1008, "Authentication required");
-      return;
-    }
-
-    const userId = verifyAccessToken(token);
-    if (!userId) {
-      socket.close(1008, "Invalid or expired token");
-      return;
-    }
-
-    socket.send(JSON.stringify({ type: "connected", userId }));
-
-    socket.on("message", (message) => {
+      socket.on("message", (message) => {
       try {
         const data = JSON.parse(message.toString());
 
@@ -401,10 +408,11 @@ export function registerGameSocket(server: Server, roomManager: RoomManager): vo
       } catch {
         socket.send(JSON.stringify({ type: "error", message: "Invalid message" }));
       }
-    });
+      });
 
-    socket.on("close", () => {
-      roomManager.removePlayerFromRooms(userId);
+      socket.on("close", () => {
+        roomManager.removePlayerFromRooms(userId);
+      });
     });
   });
 }

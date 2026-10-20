@@ -254,11 +254,6 @@ layout_mode = 2
 text = "ws://localhost:3000"
 placeholder_text = "Server URL"
 
-[node name="AccessToken" type="LineEdit" parent="VBoxContainer/Online" unique_id=854561587]
-layout_mode = 2
-placeholder_text = "JWT access token"
-secret = true
-
 [node name="RoomId" type="LineEdit" parent="VBoxContainer/Online" unique_id=1423183985]
 layout_mode = 2
 placeholder_text = "Room ID to join"

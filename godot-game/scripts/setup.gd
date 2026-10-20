@@ -37,12 +37,13 @@ extends Control
 
 @onready var turns_option = $VBoxContainer/Turns/TurnsOption
 @onready var server_url = $VBoxContainer/Online/ServerUrl
-@onready var access_token = $VBoxContainer/Online/AccessToken
 @onready var room_id_input = $VBoxContainer/Online/RoomId
 @onready var status_label = $VBoxContainer/Online/StatusLabel
 
 
 func _ready():
+	if OS.has_feature("web"):
+		server_url.hide()
 	turns_option.select(3)
 	_on_turns_option_item_selected(3)
 
@@ -92,11 +93,12 @@ func _on_join_button_pressed():
 
 
 func _start_online_game_host():
-	if access_token.text.strip_edges().is_empty():
-		status_label.text = "Enter a JWT access token for online play."
+	var token := _get_embedded_access_token()
+	if token.is_empty():
+		status_label.text = "Sign in through the website to play online."
 		return
 	status_label.text = "Connecting to game server..."
-	NetworkManager.connect_to_server(server_url.text.strip_edges(), access_token.text.strip_edges())
+	NetworkManager.connect_to_server(_get_game_server_url(), token)
 	var user_id: String = await NetworkManager.connected
 	if user_id.is_empty():
 		status_label.text = "The game server did not authenticate this client."
@@ -110,15 +112,16 @@ func _start_online_game_host():
 
 
 func _start_online_game_join():
-	if access_token.text.strip_edges().is_empty():
-		status_label.text = "Enter a JWT access token for online play."
+	var token := _get_embedded_access_token()
+	if token.is_empty():
+		status_label.text = "Sign in through the website to play online."
 		return
 	var room_id = room_id_input.text.strip_edges()
 	if room_id.is_empty():
 		status_label.text = "Enter a room code to join."
 		return
 	status_label.text = "Connecting to game server..."
-	NetworkManager.connect_to_server(server_url.text.strip_edges(), access_token.text.strip_edges())
+	NetworkManager.connect_to_server(_get_game_server_url(), token)
 	var user_id: String = await NetworkManager.connected
 	if user_id.is_empty():
 		status_label.text = "The game server did not authenticate this client."
@@ -128,6 +131,18 @@ func _start_online_game_join():
 	NetworkManager.join_room(room_id)
 	await NetworkManager.room_state
 	get_tree().change_scene_to_file("res://scenes/online_lobby.tscn")
+
+
+func _get_embedded_access_token() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	return str(JavaScriptBridge.eval("window.parent.__GAME_ACCESS_TOKEN || ''"))
+
+
+func _get_game_server_url() -> String:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("window.parent.__GAME_SERVER_URL || ''"))
+	return server_url.text.strip_edges()
 
 
 func _update_difficulty_control(player_index: int):

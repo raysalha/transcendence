@@ -12,7 +12,6 @@
   - add items/shop/star
   - add guest accounts
   - add minigames
-  - react integration
 - local multiplayer & controller support & offline/PWA
 - achievements
 - game history

@@ -12,6 +12,7 @@ import Login2FA from "./pages/Login2FA";
 import Chat from "./pages/Chat";
 import Friends from "./pages/Friends";
 import Profile from "./pages/Profile";
+import Game from "./pages/Game";
 
 function App() {
   return (
@@ -23,10 +24,12 @@ function App() {
           <Link to="/register">Register</Link>
           <Link to="/settings">Settings</Link>
           <Link to="/profile">My Profile</Link>
+          <Link to="/game">Play</Link>
         </nav>
 
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/game" element={<Game />} />
           <Route path="/login" element={<Login />} />
           <Route path="/login/2fa" element={<Login2FA />} />
           <Route path="/register" element={<Register />} />
