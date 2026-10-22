@@ -32,6 +32,16 @@ services:
     env_file:
       - ./backend/.env
 
+  godot-server:
+    container_name: ft_godot_server
+    build:
+      context: ./godot-game/build/server
+      dockerfile: ../../Dockerfile
+    restart: unless-stopped
+    ports:
+      - "9999:9999"
+    command: ["--port=9999"]
+
     depends_on:
       - postgres
 
