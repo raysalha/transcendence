@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { verifyAccessToken } from "../utils/ws-auth.js";
 import { RoomManager } from "./room-manager.js";
 import { GameRoom } from "./room.js";
+import { registerCleanup } from "../utils/cleanup.js";
 
 function findPlayerRoom(roomManager: RoomManager, userId: string): GameRoom | undefined {
   for (const room of roomManager.getRooms()) {
@@ -12,7 +13,7 @@ function findPlayerRoom(roomManager: RoomManager, userId: string): GameRoom | un
   return undefined;
 }
 
-export function registerGameSocket(server: Server, roomManager: RoomManager): void {
+export function registerGameSocket(server: Server, roomManager: RoomManager): WebSocketServer {
   const wss = new WebSocketServer({ server, path: "/game" });
 
   wss.on("connection", (socket) => {
@@ -37,6 +38,8 @@ export function registerGameSocket(server: Server, roomManager: RoomManager): vo
         socket.close(1008, "Invalid or expired token");
         return;
       }
+      // @ts-expect-error - custom property
+      socket.userId = userId;
       socket.send(JSON.stringify({ type: "connected", userId }));
 
       socket.on("message", (message) => {
@@ -415,4 +418,6 @@ export function registerGameSocket(server: Server, roomManager: RoomManager): vo
       });
     });
   });
+
+  return wss;
 }

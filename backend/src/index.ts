@@ -13,6 +13,7 @@ import { addUserSocket, removeUserSocket } from "./presence.js";
 import { prisma } from "./prisma.js";
 import { registerGameSocket } from "./game/game-socket.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
+import { registerCleanup } from "./utils/cleanup.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "";
 
@@ -145,7 +146,8 @@ io.on("connection", (socket) => {
   });
 });
 
-registerGameSocket(server, roomManager);
+const gameWss = registerGameSocket(server, roomManager);
+registerCleanup({ ioServer: io, wsServer: gameWss, rooms: roomManager });
 
 server.listen(3000, () => {
   console.log("Server running on port 3000");

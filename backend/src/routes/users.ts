@@ -1,7 +1,10 @@
 import { Router } from "express";
+import bcrypt from "bcrypt";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 import { isUserOnline } from "../presence.js";
+import { deleteAccountSchema, updateProfileSchema } from "../schemas/auth.js";
+import { forceDisconnectUser } from "../utils/cleanup.js";
 
 const router = Router();
 
@@ -20,6 +23,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
         id: true,
         username: true,
         displayName: true,
+        passwordHash: true,
         sentFriendRequests: {
           where: { status: "ACCEPTED" },
           select: {
@@ -61,6 +65,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
       id: user.id,
       username: user.username,
       displayName: user.displayName,
+      hasPassword: user.passwordHash !== null,
       isOnline: isUserOnline(user.id),
       friends: friends.map((friend) => ({
         ...friend,
@@ -195,6 +200,169 @@ router.get("/users/:username", requireAuth, async (req: AuthenticatedRequest, re
     console.error(error);
 
     res.status(500).json({ error: "Failed to find user" });
+  }
+});
+
+router.patch("/users/me", requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const currentUserId = req.userId;
+
+    if (!currentUserId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const result = updateProfileSchema.safeParse(req.body);
+
+    if (!result.success) {
+      res.status(400).json({ error: "Invalid input", details: result.error.issues });
+      return;
+    }
+
+    const { username, displayName } = result.data;
+
+    if (username === undefined && displayName === undefined) {
+      res.status(400).json({ error: "No fields to update" });
+      return;
+    }
+
+    const currentUser = await prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { username: true },
+    });
+
+    if (!currentUser) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    if (username !== undefined) {
+      const normalizedUsername = username.trim().toLowerCase();
+      if (normalizedUsername !== currentUser.username) {
+        const existing = await prisma.user.findUnique({
+          where: { username: normalizedUsername },
+          select: { id: true },
+        });
+
+        if (existing) {
+          res.status(409).json({ error: "Username already taken" });
+          return;
+        }
+      }
+    }
+
+    const data: { username?: string; displayName?: string | null } = {};
+
+    if (username !== undefined) {
+      data.username = username.trim().toLowerCase();
+    }
+
+    if (displayName !== undefined) {
+      const trimmed = displayName === null ? null : displayName.trim();
+      data.displayName = trimmed === "" ? null : trimmed;
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: currentUserId },
+      data,
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+      },
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to update profile" });
+  }
+});
+
+router.delete("/users/me", requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const currentUserId = req.userId;
+
+    if (!currentUserId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const result = deleteAccountSchema.safeParse(req.body);
+
+    if (!result.success) {
+      res.status(400).json({ error: "Invalid input", details: result.error.issues });
+      return;
+    }
+
+    const { username, password } = result.data;
+
+    const user = await prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: {
+        id: true,
+        username: true,
+        passwordHash: true,
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    if (username.trim().toLowerCase() !== user.username) {
+      res.status(400).json({ error: "Username does not match" });
+      return;
+    }
+
+    if (user.passwordHash) {
+      if (!password) {
+        res.status(400).json({ error: "Password is required" });
+        return;
+      }
+
+      const matches = await bcrypt.compare(password, user.passwordHash);
+
+      if (!matches) {
+        res.status(401).json({ error: "Invalid password" });
+        return;
+      }
+    }
+
+    await forceDisconnectUser(user.id);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.message.deleteMany({
+        where: {
+          OR: [{ senderId: user.id }, { receiverId: user.id }],
+        },
+      });
+
+      await tx.refreshToken.deleteMany({
+        where: { userId: user.id },
+      });
+
+      await tx.loginChallenge.deleteMany({
+        where: { userId: user.id },
+      });
+
+      await tx.friendRequest.deleteMany({
+        where: {
+          OR: [{ senderId: user.id }, { receiverId: user.id }],
+        },
+      });
+
+      await tx.user.delete({
+        where: { id: user.id },
+      });
+    });
+
+    res.clearCookie("refreshToken");
+    res.sendStatus(204);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to delete account" });
   }
 });
 

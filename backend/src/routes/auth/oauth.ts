@@ -90,7 +90,7 @@ router.get("/google/callback", async (req, res) => {
         });
       } else {
         // Create new account
-        const username = await generateUsername(data.email);
+        const username = (await generateUsername(data.email)).toLowerCase();
         user = await prisma.user.create({
           data: {
             email: data.email,

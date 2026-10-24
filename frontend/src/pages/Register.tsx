@@ -26,8 +26,15 @@ export default function Register() {
 
     try {
       if (password !== confPassword) throw new Error("Passwords do not match");
+      const normalizedUsername = username.trim().toLowerCase();
+      if (!/^[a-z0-9_]+$/.test(normalizedUsername)) {
+        throw new Error("Username can only contain lowercase letters, numbers, and underscores");
+      }
+      if (normalizedUsername.length < 3) {
+        throw new Error("Username must be at least 3 characters");
+      }
 
-      await register({ displayName, username, email, password });
+      await register({ displayName, username: normalizedUsername, email, password });
 
       navigate("/login");
     } catch (error) {

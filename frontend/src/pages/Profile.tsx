@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { deleteMyAccount, updateMyProfile } from "../api/users";
+import { logout as apiLogout } from "../api/auth";
 
 const API_URL = "http://localhost:3000";
 
@@ -12,6 +14,7 @@ interface ProfileUser {
 }
 
 interface ProfileData extends ProfileUser {
+  hasPassword?: boolean;
   friends: ProfileUser[];
   relationship: {
     isOwnProfile: boolean;
@@ -59,13 +62,23 @@ function Avatar({ username, size = "large" }: { username: string; size?: "small"
 export default function Profile() {
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
-  const { accessToken, loading: authLoading } = useAuth();
+  const { accessToken, loading: authLoading, logout } = useAuth();
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editUsername, setEditUsername] = useState("");
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteUsername, setDeleteUsername] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteSaving, setDeleteSaving] = useState(false);
 
   const loadProfile = useCallback(async () => {
     if (!accessToken) return;
@@ -97,6 +110,13 @@ export default function Profile() {
 
     void loadProfile();
   }, [authLoading, accessToken, loadProfile]);
+
+  useEffect(() => {
+    if (profile) {
+      setEditUsername(profile.username);
+      setEditDisplayName(profile.displayName ?? "");
+    }
+  }, [profile]);
 
   async function addFriend() {
     if (!accessToken || !profile) return;
@@ -139,6 +159,87 @@ export default function Profile() {
       setError(err instanceof Error ? err.message : "Failed to remove friend");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveProfile() {
+    if (!accessToken || !profile) return;
+
+    setEditSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const normalizedUsername = editUsername.trim().toLowerCase();
+      if (!/^[a-z0-9_]+$/.test(normalizedUsername)) {
+        throw new Error("Username can only contain lowercase letters, numbers, and underscores");
+      }
+      if (normalizedUsername.length < 3) {
+        throw new Error("Username must be at least 3 characters");
+      }
+
+      const updated = await updateMyProfile(
+        {
+          username: normalizedUsername,
+          displayName: editDisplayName.trim() === "" ? null : editDisplayName.trim(),
+        },
+        accessToken,
+      );
+
+      setNotice("Profile updated.");
+      setEditingProfile(false);
+
+      if (updated.username !== profile.username) {
+        navigate(`/profile/${encodeURIComponent(updated.username)}`);
+        return;
+      }
+
+      await loadProfile();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update profile");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  async function deleteAccount() {
+    if (!accessToken || !profile) return;
+
+    if (deleteUsername.trim().toLowerCase() !== profile.username) {
+      setError("Username does not match");
+      return;
+    }
+
+    if (profile.hasPassword && !deletePassword) {
+      setError("Password is required");
+      return;
+    }
+
+    setDeleteSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      await deleteMyAccount(
+        {
+          username: deleteUsername.trim().toLowerCase(),
+          password: profile.hasPassword ? deletePassword : undefined,
+        },
+        accessToken,
+      );
+
+      try {
+        await apiLogout();
+      } catch {
+        // ignore
+      }
+
+      logout();
+      navigate("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete account");
+    } finally {
+      setDeleteSaving(false);
     }
   }
 
@@ -200,14 +301,25 @@ export default function Profile() {
               </div>
 
               {isOwnProfile && (
-                <div className="mt-3">
-                  <p className="mb-3 text-sm text-blue-400">Your profile</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <p className="mb-2 w-full text-sm text-blue-400">Your profile</p>
                   <button
                     type="button"
                     onClick={() => navigate("/friends")}
                     className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500"
                   >
                     Manage Friends
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProfile(true);
+                      setError("");
+                      setNotice("");
+                    }}
+                    className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600"
+                  >
+                    Edit Profile
                   </button>
                 </div>
               )}
@@ -283,7 +395,119 @@ export default function Profile() {
             </div>
           )}
         </section>
+
+        {isOwnProfile && editingProfile && (
+          <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <h2 className="mb-4 text-xl font-semibold">Edit Profile</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1 block text-sm text-slate-400">Username</label>
+                <input
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm text-slate-400">Display Name</label>
+                <input
+                  value={editDisplayName}
+                  onChange={(e) => setEditDisplayName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  placeholder="Optional"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  disabled={editSaving}
+                  onClick={() => void saveProfile()}
+                  className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500 disabled:opacity-50"
+                >
+                  {editSaving ? "Saving..." : "Save"}
+                </button>
+                <button
+                  disabled={editSaving}
+                  onClick={() => {
+                    setEditingProfile(false);
+                    setEditUsername(profile.username);
+                    setEditDisplayName(profile.displayName ?? "");
+                    setError("");
+                  }}
+                  className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {isOwnProfile && (
+          <section className="rounded-2xl border border-red-900/60 bg-red-950/20 p-6">
+            <h2 className="mb-2 text-xl font-semibold text-red-400">Danger Zone</h2>
+            <p className="mb-4 text-sm text-red-300/80">
+              Deleting your account is permanent. Your profile, friends, messages, and sessions will be removed.
+            </p>
+            <button
+              onClick={() => {
+                setShowDeleteModal(true);
+                setDeleteUsername("");
+                setDeletePassword("");
+                setError("");
+                setNotice("");
+              }}
+              className="rounded-lg bg-red-900/70 px-4 py-2 font-medium text-red-200 hover:bg-red-800"
+            >
+              Delete Account
+            </button>
+          </section>
+        )}
       </div>
+
+      {showDeleteModal && profile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-red-900/70 bg-slate-950 p-6 shadow-2xl">
+            <h3 className="mb-2 text-xl font-semibold text-red-400">Delete Account</h3>
+            <p className="mb-4 text-sm text-slate-300">
+              This action cannot be undone. Type your username{" "}
+              <span className="font-semibold text-white">@{profile.username}</span> to confirm.
+            </p>
+            <div className="space-y-3">
+              <input
+                value={deleteUsername}
+                onChange={(e) => setDeleteUsername(e.target.value)}
+                placeholder="Enter your username"
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white"
+              />
+              {profile.hasPassword && (
+                <input
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white"
+                />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  disabled={deleteSaving}
+                  onClick={() => void deleteAccount()}
+                  className="rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-600 disabled:opacity-50"
+                >
+                  {deleteSaving ? "Deleting..." : "Confirm Delete"}
+                </button>
+                <button
+                  disabled={deleteSaving}
+                  onClick={() => setShowDeleteModal(false)}
+                  className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

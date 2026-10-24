@@ -18,8 +18,9 @@ router.post("/register", async (req, res) => {
     }
 
     const { displayName, username, email, password } = result.data;
+    const normalizedUsername = username.trim().toLowerCase();
 
-    const existingUser = await prisma.user.findUnique({ where: { username } });
+    const existingUser = await prisma.user.findUnique({ where: { username: normalizedUsername } });
     const existingEmail = await prisma.user.findUnique({ where: { email } });
 
     if (existingUser) {
@@ -37,7 +38,7 @@ router.post("/register", async (req, res) => {
     const user = await prisma.user.create({
       data: {
         displayName,
-        username,
+        username: normalizedUsername,
         email,
         passwordHash,
       },
