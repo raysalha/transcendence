@@ -26,11 +26,18 @@ services:
 
     restart: unless-stopped
 
+    environment:
+      GODOT_SERVER_URL: ws://godot-server:9999
+
     ports:
       - "3000:3000"
 
     env_file:
       - ./backend/.env
+
+    depends_on:
+      - postgres
+      - godot-server
 
   godot-server:
     container_name: ft_godot_server

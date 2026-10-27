@@ -60,6 +60,16 @@ var pending_encounter: Dictionary = {}
 var _steps_visited: Array[int] = []
 var _steps_moved_count: int = 0
 var _last_roll_value: int = 0
+# True when an encounter interrupted dice movement. Gold Pipe encounters happen
+# before the roll, so after resolving they return to AWAITING_ROLL instead.
+var _encounter_resumes_movement: bool = true
+
+# Bots are driven by tick(). The host (dedicated server or the offline game)
+# calls it every frame; the delay keeps their turns readable instead of
+# resolving the whole game in one frame.
+const BOT_ACTION_DELAY := 0.7
+var bot_action_delay: float = BOT_ACTION_DELAY
+var _bot_timer: float = 0.0
 
 
 func _init() -> void:
@@ -93,12 +103,12 @@ func start_game(player_configs: Array = []) -> void:
 			p.bot_difficulty = int(cfg.get("botDifficulty", 1))
 			if cfg.has("userId"):
 				p.user_id = str(cfg.get("userId"))
-	
+
 	if board_map.star_allowed.size() > 0:
 		star_space_id = int(board_map.star_allowed[0])
 	else:
 		star_space_id = 4
-	
+
 	game_started = true
 	current_player = 0
 	current_turn = 1
@@ -116,6 +126,71 @@ func get_current_player() -> PlayerState:
 	return null
 
 
+# Advances bot turns. Safe to call every frame for human turns too
+# it does nothing until a bot owns the turn.
+func tick(delta: float) -> void:
+	if not game_started or game_over_state:
+		_bot_timer = 0.0
+		return
+
+	var player = get_current_player()
+	if player == null or not player.is_bot:
+		_bot_timer = 0.0
+		return
+
+	_bot_timer += delta
+	if _bot_timer < bot_action_delay:
+		return
+	_bot_timer = 0.0
+
+	_take_bot_action(player)
+
+
+func _take_bot_action(player: PlayerState) -> void:
+	match phase:
+		Phase.AWAITING_ROLL:
+			var item := BotPolicy.choose_item_to_use(player, turn_in_progress, rng)
+			if item != "":
+				request_use_item(player.player_number, item)
+				if phase != Phase.AWAITING_ROLL:
+					return
+			if player.pending_dice_mode == "custom":
+				request_roll(player.player_number, 6)
+			else:
+				request_roll(player.player_number)
+		Phase.AWAITING_MOVE:
+			request_move(player.player_number)
+		Phase.AWAITING_PATH_CHOICE:
+			var options: Array = pending_path_choice.get("options", [])
+			var choice := BotPolicy.choose_path(options, rng)
+			if choice >= 0:
+				request_choose_path(player.player_number, choice)
+		Phase.AWAITING_ENCOUNTER:
+			_resolve_bot_encounter()
+		Phase.AWAITING_END_TURN:
+			request_end_turn(player.player_number)
+
+
+func _resolve_bot_encounter() -> void:
+	var player = get_current_player()
+	if player == null:
+		return
+
+	match pending_encounter.get("kind", ""):
+		"star":
+			if BotPolicy.should_buy_star(player):
+				request_buy_star(player.player_number)
+			else:
+				request_leave_star(player.player_number)
+		"shop":
+			var item := BotPolicy.choose_shop_item(player, rng)
+			if item != "":
+				request_buy_item(player.player_number, item)
+			request_leave_shop(player.player_number)
+		_:
+			_clear_encounter_and_resume(player)
+
+
 func request_roll(player_number: int, custom_value: int = -1, mode: String = "") -> void:
 	if game_over_state or not game_started:
 		return
@@ -123,11 +198,11 @@ func request_roll(player_number: int, custom_value: int = -1, mode: String = "")
 		return
 	if phase != Phase.AWAITING_ROLL:
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	# Check if player used item this turn that affects dice
 	if player.pending_dice_mode == "custom" and custom_value >= 1:
 		dice_roll = clampi(custom_value, 1, _roll_maximum(player))
@@ -143,17 +218,20 @@ func request_roll(player_number: int, custom_value: int = -1, mode: String = "")
 		last_roll_parts = [first_die, second_die]
 		player.pending_dice_mode = ""
 	else:
-		# Normal roll
-		dice_roll = rng.randi_range(1, _roll_maximum(player))
+		var base_roll: int = rng.randi_range(1, _roll_maximum(player))
+		var used_mushroom: bool = player.pending_dice_mode == "mushroom"
+		if used_mushroom:
+			player.pending_dice_mode = ""
+		dice_roll = base_roll + (MUSHROOM_BONUS if used_mushroom else 0)
 		last_roll_kind = "CURSED" if _last_roll_was_cursed else "ROLL"
-		last_roll_parts = [dice_roll]
-	
+		last_roll_parts = [base_roll]
+
 	player.item_used_this_turn = false
 	turn_in_progress = true
-	dice_rolled.emit(player_number, dice_roll, last_roll_kind, last_roll_parts)
 	phase = Phase.AWAITING_MOVE
+	dice_rolled.emit(player_number, dice_roll, last_roll_kind, last_roll_parts)
 	state_changed.emit()
-	
+
 	# Auto-start movement
 	request_move(player_number)
 
@@ -165,11 +243,11 @@ func request_move(player_number: int) -> void:
 		return
 	if phase != Phase.AWAITING_MOVE:
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	_steps_visited.clear()
 	_steps_moved_count = 0
 	_last_roll_value = dice_roll
@@ -182,7 +260,7 @@ func _advance(player: PlayerState) -> void:
 		var next_spaces = board_map.get_space_next(player.space_id)
 		if next_spaces.is_empty():
 			break
-		
+
 		if next_spaces.size() > 1:
 			pending_path_choice = {
 				"player_number": player.player_number,
@@ -191,53 +269,90 @@ func _advance(player: PlayerState) -> void:
 			phase = Phase.AWAITING_PATH_CHOICE
 			path_choice_required.emit(player.player_number, next_spaces)
 			return
-		
+
 		# Move one step
 		var next_space = next_spaces[0]
 		player.space_id = next_space
 		_steps_moved_count += 1
 		_steps_visited.append(next_space)
-		
+
 		# Check for encounter while passing/landing on space
 		var encounter = _check_encounter_at(player, next_space)
-		if encounter != null:
+		if not encounter.is_empty():
 			pending_encounter = encounter
+			_encounter_resumes_movement = true
 			phase = Phase.AWAITING_ENCOUNTER
+			if player.is_bot:
+				_resolve_bot_encounter()
+				return
 			encounter_required.emit(player.player_number, encounter)
 			player_moved.emit(player.player_number, _steps_visited.duplicate(), false)
 			return
-	
-	player_moved.emit(player.player_number, _steps_visited.duplicate(), true)
+
+	_finish_movement(player)
+
+
+func _finish_movement(player: PlayerState) -> void:
+	var message := _apply_landed_space(player)
 	phase = Phase.AWAITING_END_TURN
+	if message != "":
+		event_message.emit(message)
+	player_moved.emit(player.player_number, _steps_visited.duplicate(), true)
 	state_changed.emit()
+
+
+func _apply_landed_space(player: PlayerState) -> String:
+	var space = board_map.get_space_by_id(player.space_id)
+	if space == null:
+		return ""
+
+	if player.space_id == star_space_id or str(space.get("type", "")) == "shop":
+		return ""
+
+	match str(space.get("type", "")):
+		"blue":
+			player.coins += 3
+			return "%s gained 3 coins!" % player.player_name
+		"red":
+			player.coins = max(0, player.coins - 3)
+			return "%s lost 3 coins!" % player.player_name
+		"event":
+			match rng.randi_range(0, 2):
+				0:
+					player.coins += 5
+					return "%s found 5 coins!" % player.player_name
+				1:
+					player.coins = max(0, player.coins - 5)
+					return "%s lost 5 coins!" % player.player_name
+				_:
+					player.coins += 10
+					return "%s found 10 coins!" % player.player_name
+
+	return ""
 
 
 func _check_encounter_at(player: PlayerState, space_id: int) -> Dictionary:
 	var space = board_map.get_space_by_id(space_id)
 	if space == null:
 		return {}
-	
+
 	# Star and shop are handled when passed
 	if space_id == star_space_id:
-		if player.is_bot:
-			return {}
 		return {
 			"kind": "star",
 			"space_id": space_id,
 			"coins": player.coins,
 			"can_buy": player.coins >= STAR_COST
 		}
-	
+
 	if space.get("type") == "shop":
-		if player.is_bot:
-			return {}
 		return {
 			"kind": "shop",
 			"space_id": space_id,
 			"coins": player.coins,
 			"items_for_sale": SHOP_ITEMS
 		}
-	
+
 	return {}
 
 
@@ -248,32 +363,34 @@ func request_choose_path(player_number: int, space_id: int) -> void:
 		return
 	if phase != Phase.AWAITING_PATH_CHOICE:
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	# Move along chosen path
 	player.space_id = space_id
 	_steps_moved_count += 1
 	_steps_visited.append(space_id)
-	
+
 	# Check for encounter
 	var encounter = _check_encounter_at(player, space_id)
-	if encounter != null:
+	if not encounter.is_empty():
 		pending_encounter = encounter
+		_encounter_resumes_movement = true
 		phase = Phase.AWAITING_ENCOUNTER
+		if player.is_bot:
+			_resolve_bot_encounter()
+			return
 		encounter_required.emit(player.player_number, encounter)
 		player_moved.emit(player.player_number, _steps_visited.duplicate(), false)
 		return
-	
+
 	# Continue advancing
 	if _steps_moved_count < _last_roll_value:
 		_advance(player)
 	else:
-		player_moved.emit(player.player_number, _steps_visited.duplicate(), true)
-		phase = Phase.AWAITING_END_TURN
-		state_changed.emit()
+		_finish_movement(player)
 
 
 func request_buy_star(player_number: int) -> void:
@@ -285,11 +402,11 @@ func request_buy_star(player_number: int) -> void:
 		return
 	if pending_encounter.get("kind") != "star":
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	if player.coins >= STAR_COST:
 		player.coins -= STAR_COST
 		player.stars += 1
@@ -297,7 +414,7 @@ func request_buy_star(player_number: int) -> void:
 		_move_star()
 	else:
 		event_message.emit("Not enough coins to buy the star!")
-	
+
 	_clear_encounter_and_resume(player)
 
 
@@ -310,11 +427,11 @@ func request_leave_star(player_number: int) -> void:
 		return
 	if pending_encounter.get("kind") != "star":
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	event_message.emit("%s passed on the star." % player.player_name)
 	_clear_encounter_and_resume(player)
 
@@ -328,29 +445,29 @@ func request_buy_item(player_number: int, item_name: String) -> void:
 		return
 	if pending_encounter.get("kind") != "shop":
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	if player.items.size() >= MAX_ITEMS:
 		event_message.emit("You cannot buy that item!")
 		return
 	if not ITEM_DEFINITIONS.has(item_name):
 		event_message.emit("You cannot buy that item!")
 		return
-	
-	var cost = ITEM_DEFINITIONS[item_name]["cost"]
+
+	var cost = int(ITEM_DEFINITIONS[item_name]["cost"])
 	if player.coins < cost:
 		event_message.emit("You cannot buy that item!")
 		return
-	
+
 	player.coins -= cost
 	if not player.add_item(item_name):
 		player.coins += cost
 		event_message.emit("You cannot buy that item!")
 		return
-	
+
 	event_message.emit("%s bought %s!" % [player.player_name, ITEM_DEFINITIONS[item_name]["label"]])
 	players_updated.emit()
 
@@ -364,11 +481,11 @@ func request_leave_shop(player_number: int) -> void:
 		return
 	if pending_encounter.get("kind") != "shop":
 		return
-	
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
 	_clear_encounter_and_resume(player)
 
 
@@ -377,67 +494,82 @@ func request_use_item(player_number: int, item_name: String) -> void:
 		return
 	if current_player + 1 != player_number:
 		return
-	
+	if phase != Phase.AWAITING_ROLL:
+		return
+
 	var player = get_current_player()
 	if player == null:
 		return
-	
+
+	if player.item_used_this_turn:
+		return
 	if not player.has_item(item_name):
 		return
-	
+
 	if item_name == "mushroom":
 		player.remove_item("mushroom")
 		player.pending_dice_mode = "mushroom"
+		player.item_used_this_turn = true
 		event_message.emit("%s used Mushroom!" % player.player_name)
 		players_updated.emit()
 		return
-	
+
 	if item_name == "custom_dice":
 		player.remove_item("custom_dice")
 		player.pending_dice_mode = "custom"
+		player.item_used_this_turn = true
 		event_message.emit("%s used Custom Dice!" % player.player_name)
 		players_updated.emit()
 		return
-	
+
 	if item_name == "double_dice":
 		player.remove_item("double_dice")
 		player.pending_dice_mode = "double"
+		player.item_used_this_turn = true
 		event_message.emit("%s used Double Dice!" % player.player_name)
 		players_updated.emit()
 		return
-	
+
 	if item_name == "curse_dice":
 		player.remove_item("curse_dice")
-		# Apply to next player
-		var next_idx = (current_player + 1) % players.size()
-		players[next_idx].cursed_dice_next_roll = true
-		event_message.emit("%s used Curse Dice!" % player.player_name)
+		var targets: Array[int] = []
+		for i in range(players.size()):
+			if i != current_player:
+				targets.append(i)
+		if not targets.is_empty():
+			var target: PlayerState = players[int(rng.pick_random(targets))]
+			target.cursed_dice_next_roll = true
+			player.item_used_this_turn = true
+			event_message.emit("%s cursed %s!" % [player.player_name, target.player_name])
+		else:
+			player.add_item("curse_dice")
 		players_updated.emit()
 		return
-	
+
 	if item_name == "gold_pipe":
-		if player.coins >= 20:
-			player.remove_item("gold_pipe")
-			player.coins -= 20
-			player.space_id = star_space_id
-			event_message.emit("%s used Gold Pipe!" % player.player_name)
-			players_updated.emit()
-			# Check for encounter at star
-			if player.space_id == star_space_id:
-				var encounter = {
-					"kind": "star",
-					"space_id": star_space_id,
-					"coins": player.coins,
-					"can_buy": player.coins >= STAR_COST
-				}
-				pending_encounter = encounter
-				phase = Phase.AWAITING_ENCOUNTER
-				encounter_required.emit(player.player_number, encounter)
-			return
-	
+		player.remove_item("gold_pipe")
+		player.space_id = star_space_id
+		player.item_used_this_turn = true
+		# Check for encounter at star
+		if player.space_id == star_space_id:
+			var encounter = {
+				"kind": "star",
+				"space_id": star_space_id,
+				"coins": player.coins,
+				"can_buy": player.coins >= STAR_COST
+			}
+			pending_encounter = encounter
+			_encounter_resumes_movement = false
+			phase = Phase.AWAITING_ENCOUNTER
+		event_message.emit("%s used Gold Pipe!" % player.player_name)
+		players_updated.emit()
+		if phase == Phase.AWAITING_ENCOUNTER:
+			encounter_required.emit(player.player_number, pending_encounter)
+		return
+
 	if item_name == "swap_block":
 		player.remove_item("swap_block")
-		# Find another player to swap with
+		player.item_used_this_turn = true
 		var candidates = []
 		for i in range(players.size()):
 			if i != current_player:
@@ -460,7 +592,7 @@ func request_end_turn(player_number: int) -> void:
 		return
 	if phase != Phase.AWAITING_END_TURN:
 		return
-	
+
 	_end_turn()
 
 
@@ -469,33 +601,37 @@ func _end_turn() -> void:
 	if player:
 		player.item_used_this_turn = false
 		player.pending_dice_mode = ""
-	
+
 	current_player += 1
 	if current_player >= players.size():
 		current_player = 0
 		current_turn += 1
-		turn_changed.emit(current_player, current_turn)
-		if current_turn > max_turns:
-			_finish_game()
-			return
-	else:
-		turn_changed.emit(current_player, current_turn)
-	
+
 	dice_roll = 0
 	turn_in_progress = false
 	phase = Phase.AWAITING_ROLL
+
+	if current_turn > max_turns:
+		_finish_game()
+		return
+
+	turn_changed.emit(current_player, current_turn)
 	state_changed.emit()
 
 
 func _clear_encounter_and_resume(player: PlayerState) -> void:
 	pending_encounter = {}
+
+	if not _encounter_resumes_movement:
+		phase = Phase.AWAITING_ROLL
+		state_changed.emit()
+		return
+
 	if _steps_moved_count < _last_roll_value:
 		phase = Phase.AWAITING_MOVE
 		_advance(player)
 	else:
-		player_moved.emit(player.player_number, _steps_visited.duplicate(), true)
-		phase = Phase.AWAITING_END_TURN
-		state_changed.emit()
+		_finish_movement(player)
 
 
 func _move_star() -> void:

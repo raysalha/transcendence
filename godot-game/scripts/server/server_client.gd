@@ -18,6 +18,8 @@ var opened := false
 
 var _outbox: Array[String] = []
 
+var user_id: String = "" # Authenticated user id (set by the Node proxy via "attach")
+
 
 func _init(p_id: int, p_peer: WebSocketPeer) -> void:
 	id = p_id

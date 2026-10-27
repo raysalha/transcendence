@@ -10,6 +10,12 @@ const SERVER_SCENE := "res://scenes/server.tscn"
 
 
 func _ready() -> void:
+	# yes this line is necesary.
+	# Because the tree is still adding this scene during _ready, so defer the swap.
+	_route.call_deferred()
+
+
+func _route() -> void:
 	if OS.has_feature("web"):
 		get_tree().change_scene_to_file(MAIN_SCENE)
 		return
