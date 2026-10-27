@@ -45,6 +45,13 @@ func use_custom_dice():
 	if not _can_use_item("custom_dice"):
 		return
 	var player = game_manager.players[game_manager.current_player]
+	if game_manager.online_mode and has_node("/root/NetworkManager") and NetworkManager.has_method("use_item"):
+		NetworkManager.use_item("custom_dice")
+		turn_controller.item_used_this_turn = true
+		ui.hide_item_menu()
+		ui.set_use_item_enabled(false)
+		ui.show_event_message(player.player_name + " will choose their Custom Dice roll.")
+		return
 	game_manager.use_item(player, "custom_dice")
 	turn_controller.pending_dice_mode = "custom_dice"
 	turn_controller.item_used_this_turn = true
@@ -56,6 +63,13 @@ func use_curse_dice():
 		return
 
 	var player = game_manager.players[game_manager.current_player]
+	if game_manager.online_mode and has_node("/root/NetworkManager") and NetworkManager.has_method("use_item"):
+		NetworkManager.use_item("curse_dice")
+		turn_controller.item_used_this_turn = true
+		ui.hide_item_menu()
+		ui.set_use_item_enabled(false)
+		ui.show_event_message(player.player_name + " used Curse Dice!")
+		return
 	var targets: Array = game_manager.players.filter(func(candidate): return candidate != player)
 	if targets.is_empty():
 		return
@@ -72,6 +86,13 @@ func use_gold_pipe():
 		return
 
 	var player = game_manager.players[game_manager.current_player]
+	if game_manager.online_mode and has_node("/root/NetworkManager") and NetworkManager.has_method("use_item"):
+		NetworkManager.use_item("gold_pipe")
+		turn_controller.item_used_this_turn = true
+		ui.hide_item_menu()
+		ui.set_use_item_enabled(false)
+		ui.show_event_message(player.player_name + " used Gold Pipe!")
+		return
 	game_manager.use_item(player, "gold_pipe")
 	turn_controller.item_used_this_turn = true
 	ui.hide_item_menu()
@@ -84,6 +105,13 @@ func use_swap_block():
 		return
 
 	var player = game_manager.players[game_manager.current_player]
+	if game_manager.online_mode and has_node("/root/NetworkManager") and NetworkManager.has_method("use_item"):
+		NetworkManager.use_item("swap_block")
+		turn_controller.item_used_this_turn = true
+		ui.hide_item_menu()
+		ui.set_use_item_enabled(false)
+		ui.show_event_message(player.player_name + " used Swap Block!")
+		return
 	var targets: Array = game_manager.players.filter(func(candidate): return candidate != player)
 	if targets.is_empty():
 		return
@@ -103,6 +131,13 @@ func _prepare_dice_item(item_name: String, message: String):
 		return
 
 	var player = game_manager.players[game_manager.current_player]
+	if game_manager.online_mode and has_node("/root/NetworkManager") and NetworkManager.has_method("use_item"):
+		NetworkManager.use_item(item_name)
+		turn_controller.item_used_this_turn = true
+		ui.hide_item_menu()
+		ui.set_use_item_enabled(false)
+		ui.show_event_message(message)
+		return
 	game_manager.use_item(player, item_name)
 	turn_controller.pending_dice_mode = item_name
 	turn_controller.item_used_this_turn = true
@@ -114,7 +149,11 @@ func _can_use_item(item_name: String) -> bool:
 		return false
 
 	var player = game_manager.players[game_manager.current_player]
-	return not player.is_bot and player.has_item(item_name)
+	if game_manager.online_mode:
+		if game_manager.has_method("can_local_player_act") and not game_manager.can_local_player_act():
+			return false
+		return player != null and player.has_item(item_name)
+	return player != null and not player.is_bot and player.has_item(item_name)
 
 
 func _finish_item_use(message: String):

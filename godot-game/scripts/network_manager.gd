@@ -15,6 +15,10 @@ signal turn_changed(current_player: int, current_turn: int)
 signal game_over_received
 signal event_message_received(message: String)
 signal server_error(message: String)
+signal encounter_required(player_number: int, encounter: Dictionary)
+signal minigame_started(minigame: String, state: Dictionary)
+signal minigame_state_updated(state: Dictionary)
+signal minigame_finished(results: Array)
 
 var is_online := false
 var user_id := ""
@@ -95,6 +99,35 @@ func choose_path(space_id: int):
 func end_turn():
 	_send({"type": "end_turn"})
 
+
+func send_minigame_input(input: Dictionary):
+	_send({"type": "minigame_input", "input": input})
+
+
+func start_minigame(minigame: String = "coin_scramble"):
+	_send({"type": "start_minigame", "minigame": minigame})
+
+
+func use_item(item_name: String):
+	_send({"type": "use_item", "itemName": item_name})
+
+
+func buy_item(item_name: String):
+	_send({"type": "buy_item", "itemName": item_name})
+
+
+func leave_shop():
+	_send({"type": "leave_shop"})
+
+
+func buy_star():
+	_send({"type": "buy_star"})
+
+
+func leave_star():
+	_send({"type": "leave_star"})
+
+
 func add_bot(bot_difficulty: int = 1):
 	_send({"type": "add_bot", "botDifficulty": bot_difficulty})
 
@@ -151,9 +184,13 @@ func _handle_packet(raw_message: String):
 		"dice_rolled": dice_rolled.emit(int(message.get("playerNumber", 0)), int(message.get("result", 0)))
 		"player_moved": player_moved.emit(int(message.get("playerNumber", 0)), message.get("spacesVisited", []))
 		"path_choice_required": path_choice_required.emit(int(message.get("playerNumber", 0)), message.get("options", []))
+		"encounter_required": encounter_required.emit(int(message.get("playerNumber", 0)), message.get("encounter", {}))
 		"turn_changed": turn_changed.emit(int(message.get("currentPlayer", 0)), int(message.get("currentTurn", 1)))
 		"game_over": game_over_received.emit()
 		"event_message": event_message_received.emit(str(message.get("message", "")))
+		"minigame_started": emit_signal("minigame_started", message.get("minigame", ""), message.get("state", {}))
+		"minigame_state_updated": emit_signal("minigame_state_updated", message.get("state", {}))
+		"minigame_finished": emit_signal("minigame_finished", message.get("results", []))
 		"left_room":
 			room_id = ""
 			last_room_id = ""

@@ -5,6 +5,9 @@ var turn_controller: Node
 var online_mode := false
 var last_online_turn_player := -1
 
+var local_transport: LocalTransport
+var event_player: EventPlayer
+
 const COIN_SCRAMBLE_SCENE = preload("res://scenes/minigames/coin_scramble.tscn")
 
 @onready var board = $Board
@@ -58,9 +61,39 @@ func _ready():
 		NetworkManager.server_error.connect(_on_online_error)
 		NetworkManager.disconnected.connect(_on_online_disconnected)
 		NetworkManager.event_message_received.connect(_on_online_event_message)
+		if NetworkManager.has_signal("encounter_required"):
+			NetworkManager.encounter_required.connect(_on_online_encounter_required)
+		if ui.has_signal("buy_star_pressed"):
+			ui.buy_star_pressed.connect(func(): 
+				if ui.has_method("hide_star_menu"): ui.hide_star_menu()
+				if NetworkManager.has_method("buy_star"): NetworkManager.buy_star()
+			)
+		if ui.has_signal("leave_star_pressed"):
+			ui.leave_star_pressed.connect(func(): 
+				if ui.has_method("hide_star_menu"): ui.hide_star_menu()
+				if NetworkManager.has_method("leave_star"): NetworkManager.leave_star()
+			)
+		if ui.has_signal("leave_shop_pressed"):
+			ui.leave_shop_pressed.connect(func(): 
+				if ui.has_method("hide_shop"): ui.hide_shop()
+				if NetworkManager.has_method("leave_shop"): NetworkManager.leave_shop()
+			)
+		if ui.has_signal("buy_mushroom_pressed"):
+			ui.buy_mushroom_pressed.connect(func(): if ui.has_method("hide_shop"): ui.hide_shop(); if NetworkManager.has_method("buy_item"): NetworkManager.buy_item("mushroom"))
+		if ui.has_signal("buy_custom_dice_pressed"):
+			ui.buy_custom_dice_pressed.connect(func(): if ui.has_method("hide_shop"): ui.hide_shop(); if NetworkManager.has_method("buy_item"): NetworkManager.buy_item("custom_dice"))
+		if ui.has_signal("buy_double_dice_pressed"):
+			ui.buy_double_dice_pressed.connect(func(): if ui.has_method("hide_shop"): ui.hide_shop(); if NetworkManager.has_method("buy_item"): NetworkManager.buy_item("double_dice"))
+		if ui.has_signal("buy_curse_dice_pressed"):
+			ui.buy_curse_dice_pressed.connect(func(): if ui.has_method("hide_shop"): ui.hide_shop(); if NetworkManager.has_method("buy_item"): NetworkManager.buy_item("curse_dice"))
+		if ui.has_signal("buy_gold_pipe_pressed"):
+			ui.buy_gold_pipe_pressed.connect(func(): if ui.has_method("hide_shop"): ui.hide_shop(); if NetworkManager.has_method("buy_item"): NetworkManager.buy_item("gold_pipe"))
+		if ui.has_signal("buy_swap_block_pressed"):
+			ui.buy_swap_block_pressed.connect(func(): if ui.has_method("hide_shop"): ui.hide_shop(); if NetworkManager.has_method("buy_item"): NetworkManager.buy_item("swap_block"))
 		NetworkManager.get_state()
 		ui.show_event_message("Room " + NetworkManager.room_id + " — online game in progress...")
 	else:
+		_setup_offline_session(player_types, player_names, character_ids, bot_difficulties, max_turns)
 		await get_tree().process_frame
 		turn_controller.start_next_turn()
 
@@ -79,6 +112,44 @@ func _on_online_event_message(message: String):
 	ui.show_event_message(message)
 	await get_tree().create_timer(1.5).timeout
 	ui.hide_event_message()
+
+
+func _on_online_encounter_required(_player_number: int, encounter: Dictionary):
+	var kind = encounter.get("kind", "")
+	if kind == "star":
+		if ui.has_method("hide_shop"):
+			ui.hide_shop()
+		if ui.has_method("show_star_menu"):
+			ui.show_star_menu(int(encounter.get("coins", 0)))
+	elif kind == "shop":
+		if ui.has_method("hide_star_menu"):
+			ui.hide_star_menu()
+		if ui.has_method("show_shop"):
+			ui.show_shop(int(encounter.get("coins", 0)))
+
+
+func _setup_offline_session(player_types: Array, player_names: Array, character_ids: Array, bot_difficulties: Array, max_turns: int):
+	local_transport = LocalTransport.new()
+	add_child(local_transport)
+	event_player = EventPlayer.new()
+	add_child(event_player)
+	var configs: Array = []
+	for i in range(4):
+		configs.append({
+			"name": player_names[i] if i < player_names.size() else ("Player %d" % (i + 1)),
+			"characterId": character_ids[i] if i < character_ids.size() else (i + 1),
+			"isBot": player_types[i] if i < player_types.size() else true,
+			"botDifficulty": bot_difficulties[i] if i < bot_difficulties.size() else 1,
+		})
+	local_transport.setup(configs)
+	local_transport.session.max_turns = clampi(max_turns, 1, 99)
+	local_transport.event_received.connect(func(event): event_player.push(event))
+	set_process(true)
+
+
+func _process(delta: float):
+	if local_transport and not online_mode:
+		local_transport.tick(delta)
 
 
 func _notification(what: int):
@@ -119,7 +190,6 @@ func _on_turn_changed(player_number: int):
 		can_act
 		and not player.items.is_empty()
 		and not turn_controller.item_used_this_turn
-		and not online_mode
 	)
 	ui.set_dice_enabled(can_act)
 
@@ -135,11 +205,13 @@ func _on_dice_rolled(_player_number: int, result: int):
 func _on_players_updated():
 	update_hud()
 	var player = game_manager.players[game_manager.current_player]
-	ui.set_use_item_enabled(
-		(not online_mode and not player.is_bot)
-		and not player.items.is_empty()
-		and not turn_controller.item_used_this_turn
-	)
+	var can_act = game_manager.can_local_player_act() if online_mode else (player and not player.is_bot)
+	if player:
+		ui.set_use_item_enabled(
+			can_act
+			and not player.items.is_empty()
+			and not turn_controller.item_used_this_turn
+		)
 
 
 func _on_game_over(players: Array):
@@ -158,6 +230,8 @@ func _on_restart_pressed():
 
 func play_coin_scramble():
 	if online_mode:
+		if NetworkManager.has_method("start_minigame"):
+			NetworkManager.start_minigame("coin_scramble")
 		return
 	var minigame = COIN_SCRAMBLE_SCENE.instantiate()
 	minigame.configure_players(game_manager.players)

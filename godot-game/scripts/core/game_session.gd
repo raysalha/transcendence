@@ -13,6 +13,9 @@ signal event_message(message: String)
 signal turn_changed(current_player: int, current_turn: int)
 signal game_over(players: Array)
 signal players_updated
+signal minigame_started(minigame: String, state: Dictionary)
+signal minigame_state_updated(state: Dictionary)
+signal minigame_finished(results: Array)
 
 const PLAYER_COUNT := 4
 const STAR_COST := 20
@@ -70,6 +73,9 @@ var _encounter_resumes_movement: bool = true
 const BOT_ACTION_DELAY := 0.7
 var bot_action_delay: float = BOT_ACTION_DELAY
 var _bot_timer: float = 0.0
+
+var current_minigame: Node = null
+var minigame_active := false
 
 
 func _init() -> void:
@@ -131,6 +137,10 @@ func get_current_player() -> PlayerState:
 func tick(delta: float) -> void:
 	if not game_started or game_over_state:
 		_bot_timer = 0.0
+		return
+
+	if minigame_active and current_minigame and current_minigame.has_method("tick"):
+		current_minigame.tick(delta)
 		return
 
 	var player = get_current_player()
@@ -652,6 +662,36 @@ func _roll_maximum(player: PlayerState) -> int:
 		_last_roll_was_cursed = true
 		return 3
 	return 6
+
+
+func start_minigame(name: String = "coin_scramble") -> void:
+	if minigame_active: return
+	minigame_active = true
+	var configs: Array = []
+	for p in players:
+		configs.append({"name": p.player_name, "isBot": p.is_bot, "botDifficulty": p.bot_difficulty})
+	if name == "coin_scramble":
+		current_minigame = CoinScrambleSession.new()
+		add_child(current_minigame)
+		current_minigame.state_updated.connect(func(s): minigame_state_updated.emit(s))
+		current_minigame.finished.connect(_on_minigame_finished)
+		current_minigame.start(configs)
+		if current_minigame.has_method("to_state_dict"):
+			minigame_started.emit(name, current_minigame.to_state_dict())
+
+
+func request_minigame_input(player_number: int, input: Dictionary) -> void:
+	if not minigame_active or current_minigame == null: return
+	if current_minigame.has_method("apply_input"):
+		current_minigame.apply_input(player_number - 1, input)
+
+
+func _on_minigame_finished(results: Array) -> void:
+	minigame_active = false
+	if current_minigame:
+		current_minigame.queue_free()
+		current_minigame = null
+	minigame_finished.emit(results)
 
 
 func _finish_game() -> void:
