@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mvegect0axwd"
-path="res://.godot/imported/Sample1.png-f6c3e5dde0659afc2dd020257b57ff15.ctex"
+uid="uid://cgd2g1exda5c7"
+path="res://.godot/imported/Sample1.png-48246b61eaa3c34591b63fe1aa9f2ea3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/kenney_roguelike-rpg-pack/Sample1.png"
-dest_files=["res://.godot/imported/Sample1.png-f6c3e5dde0659afc2dd020257b57ff15.ctex"]
+source_file="res://assets/tiles/kenney_roguelike-rpg-pack (1)/Sample1.png"
+dest_files=["res://.godot/imported/Sample1.png-48246b61eaa3c34591b63fe1aa9f2ea3.ctex"]
 
 [params]
 

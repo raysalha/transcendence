@@ -1,10 +1,8 @@
 # TODO
 ### account/social
 - verify/change email
-- edit displayname
 - clear error messages (mostly register and 2fa page)
 - generate 2fa qr client side to avoid lag
-- delete account
 
 ### gaming
 - online multiplayer
