@@ -1,0 +1,421 @@
+extends Node
+class_name GameSession
+
+# Owns authoritative state, turn lifecycle and events for both game hosts.
+# Focused rule helpers operate on this state through the same request API.
+
+signal state_changed
+signal dice_rolled(player_number: int, result: int, kind: String, parts: Array)
+signal player_moved(player_number: int, spaces_visited: Array, finished: bool)
+signal path_choice_required(player_number: int, options: Array)
+signal encounter_required(player_number: int, encounter: Dictionary)
+signal event_message(message: String)
+signal turn_changed(current_player: int, current_turn: int)
+signal game_over(players: Array)
+signal players_updated
+signal minigame_started(minigame: String, state: Dictionary)
+signal minigame_state_updated(state: Dictionary)
+signal minigame_finished(results: Array)
+
+const DiceRules = preload("res://scripts/core/session_dice.gd")
+const MovementRules = preload("res://scripts/core/session_movement.gd")
+const EncounterRules = preload("res://scripts/core/session_encounters.gd")
+const ItemRules = preload("res://scripts/core/session_items.gd")
+
+const PLAYER_COUNT := GameProtocol.PLAYER_COUNT
+const STAR_COST := GameProtocol.STAR_COST
+const MUSHROOM_BONUS := GameProtocol.MUSHROOM_BONUS
+const MAX_ITEMS := GameProtocol.MAX_ITEMS
+const MAX_TURNS := GameProtocol.MAX_TURNS
+const ITEM_DEFINITIONS := GameProtocol.ITEM_DEFINITIONS
+const SHOP_ITEMS := GameProtocol.SHOP_ITEMS
+
+enum Phase { IDLE, AWAITING_ROLL, AWAITING_MOVE, AWAITING_PATH_CHOICE, AWAITING_ENCOUNTER, AWAITING_END_TURN, MINIGAME }
+
+var board_map: BoardMap
+var rng: GameRNG
+
+var players: Array[PlayerState] = []
+var current_player: int = 0
+var current_turn: int = 1
+var max_turns: int = 20
+
+var dice_roll: int = 0
+var last_roll_kind: String = "ROLL"
+var last_roll_parts: Array[int] = []
+var _last_roll_was_cursed: bool = false
+
+var turn_in_progress: bool = false
+var game_over_state: bool = false
+var game_started: bool = false
+
+var star_space_id: int = 4
+
+var phase: Phase = Phase.IDLE
+var pending_path_choice: Dictionary = {}
+var pending_encounter: Dictionary = {}
+
+# Movement state for resumable movement
+var _steps_visited: Array[int] = []
+var _steps_moved_count: int = 0
+var _last_roll_value: int = 0
+# True when an encounter interrupted dice movement. Gold Pipe encounters happen
+# before the roll, so after resolving they return to AWAITING_ROLL instead.
+var _encounter_resumes_movement: bool = true
+
+# Bots are driven by tick(). The host (dedicated server or the offline game)
+# calls it every frame; the delay keeps their turns readable instead of
+# resolving the whole game in one frame.
+const BOT_ACTION_DELAY := 0.7
+var bot_action_delay: float = BOT_ACTION_DELAY
+var _bot_timer: float = 0.0
+var _bot_pacing_delay: float = 0.0
+# The online host enables deadlines; offline play can wait indefinitely.
+var decision_timeout: float = 0.0
+var _decision_elapsed: float = 0.0
+var _decision_key: String = ""
+
+var current_minigame: CoinScrambleSession = null
+var minigame_active := false
+var _round_minigame_pending := false
+
+
+func _init() -> void:
+	board_map = BoardMap.new()
+	board_map.load_from_file()
+	rng = GameRNG.new()
+
+	players.clear()
+	for i in range(PLAYER_COUNT):
+		var p := PlayerState.new()
+		p.player_number = i + 1
+		p.player_name = "Player %d" % (i + 1)
+		p.character_id = i + 1
+		p.space_id = 0
+		p.coins = 10
+		p.stars = 0
+		players.append(p)
+
+
+func start_game(player_configs: Array = []) -> void:
+	if game_started:
+		return
+	if player_configs.size() == PLAYER_COUNT:
+		for i in range(PLAYER_COUNT):
+			var cfg = player_configs[i]
+			var p = players[i]
+			p.player_name = cfg.get("name", p.player_name)
+			p.character_id = int(cfg.get("characterId", p.character_id))
+			p.is_bot = bool(cfg.get("isBot", false))
+			p.bot_difficulty = int(cfg.get("botDifficulty", 1))
+			if cfg.has("userId"):
+				p.user_id = str(cfg.get("userId"))
+
+	if board_map.star_allowed.size() > 0:
+		star_space_id = int(board_map.star_allowed[0])
+	else:
+		star_space_id = 4
+
+	game_started = true
+	current_player = 0
+	current_turn = 1
+	game_over_state = false
+	turn_in_progress = false
+	phase = Phase.AWAITING_ROLL
+	players_updated.emit()
+	state_changed.emit()
+	turn_changed.emit(current_player, current_turn)
+
+
+func get_current_player() -> PlayerState:
+	if current_player >= 0 and current_player < players.size():
+		return players[current_player]
+	return null
+
+
+# Advances bot turns. Safe to call every frame for human turns too
+# it does nothing until a bot owns the turn.
+func tick(delta: float) -> void:
+	if not is_finite(delta) or delta <= 0.0:
+		return
+	if not game_started or game_over_state:
+		_bot_timer = 0.0
+		return
+
+	if minigame_active and current_minigame:
+		# Retain the simulation during finished callbacks that release the session's reference.
+		var minigame := current_minigame
+		minigame.tick(delta)
+		return
+
+	var player := get_current_player()
+	if player == null:
+		return
+	if not _is_automated(player):
+		_bot_timer = 0.0
+		var key := "%d:%d:%d" % [current_turn, current_player, phase]
+		if key != _decision_key:
+			_decision_key = key
+			_decision_elapsed = 0.0
+		_decision_elapsed += delta
+		if decision_timeout > 0.0 and _decision_elapsed >= decision_timeout:
+			_decision_elapsed = 0.0
+			_take_bot_action(player)
+		return
+
+	_bot_timer += delta
+	if _bot_timer < bot_action_delay + _bot_pacing_delay:
+		return
+	_bot_timer = 0.0
+	_bot_pacing_delay = 0.0
+	_take_bot_action(player)
+
+
+func _is_automated(player: PlayerState) -> bool:
+	return player.is_bot or not player.connected
+
+
+func set_player_connected(player_number: int, connected: bool) -> void:
+	if player_number < 1 or player_number > players.size():
+		return
+	var player := players[player_number - 1]
+	player.connected = connected
+	if current_minigame:
+		current_minigame.set_player_automated(player_number - 1, _is_automated(player))
+	_bot_timer = 0.0
+	_decision_elapsed = 0.0
+	players_updated.emit()
+
+
+func _take_bot_action(player: PlayerState) -> void:
+	match phase:
+		Phase.AWAITING_ROLL:
+			var item := BotPolicy.choose_item_to_use(player, turn_in_progress, rng)
+			if item != "":
+				request_use_item(player.player_number, item)
+				if phase != Phase.AWAITING_ROLL:
+					return
+			if player.pending_dice_mode == "custom":
+				request_roll(player.player_number, rng.randi_range(1, 6))
+			else:
+				request_roll(player.player_number)
+		Phase.AWAITING_MOVE:
+			request_move(player.player_number)
+		Phase.AWAITING_PATH_CHOICE:
+			var options: Array = pending_path_choice.get("options", [])
+			var choice := BotPolicy.choose_path(options, rng)
+			if choice >= 0:
+				request_choose_path(player.player_number, choice)
+		Phase.AWAITING_ENCOUNTER:
+			_resolve_bot_encounter()
+		Phase.AWAITING_END_TURN:
+			request_end_turn(player.player_number)
+
+
+func _resolve_bot_encounter() -> void:
+	var player = get_current_player()
+	if player == null:
+		return
+
+	match pending_encounter.get("kind", ""):
+		"star":
+			if BotPolicy.should_buy_star(player):
+				request_buy_star(player.player_number)
+			else:
+				request_leave_star(player.player_number)
+		"shop":
+			var item := BotPolicy.choose_shop_item(player, rng)
+			if item != "":
+				request_buy_item(player.player_number, item)
+			request_leave_shop(player.player_number)
+		_:
+			_clear_encounter_and_resume(player)
+
+
+func request_roll(player_number: int, custom_value: int = -1, _mode: String = "") -> void:
+	DiceRules.request_roll(self, player_number, custom_value, _mode)
+
+
+func request_move(player_number: int) -> void:
+	MovementRules.request_move(self, player_number)
+
+
+func request_choose_path(player_number: int, space_id: int) -> void:
+	MovementRules.request_choose_path(self, player_number, space_id)
+
+
+func request_buy_star(player_number: int) -> void:
+	EncounterRules.request_buy_star(self, player_number)
+
+
+func request_leave_star(player_number: int) -> void:
+	EncounterRules.request_leave_star(self, player_number)
+
+
+func request_buy_item(player_number: int, item_name: String) -> void:
+	EncounterRules.request_buy_item(self, player_number, item_name)
+
+
+func request_leave_shop(player_number: int) -> void:
+	EncounterRules.request_leave_shop(self, player_number)
+
+
+func request_use_item(player_number: int, item_name: String) -> void:
+	ItemRules.request_use_item(self, player_number, item_name)
+
+
+func request_end_turn(player_number: int) -> void:
+	if game_over_state or not game_started or minigame_active:
+		return
+	if current_player + 1 != player_number:
+		return
+	if phase != Phase.AWAITING_END_TURN:
+		return
+
+	_end_turn()
+
+
+func _end_turn() -> void:
+	var player = get_current_player()
+	if player:
+		player.item_used_this_turn = false
+		player.pending_dice_mode = ""
+
+	current_player += 1
+	if current_player >= players.size():
+		current_player = 0
+		current_turn += 1
+
+	dice_roll = 0
+	turn_in_progress = false
+	phase = Phase.AWAITING_ROLL
+	pending_path_choice = {}
+	pending_encounter = {}
+	_decision_elapsed = 0.0
+	_bot_timer = 0.0
+	_bot_pacing_delay = 0.0
+
+	if current_turn > max_turns:
+		_finish_game()
+		return
+
+	if current_player == 0:
+		_round_minigame_pending = true
+		start_minigame()
+		return
+	turn_changed.emit(current_player, current_turn)
+	state_changed.emit()
+
+
+func _advance(player: PlayerState) -> void:
+	MovementRules._advance(self, player)
+
+
+func _apply_landed_space(player: PlayerState) -> String:
+	return EncounterRules._apply_landed_space(self, player)
+
+
+func _check_encounter_at(player: PlayerState, space_id: int) -> Dictionary:
+	return EncounterRules._check_encounter_at(self, player, space_id)
+
+
+func _clear_encounter_and_resume(player: PlayerState) -> void:
+	MovementRules._clear_encounter_and_resume(self, player)
+
+
+func start_minigame(name: String = "coin_scramble") -> void:
+	# Only the round transition may start a minigame. Client requests cannot
+	# interrupt a turn, pick an unknown game, or award the same round twice.
+	if not _round_minigame_pending or minigame_active or name != "coin_scramble":
+		return
+	if not game_started or game_over_state:
+		return
+	minigame_active = true
+	phase = Phase.MINIGAME
+	var configs: Array = []
+	for p in players:
+		configs.append({"name": p.player_name, "isBot": _is_automated(p), "botDifficulty": p.bot_difficulty})
+	current_minigame = CoinScrambleSession.new()
+	current_minigame.start(configs, GameRNG.new(rng.randi_range(1, 2147483647)))
+	current_minigame.state_updated.connect(func(s): minigame_state_updated.emit(s))
+	current_minigame.finished.connect(_on_minigame_finished)
+	minigame_started.emit(name, current_minigame.to_state_dict())
+	state_changed.emit()
+
+
+func request_minigame_input(player_number: int, input: Dictionary) -> void:
+	if not minigame_active or current_minigame == null:
+		return
+	if player_number < 1 or player_number > players.size():
+		return
+	if _is_automated(players[player_number - 1]):
+		return
+	current_minigame.apply_input(player_number - 1, input)
+
+
+func _on_minigame_finished(results: Array) -> void:
+	if not minigame_active:
+		return
+	for result in results:
+		var index := int(result.get("player_number", 0)) - 1
+		if index >= 0 and index < players.size():
+			players[index].coins += maxi(0, int(result.get("coins", 0)))
+	minigame_active = false
+	_round_minigame_pending = false
+	current_minigame = null
+	phase = Phase.AWAITING_ROLL
+	_bot_timer = 0.0
+	_bot_pacing_delay = 3.0
+	_decision_elapsed = 0.0
+	minigame_finished.emit(results)
+	players_updated.emit()
+	turn_changed.emit(current_player, current_turn)
+	state_changed.emit()
+
+
+func _finish_game() -> void:
+	game_over_state = true
+	turn_in_progress = false
+	phase = Phase.IDLE
+	var result: Array = []
+	for p in players:
+		result.append(p.to_dict())
+	state_changed.emit()
+	game_over.emit(result)
+
+
+func get_winner() -> Dictionary:
+	if players.is_empty():
+		return {}
+	var winner = players[0]
+	for p in players:
+		if p.stars > winner.stars:
+			winner = p
+		elif p.stars == winner.stars and p.coins > winner.coins:
+			winner = p
+	return winner.to_dict()
+
+
+func to_state_dict() -> Dictionary:
+	var players_arr: Array = []
+	for p in players:
+		players_arr.append(p.to_dict())
+	return {
+		"currentPlayer": current_player,
+		"currentTurn": current_turn,
+		"maxTurns": max_turns,
+		"turnInProgress": turn_in_progress,
+		"gameStarted": game_started,
+		"gameOver": game_over_state,
+		"starSpaceId": star_space_id,
+		"lastDiceRoll": dice_roll,
+		"lastRollKind": last_roll_kind,
+		"lastRollParts": last_roll_parts.duplicate(),
+		"players": players_arr,
+		"phase": phase,
+		"pendingPathChoice": pending_path_choice.duplicate(true),
+		"pendingEncounter": pending_encounter.duplicate(true),
+		"minigameActive": minigame_active,
+		"currentMinigame": "coin_scramble" if minigame_active else "",
+		"minigameState": current_minigame.to_state_dict() if current_minigame else {},
+	}

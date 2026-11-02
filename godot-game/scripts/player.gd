@@ -15,7 +15,6 @@ var player_name := ""
 var items: Array[String] = []
 var cursed_dice_next_roll := false
 var bot_difficulty := 1
-const MAX_ITEMS := 3
 
 
 func _ready():
@@ -97,25 +96,3 @@ func move_to_space(target_position: Vector2, duration: float = 0.5):
 	position = target_position
 	is_moving = false
 	animated_sprite.play("idle")
-
-
-func has_item(item_name: String) -> bool:
-	return items.has(item_name)
-
-
-func add_item(item_name: String) -> bool:
-	if items.size() >= MAX_ITEMS:
-		return false
-
-	items.append(item_name)
-	return true
-
-
-func remove_item(item_name: String) -> bool:
-	var index = items.find(item_name)
-
-	if index == -1:
-		return false
-
-	items.remove_at(index)
-	return true

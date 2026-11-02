@@ -1,423 +1,202 @@
-import { WebSocketServer } from "ws";
+import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { Server } from "node:http";
 import { verifyAccessToken } from "../utils/ws-auth.js";
-import { RoomManager } from "./room-manager.js";
-import { GameRoom } from "./room.js";
-import { registerCleanup } from "../utils/cleanup.js";
 
-function findPlayerRoom(roomManager: RoomManager, userId: string): GameRoom | undefined {
-  for (const room of roomManager.getRooms()) {
-    if (room.hasPlayer(userId)) return room;
+const MAX_FRAME_BYTES = 16 * 1024;
+const MAX_BUFFERED_BYTES = 1024 * 1024;
+const MAX_EARLY_MESSAGES = 32;
+const MAX_MESSAGES_PER_SECOND = 120;
+const AUTH_TIMEOUT_MS = 5000;
+const CONNECT_TIMEOUT_MS = 5000;
+
+const CLIENT_REQUESTS = new Set([
+  "create_room", "join_room", "get_state", "roll_dice", "move_player",
+  "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
+  "leave_star", "end_turn", "set_room_settings", "add_bot", "remove_bot",
+  "leave_room", "start_game", "minigame_input", "ping",
+]);
+
+function parseMessage(data: RawData, binary: boolean): Record<string, unknown> | null {
+  if (binary) return null; // this is a JSON only club
+  try {
+    const value: unknown = JSON.parse(data.toString());
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
   }
-
-  return undefined;
 }
 
-export function registerGameSocket(server: Server, roomManager: RoomManager): WebSocketServer {
-  const wss = new WebSocketServer({ server, path: "/game" });
-
-  wss.on("connection", (socket) => {
-    // Browser WebSocket clients cannot set Authorization headers. Authenticate
-    // with the first WebSocket frame instead of putting the bearer token in the URL.
-    const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), 5000);
-    socket.once("message", (message) => {
-      clearTimeout(authTimeout);
-      let auth: { type?: string; token?: string };
-      try {
-        auth = JSON.parse(message.toString());
-      } catch {
-        socket.close(1008, "Invalid authentication message");
-        return;
-      }
-      if (auth.type !== "authenticate" || typeof auth.token !== "string") {
-        socket.close(1008, "Authentication required");
-        return;
-      }
-      const userId = verifyAccessToken(auth.token);
-      if (!userId) {
-        socket.close(1008, "Invalid or expired token");
-        return;
-      }
-      // @ts-expect-error - custom property
-      socket.userId = userId;
-      socket.send(JSON.stringify({ type: "connected", userId }));
-
-      socket.on("message", (message) => {
-      try {
-        const data = JSON.parse(message.toString());
-
-        switch (data.type) {
-          case "create_room": {
-            const room = roomManager.createRoom(userId);
-
-            room.addPlayer(userId, socket);
-
-            socket.send(
-              JSON.stringify({
-                type: "room_created",
-                roomId: room.id,
-                players: room.getPlayers(),
-                hostUserId: room.hostUserId,
-              })
-            );
-            socket.send(
-              JSON.stringify({
-                type: "room_state",
-                roomId: room.id,
-                players: room.getPlayers(),
-                hostUserId: room.hostUserId,
-              })
-            );
-
-            break;
-          }
-
-          case "join_room": {
-            if (typeof data.roomId !== "string") {
-              socket.send(JSON.stringify({ type: "error", message: "Room ID is required" }));
-              return;
-            }
-
-            const room = roomManager.getRoom(data.roomId.toUpperCase());
-
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "Room not found" }));
-              return;
-            }
-
-            if (room.isFull()) {
-              socket.send(JSON.stringify({ type: "error", message: "Room is full" }));
-              return;
-            }
-
-            if (room.hasPlayer(userId)) {
-              socket.send(JSON.stringify({ type: "error", message: "You are already in this room" }));
-              return;
-            }
-
-            room.addPlayer(userId, socket);
-
-            room.broadcast({
-              type: "room_state",
-              roomId: room.id,
-              players: room.getPlayers(),
-              hostUserId: room.hostUserId,
-            });
-
-            break;
-          }
-
-          case "get_state": {
-            const room = findPlayerRoom(roomManager, userId);
-
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-            socket.send(JSON.stringify({ type: "game_state", state: room.gameState }));
-
-            break;
-          }
-
-          case "roll_dice": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-
-            const result = room.rollDice(userId);
-            if (result === null) {
-              socket.send(JSON.stringify({ type: "error", message: "You cannot roll the dice right now" }));
-              return;
-            }
-
-            room.broadcast({
-              type: "dice_rolled",
-              playerNumber: room.gameState.players.find((player) => player.userId === userId)!.playerNumber,
-              result,
-            });
-
-            room.broadcast({
-              type: "event_message",
-              message: `Player ${room.gameState.currentPlayer + 1} rolled ${result}!`,
-            });
-
-            room.broadcastState();
-
-            break;
-          }
-
-          case "move_player": {
-            const room = findPlayerRoom(roomManager, userId);
-
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-
-            const player = room.gameState.players.find((player) => player.userId === userId);
-            const result = room.movePlayer(userId);
-
-            if (!result || !player) {
-              socket.send(JSON.stringify({ type: "error", message: "You cannot move right now" }));
-              return;
-            }
-
-            room.broadcast({
-              type: "player_moved",
-              playerNumber: player.playerNumber,
-              spacesVisited: result.spacesVisited,
-              finalSpaceId: player.spaceId,
-            });
-
-            if (!result.pathOptions) {
-              const eventMessage = room.resolveLandedSpace(userId);
-              if (eventMessage) room.broadcast({ type: "event_message", message: eventMessage });
-            }
-
-            if (result.pathOptions) {
-              room.broadcast({
-                type: "path_choice_required",
-                playerNumber: player.playerNumber,
-                options: result.pathOptions,
-              });
-            }
-
-            room.broadcastState();
-
-            break;
-          }
-
-          case "choose_path": {
-            const room = findPlayerRoom(roomManager, userId);
-
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-
-            if (!Number.isInteger(data.spaceId)) {
-              socket.send(JSON.stringify({ type: "error", message: "Invalid space ID" }));
-              return;
-            }
-
-            const player = room.gameState.players.find((player) => player.userId === userId);
-            const result = room.choosePath(userId, data.spaceId);
-
-            if (!result || !player) {
-              socket.send(JSON.stringify({ type: "error", message: "Invalid path choice" }));
-              return;
-            }
-
-            room.broadcast({
-              type: "player_moved",
-              playerNumber: player.playerNumber,
-              spacesVisited: result.spacesVisited,
-              finalSpaceId: player.spaceId,
-            });
-
-            if (!result.pathOptions) {
-              const eventMessage = room.resolveLandedSpace(userId);
-              if (eventMessage) room.broadcast({ type: "event_message", message: eventMessage });
-            }
-
-            if (result.pathOptions) {
-              room.broadcast({
-                type: "path_choice_required",
-                playerNumber: player.playerNumber,
-                options: result.pathOptions,
-              });
-            }
-
-            room.broadcastState();
-
-            break;
-          }
-
-          case "set_room_settings": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-            if (room.hostUserId !== userId) {
-              socket.send(JSON.stringify({ type: "error", message: "Only host can change settings" }));
-              return;
-            }
-            if (room.gameState.gameStarted) {
-              socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
-              return;
-            }
-            if (typeof data.maxTurns === "number") {
-              room.setMaxTurns(data.maxTurns);
-            }
-            room.broadcast({
-              type: "room_state",
-              roomId: room.id,
-              players: room.getPlayers(),
-              hostUserId: room.hostUserId,
-            });
-            room.broadcastState();
-            break;
-          }
-
-          case "add_bot": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-            if (room.hostUserId !== userId) {
-              socket.send(JSON.stringify({ type: "error", message: "Only host can add bots" }));
-              return;
-            }
-            if (room.gameState.gameStarted) {
-              socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
-              return;
-            }
-            if (room.gameState.players.length >= 4) {
-              socket.send(JSON.stringify({ type: "error", message: "Room is full" }));
-              return;
-            }
-            const botDiff = typeof data.botDifficulty === "number" ? data.botDifficulty : 1;
-            room.addBot(botDiff);
-            room.broadcast({
-              type: "room_state",
-              roomId: room.id,
-              players: room.getPlayers(),
-              hostUserId: room.hostUserId,
-            });
-            break;
-          }
-
-          case "remove_bot": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-            if (room.hostUserId !== userId) {
-              socket.send(JSON.stringify({ type: "error", message: "Only host can remove bots" }));
-              return;
-            }
-            if (room.gameState.gameStarted) {
-              socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
-              return;
-            }
-            let removed = false;
-            if (typeof data.botUserId === "string") {
-              removed = room.removeBot(data.botUserId);
-            } else if (typeof data.playerNumber === "number") {
-              const bot = room.gameState.players.find((p) => p.playerNumber === data.playerNumber && p.isBot);
-              if (bot) removed = room.removeBot(bot.userId);
-            }
-            if (removed) {
-              room.broadcast({
-                type: "room_state",
-                roomId: room.id,
-                players: room.getPlayers(),
-                hostUserId: room.hostUserId,
-              });
-            } else {
-              socket.send(JSON.stringify({ type: "error", message: "Bot not found" }));
-            }
-            break;
-          }
-
-          case "leave_room": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-
-            const leavingRoomId = room.id;
-            room.removePlayer(userId);
-
-            if (room.getPlayerCount() === 0) {
-              roomManager.deleteRoom(leavingRoomId);
-            } else {
-              room.broadcast({
-                type: "room_state",
-                roomId: room.id,
-                players: room.getPlayers(),
-                hostUserId: room.hostUserId,
-              });
-            }
-
-            socket.send(JSON.stringify({ type: "left_room" }));
-            break;
-          }
-
-          case "start_game": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-            if (room.hostUserId !== userId) {
-              socket.send(JSON.stringify({ type: "error", message: "Only host can start the game" }));
-              return;
-            }
-            if (room.gameState.gameStarted) {
-              socket.send(JSON.stringify({ type: "error", message: "Game already started" }));
-              return;
-            }
-            if (room.gameState.players.length < 4) {
-              socket.send(JSON.stringify({ type: "error", message: "Need 4 total players (humans + bots) to start" }));
-              return;
-            }
-            const started = room.startGame();
-            if (!started) {
-              socket.send(JSON.stringify({ type: "error", message: "Cannot start game" }));
-            }
-            break;
-          }
-
-          case "end_turn": {
-            const room = findPlayerRoom(roomManager, userId);
-            if (!room) {
-              socket.send(JSON.stringify({ type: "error", message: "You are not in a room" }));
-              return;
-            }
-
-            const success = room.endTurn(userId);
-            if (!success) {
-              socket.send(JSON.stringify({ type: "error", message: "You cannot end the turn right now" }));
-              return;
-            }
-
-            if (room.gameState.gameOver) {
-              room.broadcast({ type: "game_over" });
-            } else {
-              room.broadcast({
-                type: "turn_changed",
-                currentPlayer: room.gameState.currentPlayer,
-                currentTurn: room.gameState.currentTurn,
-              });
-              room.broadcast({ type: "event_message", message: `Player ${room.gameState.currentPlayer + 1}'s turn!` });
-            }
-
-            room.broadcastState();
-            room.triggerBotTurnIfNeeded();
-
-            break;
-          }
-
-          default:
-            socket.send(JSON.stringify({ type: "error", message: `Unknown message type: ${data.type}` }));
-        }
-      } catch {
-        socket.send(JSON.stringify({ type: "error", message: "Invalid message" }));
-      }
-      });
-
-      socket.on("close", () => {
-        roomManager.removePlayerFromRooms(userId);
-      });
+export function registerGameSocket(server: Server): void {
+  // Socket.IO also handles upgrades on this HTTP server. Only claim our route;
+  // a path-filtered WebSocketServer would reject Socket.IO's upgrade with 400.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
+  server.on("upgrade", (request, socket, head) => {
+    if (request.url?.split("?", 1)[0] !== "/game") return;
+    wss.handleUpgrade(request, socket, head, (client) => {
+      wss.emit("connection", client, request);
     });
   });
 
-  return wss;
+  wss.on("connection", (socket) => {
+    let upstream: WebSocket | undefined;
+    let attached = false;
+    let authenticated = false;
+    let alive = true;
+    let rateStartedAt = Date.now();
+    let messagesInWindow = 0;
+    const pending: string[] = [];
+    let connectTimeout: ReturnType<typeof setTimeout> | undefined;
+    const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), AUTH_TIMEOUT_MS);
+
+    // Cleans up upstream
+    const stopUpstream = () => {
+      clearTimeout(authTimeout);
+      clearTimeout(connectTimeout);
+      clearInterval(heartbeat);
+      pending.length = 0;
+      if (upstream && upstream.readyState !== WebSocket.CLOSED) upstream.terminate();
+    };
+
+    // Closes the client socket with a code/reason and cleans up upstream
+    const fail = (code: number, reason: string) => {
+      if (socket.readyState === WebSocket.OPEN) socket.close(code, reason);
+      stopUpstream();
+    };
+
+    // Sends an error to the client (if open) then closes
+    const unavailable = () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "error", message: "Game server unavailable" }));
+      }
+      fail(1011, "Game server unavailable");
+    };
+
+    // Forwards a JSON string to Godot web client
+    const forward = (text: string) => {
+      if (!upstream || upstream.readyState !== WebSocket.OPEN) return;
+      if (upstream.bufferedAmount > MAX_BUFFERED_BYTES) {
+        fail(1013, "Game server cannot keep up");
+        return;
+      }
+      upstream.send(text);
+    };
+
+    // vibe check lol
+    const heartbeat = setInterval(() => {
+      if (!alive) {
+        socket.terminate();
+        stopUpstream();
+        return;
+      }
+      alive = false;
+      if (socket.readyState === WebSocket.OPEN) socket.ping();
+    }, 30000);
+    heartbeat.unref();
+    socket.on("pong", () => { alive = true; });
+    socket.on("close", stopUpstream);
+    socket.on("error", stopUpstream);
+
+    socket.on("message", (data, binary) => {
+      const now = Date.now();
+      if (now - rateStartedAt >= 1000) {
+        rateStartedAt = now;
+        messagesInWindow = 0;
+      }
+
+      if (++messagesInWindow > MAX_MESSAGES_PER_SECOND) {
+        fail(1008, "Too many messages");
+        return;
+      }
+
+      const message = parseMessage(data, binary);
+      if (!message || typeof message.type !== "string") {
+        fail(1008, "Expected a JSON object with a string type");
+        return;
+      }
+
+      if (!authenticated) {
+        if (message.type !== "authenticate" || typeof message.token !== "string") {
+          fail(1008, "Authentication required");
+          return;
+        }
+
+        const userId = verifyAccessToken(message.token);
+        if (!userId) {
+          fail(1008, "Invalid or expired token");
+          return;
+        }
+
+        // Create upstream WebSocket to Godot.
+        authenticated = true;
+        clearTimeout(authTimeout);
+        upstream = new WebSocket(process.env.GODOT_SERVER_URL || "ws://127.0.0.1:9999", {
+          handshakeTimeout: CONNECT_TIMEOUT_MS,
+          maxPayload: MAX_BUFFERED_BYTES,
+        });
+        connectTimeout = setTimeout(unavailable, CONNECT_TIMEOUT_MS);
+
+        upstream.on("open", () => {
+          if (socket.readyState !== WebSocket.OPEN) {
+            upstream?.terminate();
+            return;
+          }
+          upstream?.send(JSON.stringify({ type: "attach", userId }));
+        });
+
+        upstream.on("message", (reply, replyBinary) => {
+          if (socket.readyState !== WebSocket.OPEN) return;
+          if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
+            fail(1013, "Client cannot keep up");
+            return;
+          }
+          const packet = parseMessage(reply, replyBinary);
+          if (!packet) {
+            unavailable();
+            return;
+          }
+          if (!attached) {
+            if (packet.type !== "connected" || packet.userId !== userId) {
+              unavailable();
+              return;
+            }
+            attached = true;
+            clearTimeout(connectTimeout);
+            socket.send(reply.toString());
+            for (const text of pending.splice(0)) forward(text);
+            return;
+          }
+          socket.send(reply.toString());
+        });
+
+        upstream.on("close", (code, reason) => {
+          clearTimeout(connectTimeout);
+          // Preserve replacement-session closure so the old browser
+          // does not repeatedly reconnect and evict the new one.
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.close(code === 4001 ? 4001 : 1011, code === 4001 ? reason.toString() : "Game server disconnected");
+          }
+        });
+
+        upstream.on("error", unavailable);
+
+        return;
+      }
+
+      if (!CLIENT_REQUESTS.has(message.type)) {
+        socket.send(JSON.stringify({ type: "error", message: "Unknown or forbidden request" }));
+        return;
+      }
+
+      const text = JSON.stringify(message);
+      if (attached) {
+        forward(text);
+      } else if (pending.length < MAX_EARLY_MESSAGES) {
+        pending.push(text);
+      } else {
+        fail(1008, "Too many pending requests");
+      }
+    });
+  });
 }

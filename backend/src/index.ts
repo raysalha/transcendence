@@ -8,12 +8,10 @@ import authRouter from "./routes/auth.js";
 import friendsRouter from "./routes/friends.js";
 import messagesRouter from "./routes/messages.js";
 import usersRouter from "./routes/users.js";
-import { RoomManager } from "./game/room-manager.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
 import { prisma } from "./prisma.js";
 import { registerGameSocket } from "./game/game-socket.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
-import { registerCleanup } from "./utils/cleanup.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "";
 
@@ -23,7 +21,6 @@ if (!JWT_SECRET) {
 
 const app = express();
 const server = createServer(app);
-const roomManager = new RoomManager();
 
 const cors_settings = {
   origin: "http://localhost:8080",
@@ -146,8 +143,7 @@ io.on("connection", (socket) => {
   });
 });
 
-const gameWss = registerGameSocket(server, roomManager);
-registerCleanup({ ioServer: io, wsServer: gameWss, rooms: roomManager });
+registerGameSocket(server);
 
 server.listen(3000, () => {
   console.log("Server running on port 3000");
