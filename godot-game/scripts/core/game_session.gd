@@ -75,9 +75,15 @@ var decision_timeout: float = 0.0
 var _decision_elapsed: float = 0.0
 var _decision_key: String = ""
 
-var current_minigame: CoinScrambleSession = null
+var current_minigame: MinigameSession = null
+var current_minigame_id := ""
 var minigame_active := false
 var _round_minigame_pending := false
+var _minigame_rotation_index := 0
+
+# Minigames rotate each round so both are reachable. Edit this list to change
+# the order or repeat a favorite.
+const MINIGAME_ROTATION := ["button_mash", "coin_scramble"]
 
 
 func _init() -> void:
@@ -301,8 +307,9 @@ func _end_turn() -> void:
 
 	if current_player == 0:
 		_round_minigame_pending = true
-		start_minigame()
-		return
+		if start_minigame():
+			return
+		_round_minigame_pending = false
 	turn_changed.emit(current_player, current_turn)
 	state_changed.emit()
 
@@ -323,24 +330,42 @@ func _clear_encounter_and_resume(player: PlayerState) -> void:
 	MovementRules._clear_encounter_and_resume(self, player)
 
 
-func start_minigame(name: String = "coin_scramble") -> void:
+func start_minigame(name: String = "") -> bool:
 	# Only the round transition may start a minigame. Client requests cannot
 	# interrupt a turn, pick an unknown game, or award the same round twice.
-	if not _round_minigame_pending or minigame_active or name != "coin_scramble":
-		return
+	if not _round_minigame_pending or minigame_active:
+		return false
 	if not game_started or game_over_state:
-		return
+		return false
+
+	if name.is_empty():
+		name = _next_minigame_name()
+	var session_script := MinigameCatalog.session_script(name)
+	if session_script == null:
+		return false
+	var instance = session_script.new()
+	if not instance is MinigameSession:
+		return false
+
 	minigame_active = true
 	phase = Phase.MINIGAME
+	current_minigame_id = name
 	var configs: Array = []
 	for p in players:
 		configs.append({"name": p.player_name, "isBot": _is_automated(p), "botDifficulty": p.bot_difficulty})
-	current_minigame = CoinScrambleSession.new()
-	current_minigame.start(configs, GameRNG.new(rng.randi_range(1, 2147483647)))
+	current_minigame = instance
 	current_minigame.state_updated.connect(func(s): minigame_state_updated.emit(s))
 	current_minigame.finished.connect(_on_minigame_finished)
+	current_minigame.start(configs, GameRNG.new(rng.randi_range(1, 2147483647)))
 	minigame_started.emit(name, current_minigame.to_state_dict())
 	state_changed.emit()
+	return true
+
+
+func _next_minigame_name() -> String:
+	var name := str(MINIGAME_ROTATION[_minigame_rotation_index % MINIGAME_ROTATION.size()])
+	_minigame_rotation_index += 1
+	return name
 
 
 func request_minigame_input(player_number: int, input: Dictionary) -> void:
@@ -363,6 +388,7 @@ func _on_minigame_finished(results: Array) -> void:
 	minigame_active = false
 	_round_minigame_pending = false
 	current_minigame = null
+	current_minigame_id = ""
 	phase = Phase.AWAITING_ROLL
 	_bot_timer = 0.0
 	_bot_pacing_delay = 3.0
@@ -416,6 +442,6 @@ func to_state_dict() -> Dictionary:
 		"pendingPathChoice": pending_path_choice.duplicate(true),
 		"pendingEncounter": pending_encounter.duplicate(true),
 		"minigameActive": minigame_active,
-		"currentMinigame": "coin_scramble" if minigame_active else "",
+		"currentMinigame": current_minigame_id if minigame_active else "",
 		"minigameState": current_minigame.to_state_dict() if current_minigame else {},
 	}

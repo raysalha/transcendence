@@ -1,12 +1,11 @@
 extends Node2D
 
-const COIN_SCRAMBLE_SCENE = preload("res://scenes/minigames/coin_scramble.tscn")
-
 var game_manager: Node
 var local_transport: LocalTransport
 var event_player: EventPlayer
 var online_mode := false
 var minigame: Node2D
+var minigame_name := ""
 var _request_pending := false
 var _last_turn := -1
 
@@ -202,7 +201,7 @@ func _play_event(event: Dictionary) -> void:
 			ui.show_game_over(game_manager.players)
 		"minigame_started":
 			_close_prompts()
-			_show_minigame(event.get("state", {}))
+			_show_minigame(str(event.get("minigame", "")), event.get("state", {}))
 		"minigame_state_updated":
 			if is_instance_valid(minigame):
 				minigame.apply_state(event.get("state", {}))
@@ -234,7 +233,7 @@ func _apply_game_state(event: Dictionary) -> void:
 
 	_sync_prompts()
 	if bool(game_manager.state.get("minigameActive", false)):
-		_show_minigame(game_manager.state.get("minigameState", {}))
+		_show_minigame(str(game_manager.state.get("currentMinigame", "")), game_manager.state.get("minigameState", {}))
 	elif event.get("resync", false):
 		_hide_minigame()
 
@@ -303,9 +302,21 @@ func _on_timeline_drained() -> void:
 		_send_request({"type": "end_turn"})
 
 
-func _show_minigame(state: Dictionary) -> void:
-	if not is_instance_valid(minigame):
-		minigame = COIN_SCRAMBLE_SCENE.instantiate()
+func _show_minigame(minigame_id: String, state: Dictionary) -> void:
+	if minigame_id.is_empty():
+		return
+
+	if not is_instance_valid(minigame) or minigame_name != minigame_id:
+		if is_instance_valid(minigame):
+			remove_child(minigame)
+			minigame.queue_free()
+			minigame = null
+		var scene := MinigameCatalog.scene(minigame_id)
+		if scene == null:
+			push_error("Unknown minigame: %s" % minigame_id)
+			return
+		minigame = scene.instantiate()
+		minigame_name = minigame_id
 		var local_player_number: int = game_manager.online_local_player_number if online_mode else 0
 		minigame.configure_players(game_manager.players, local_player_number)
 		minigame.input_requested.connect(_on_minigame_input)
@@ -315,6 +326,7 @@ func _show_minigame(state: Dictionary) -> void:
 		camera.enabled = false
 		for player in game_manager.players:
 			player.hide()
+
 	minigame.apply_state(state)
 
 
@@ -326,6 +338,7 @@ func _hide_minigame() -> void:
 	if is_instance_valid(minigame):
 		minigame.queue_free()
 		minigame = null
+	minigame_name = ""
 	board.show()
 	ui.show()
 	camera.enabled = true

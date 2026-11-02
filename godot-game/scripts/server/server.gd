@@ -312,7 +312,13 @@ func _valid_fields(msg: Dictionary) -> bool:
 		if not msg.input is Dictionary:
 			return false
 		for value in msg.input.values():
-			if not (value is int or value is float or value is bool):
+			if value is String:
+				if value.length() > 32:
+					return false
+			elif value is int or value is float:
+				if not is_finite(float(value)) or abs(float(value)) > 1000000:
+					return false
+			elif not value is bool:
 				return false
 
 	return true

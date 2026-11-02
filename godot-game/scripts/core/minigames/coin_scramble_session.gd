@@ -1,7 +1,6 @@
-class_name CoinScrambleSession extends RefCounted
+class_name CoinScrambleSession extends MinigameSession
 
-signal state_updated(state: Dictionary)
-signal finished(results: Array)
+# Server-authoritative party minigame. Clients only receive snapshots.
 
 const GAME_DURATION := 30.0
 const READY_DURATION := 3.0

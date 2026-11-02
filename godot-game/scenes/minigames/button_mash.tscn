@@ -1,15 +1,13 @@
 [gd_scene format=3 uid="uid://bq051k1nkuesp"]
 
-[ext_resource type="PackedScene" uid="uid://b0pexn65q0lmi" path="res://scenes/player.tscn" id="1_2negm"]
-[ext_resource type="Script" uid="uid://bviw5lvtm4poe" path="res://scripts/button_mash.gd" id="1_wtq5c"]
+[ext_resource type="Script" uid="uid://bviw5lvtm4poe" path="res://scripts/minigames/button_mash.gd" id="1_wtq5c"]
 
 [node name="Button_Mash" type="Node2D" unique_id=395884195]
 script = ExtResource("1_wtq5c")
 
-[node name="Player" parent="." unique_id=1406250601 instance=ExtResource("1_2negm")]
-
-[node name="Timer" type="Timer" parent="." unique_id=1978115789]
-one_shot = true
+[node name="TimerLabel" type="Label" parent="."]
+offset_right = 40.0
+offset_bottom = 23.0
 
 [node name="Controller" type="Node2D" parent="." unique_id=425061687]
 
