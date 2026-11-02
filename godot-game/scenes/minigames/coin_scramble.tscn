@@ -75,6 +75,3 @@ grow_vertical = 2
 one_shot = true
 
 [node name="CoinTimer" type="Timer" parent="." unique_id=258281999]
-
-[connection signal="timeout" from="GameTimer" to="." method="_on_game_timer_timeout"]
-[connection signal="timeout" from="CoinTimer" to="." method="_on_coin_timer_timeout"]

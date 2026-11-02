@@ -211,17 +211,12 @@ func hide_event_message():
 	$EventMessage.visible = false
 
 
-func show_shop(coins: int):
+func show_shop(coins: int, inventory_full: bool = false):
 	$ShopPanel.visible = true
-	$ShopPanel/VBoxContainer/CoinsLabel.text = \
-		"Coins: " + str(coins)
-
-	$ShopPanel/VBoxContainer/BuyMushroomButton.disabled = coins < 5
-	$ShopPanel/VBoxContainer/BuyCustomDiceButton.disabled = coins < 8
-	$ShopPanel/VBoxContainer/BuyDoubleDiceButton.disabled = coins < 12
-	$ShopPanel/VBoxContainer/BuyCurseDiceButton.disabled = coins < 8
-	$ShopPanel/VBoxContainer/BuyGoldPipeButton.disabled = coins < 15
-	$ShopPanel/VBoxContainer/BuySwapBlockButton.disabled = coins < 10
+	$ShopPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins) + (" (Inventory full)" if inventory_full else "")
+	for item in GameProtocol.SHOP_ITEMS:
+		var button_name := "Buy" + str(item).to_pascal_case() + "Button"
+		$ShopPanel/VBoxContainer.get_node(button_name).disabled = inventory_full or coins < GameProtocol.ITEM_DEFINITIONS[item]["cost"]
 
 
 func hide_shop():
@@ -231,7 +226,7 @@ func hide_shop():
 func show_star_menu(coins: int):
 	$StarPanel.visible = true
 	$StarPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins)
-	$StarPanel/VBoxContainer/BuyStarButton.disabled = coins < 20
+	$StarPanel/VBoxContainer/BuyStarButton.disabled = coins < GameProtocol.STAR_COST
 
 
 func hide_star_menu():

@@ -42,6 +42,13 @@ extends Control
 
 
 func _ready():
+	if get_tree().has_meta("online_error"):
+		status_label.text = str(get_tree().get_meta("online_error"))
+		get_tree().remove_meta("online_error")
+	NetworkManager.connected.connect(_on_online_connected)
+	NetworkManager.room_state.connect(_on_online_room)
+	NetworkManager.connection_failed.connect(_on_online_failure)
+	NetworkManager.server_error.connect(_on_online_failure)
 	if OS.has_feature("web"):
 		server_url.hide()
 	turns_option.select(3)
@@ -59,6 +66,9 @@ func _ready():
 
 
 func _on_start_button_pressed():
+	if NetworkManager.is_online and not NetworkManager.room_id.is_empty():
+		NetworkManager.leave_room()
+	get_tree().set_meta("online_mode", false)
 	var player_types := []
 	var names := []
 	var character_ids := []
@@ -92,45 +102,48 @@ func _on_join_button_pressed():
 	await _start_online_game_join()
 
 
-func _start_online_game_host():
-	var token := _get_embedded_access_token()
-	if token.is_empty():
-		status_label.text = "Sign in through the website to play online."
-		return
-	status_label.text = "Connecting to game server..."
-	NetworkManager.connect_to_server(_get_game_server_url(), token)
-	var user_id: String = await NetworkManager.connected
-	if user_id.is_empty():
-		status_label.text = "The game server did not authenticate this client."
-		return
+var _online_action := ""
 
-	get_tree().set_meta("online_mode", true)
-	NetworkManager.create_room()
-	await NetworkManager.room_created
-	get_tree().set_meta("online_mode", true)
-	get_tree().change_scene_to_file("res://scenes/online_lobby.tscn")
+
+func _start_online_game_host():
+	_begin_online("create_room")
 
 
 func _start_online_game_join():
+	if room_id_input.text.strip_edges().is_empty():
+		status_label.text = "Enter a room code to join."
+		return
+	_begin_online("join_room")
+
+
+func _begin_online(action: String):
+	if not _online_action.is_empty(): return
 	var token := _get_embedded_access_token()
 	if token.is_empty():
 		status_label.text = "Sign in through the website to play online."
 		return
-	var room_id = room_id_input.text.strip_edges()
-	if room_id.is_empty():
-		status_label.text = "Enter a room code to join."
-		return
-	status_label.text = "Connecting to game server..."
+	_online_action = action
+	status_label.text = "Connecting to game server…"
 	NetworkManager.connect_to_server(_get_game_server_url(), token)
-	var user_id: String = await NetworkManager.connected
-	if user_id.is_empty():
-		status_label.text = "The game server did not authenticate this client."
-		return
 
+
+func _on_online_connected(_user_id: String):
+	var name_text: String = player_names[0].text.strip_edges()
+	var character: int = character_options[0].selected + 1
+	if _online_action == "create_room": NetworkManager.create_room(name_text, character)
+	elif _online_action == "join_room": NetworkManager.join_room(room_id_input.text.strip_edges(), name_text, character)
+
+
+func _on_online_room(_id: String, _players: Array, _host: String):
+	if _online_action.is_empty(): return
+	_online_action = ""
 	get_tree().set_meta("online_mode", true)
-	NetworkManager.join_room(room_id)
-	await NetworkManager.room_state
-	get_tree().change_scene_to_file("res://scenes/online_lobby.tscn")
+	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn" if NetworkManager.last_game_started else "res://scenes/online_lobby.tscn")
+
+
+func _on_online_failure(message: String):
+	_online_action = ""
+	status_label.text = message
 
 
 func _get_embedded_access_token() -> String:

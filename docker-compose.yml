@@ -26,6 +26,13 @@ services:
 
     restart: unless-stopped
 
+    environment:
+      GODOT_SERVER_URL: ws://godot-server:9999
+
+    networks:
+      - default
+      - game_internal
+
     ports:
       - "3000:3000"
 
@@ -34,6 +41,22 @@ services:
 
     depends_on:
       - postgres
+      - godot-server
+
+  godot-server:
+    container_name: ft_godot_server
+
+    init: true
+
+    platform: linux/amd64
+
+    build:
+      context: ./godot-game
+
+    restart: unless-stopped
+
+    networks:
+      - game_internal
 
   frontend:
     container_name: ft_frontend
@@ -53,3 +76,7 @@ services:
 
 volumes:
   postgres_data:
+
+networks:
+  game_internal:
+    internal: true

@@ -24,7 +24,7 @@ func _ready():
 	room_id = NetworkManager.room_id
 	if room_code_label:
 		room_code_label.text = "Room Code: " + str(room_id)
-	turns_option.select(3)
+	turns_option.select([5, 10, 15, 20, 25, 30].find(NetworkManager.last_max_turns))
 	if NetworkManager.has_room_state:
 		_on_room_state(NetworkManager.last_room_id, NetworkManager.last_room_players, NetworkManager.last_host_user_id)
 	_update_ui()
@@ -39,6 +39,8 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 	players = plist
 	host_user_id = h_uid
 	is_host = (host_user_id == NetworkManager.user_id)
+	turns_option.disabled = not is_host
+	turns_option.select([5, 10, 15, 20, 25, 30].find(NetworkManager.last_max_turns))
 	_update_ui()
 
 func _update_ui():
@@ -75,23 +77,12 @@ func _update_ui():
 			var h = HBoxContainer.new()
 			var lbl = Label.new()
 			lbl.text = "%s (diff:%d)" % [p.get("playerName", "Bot"), int(p.get("botDifficulty", 1))]
-			var diff = OptionButton.new()
-			diff.add_item("Easy", 0)
-			diff.add_item("Normal", 1)
-			diff.add_item("Hard", 2)
-			diff.select(int(p.get("botDifficulty", 1)))
 			var rem = Button.new()
 			rem.text = "Remove"
 			h.add_child(lbl)
-			h.add_child(diff)
 			h.add_child(rem)
 			bot_slot_container.add_child(h)
-			diff.item_selected.connect(func(idx): _on_bot_diff_changed(p.get("userId", ""), idx))
 			rem.pressed.connect(func(): _on_remove_bot(p.get("userId", "")))
-
-func _on_bot_diff_changed(_bot_user_id: String, _idx: int):
-	if not is_host: return
-	pass
 
 func _on_remove_bot(bot_user_id: String):
 	if is_host and bot_user_id != "":
@@ -106,6 +97,7 @@ func _on_start_game_pressed():
 
 func _on_leave_pressed():
 	NetworkManager.leave_room()
+	get_tree().set_meta("online_mode", false)
 	get_tree().change_scene_to_file("res://scenes/setup.tscn")
 
 func _on_game_starting(_rid: String):
