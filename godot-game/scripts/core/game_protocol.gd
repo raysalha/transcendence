@@ -66,3 +66,39 @@ const ITEM_DEFINITIONS := {
 }
 
 const SHOP_ITEMS := ["mushroom", "custom_dice", "double_dice", "curse_dice", "gold_pipe", "swap_block"]
+
+
+# Both hosts copy at emission so queued local events cannot alias session data.
+static func connect_session(session: GameSession, deliver: Callable) -> void:
+	var send := func(event: Dictionary): deliver.call(event.duplicate(true))
+	var state := func(): send.call({"type": "game_state", "state": session.to_state_dict()})
+	session.state_changed.connect(state)
+	session.players_updated.connect(state)
+	session.dice_rolled.connect(func(pn, result, kind, parts): send.call({"type": "dice_rolled", "playerNumber": pn, "result": result, "kind": kind, "parts": parts}))
+	session.player_moved.connect(func(pn, spaces, finished): send.call({"type": "player_moved", "playerNumber": pn, "spacesVisited": spaces, "finished": finished}))
+	session.path_choice_required.connect(func(pn, options): send.call({"type": "path_choice_required", "playerNumber": pn, "options": options}))
+	session.encounter_required.connect(func(pn, encounter): send.call({"type": "encounter_required", "playerNumber": pn, "encounter": encounter}))
+	session.event_message.connect(func(message): send.call({"type": "event_message", "message": message}))
+	session.turn_changed.connect(func(player, turn): send.call({"type": "turn_changed", "currentPlayer": player, "currentTurn": turn}))
+	session.game_over.connect(func(players): send.call({"type": "game_over", "players": players}))
+	session.minigame_started.connect(func(name, snapshot): send.call({"type": "minigame_started", "minigame": name, "state": snapshot}))
+	session.minigame_state_updated.connect(func(snapshot): send.call({"type": "minigame_state_updated", "state": snapshot}))
+	session.minigame_finished.connect(func(results): send.call({"type": "minigame_finished", "results": results}))
+
+
+static func dispatch_request(session: GameSession, player_number: int, message: Dictionary) -> bool:
+	match message.get("type", ""):
+		"roll_dice": session.request_roll(player_number, int(message.get("customValue", -1)))
+		"move_player": session.request_move(player_number)
+		"choose_path": session.request_choose_path(player_number, int(message.get("spaceId", -1)))
+		"use_item": session.request_use_item(player_number, str(message.get("itemName", "")))
+		"buy_item": session.request_buy_item(player_number, str(message.get("itemName", "")))
+		"leave_shop": session.request_leave_shop(player_number)
+		"buy_star": session.request_buy_star(player_number)
+		"leave_star": session.request_leave_star(player_number)
+		"end_turn": session.request_end_turn(player_number)
+		"minigame_input":
+			if message.get("input") is Dictionary:
+				session.request_minigame_input(player_number, message["input"])
+		_: return false
+	return true

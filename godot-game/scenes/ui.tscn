@@ -282,7 +282,7 @@ text = "1. Player #    Stars: #    Coins: #
 
 [node name="RestartButton" type="Button" parent="GameOverPanel/CenterContainer/Panel/VBoxContainer" unique_id=1749803512]
 layout_mode = 2
-text = "PLAY AGAIN"
+text = "MAIN MENU"
 
 [node name="ShopPanel" type="Panel" parent="." unique_id=1200594741]
 visible = false

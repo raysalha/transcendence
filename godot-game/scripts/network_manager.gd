@@ -1,5 +1,6 @@
 extends Node
 
+signal event_received(event: Dictionary)
 signal connected(user_id: String)
 signal connection_failed(message: String)
 signal disconnected
@@ -7,18 +8,7 @@ signal room_created(room_id: String)
 signal room_state(room_id: String, players: Array, host_user_id: String)
 signal left_room
 signal game_starting(room_id: String)
-signal game_state_received(state: Dictionary)
-signal dice_rolled(player_number: int, result: int)
-signal player_moved(player_number: int, spaces_visited: Array)
-signal path_choice_required(player_number: int, options: Array)
-signal turn_changed(current_player: int, current_turn: int)
-signal game_over_received
-signal event_message_received(message: String)
 signal server_error(message: String)
-signal encounter_required(player_number: int, encounter: Dictionary)
-signal minigame_started(minigame: String, state: Dictionary)
-signal minigame_state_updated(state: Dictionary)
-signal minigame_finished(results: Array)
 
 var is_online := false
 var user_id := ""
@@ -27,6 +17,14 @@ var last_room_id := ""
 var last_room_players: Array = []
 var last_host_user_id := ""
 var has_room_state := false
+var last_max_turns := 20
+var last_game_started := false
+var _connection_generation := 0
+var _server_url := ""
+var _reconnect_token := ""
+var _connection_elapsed := 0.0
+var _retry_count := 0
+var _retrying := false
 
 var _socket := WebSocketPeer.new()
 var _connecting := false
@@ -35,10 +33,18 @@ var _pending_access_token := ""
 
 
 func connect_to_server(server_url: String, access_token: String):
+	_connection_generation += 1
+	is_online = false
+	_connecting = false
 	if access_token.is_empty():
 		connection_failed.emit("An access token is required for online play.")
 		return
 
+	_server_url = server_url
+	_reconnect_token = access_token
+	_connection_elapsed = 0.0
+	if _socket.get_ready_state() != WebSocketPeer.STATE_CLOSED:
+		_socket.close()
 	var url = server_url.trim_suffix("/") + "/game"
 	_pending_access_token = access_token
 	_socket = WebSocketPeer.new()
@@ -51,9 +57,12 @@ func connect_to_server(server_url: String, access_token: String):
 	is_online = true
 
 
-func _process(_delta):
+func _process(delta):
 	if not is_online:
 		return
+	_connection_elapsed += delta
+	if _connecting and _connection_elapsed > 10.0:
+		_socket.close()
 	_socket.poll()
 	var state = _socket.get_ready_state()
 	if state == WebSocketPeer.STATE_OPEN:
@@ -64,68 +73,49 @@ func _process(_delta):
 		while _socket.get_available_packet_count() > 0:
 			_handle_packet(_socket.get_packet().get_string_from_utf8())
 	elif state == WebSocketPeer.STATE_CLOSED:
-		if _connecting:
-			connection_failed.emit("The game server rejected the connection.")
-		else:
-			disconnected.emit()
+		var was_connecting := _connecting
 		_connecting = false
 		is_online = false
+		if _socket.get_close_code() == 4001:
+			_retrying = false
+			connection_failed.emit("This account connected from another window. Return to the menu to reconnect.")
+		elif _retrying and _retry_count < 5:
+			reconnect()
+		elif was_connecting:
+			connection_failed.emit("The game server rejected the connection. Sign in again if your session expired.")
+		else:
+			disconnected.emit()
 
 
-func create_room():
-	_send({"type": "create_room"})
+func reconnect() -> void:
+	if _retry_count >= 5:
+		connection_failed.emit("Could not reconnect. Return to the menu to join again.")
+		return
+	_retrying = true
+	_retry_count += 1
+	var generation := _connection_generation
+	await get_tree().create_timer(float(_retry_count)).timeout
+	if generation != _connection_generation: return
+	var token := _reconnect_token
+	if OS.has_feature("web"):
+		token = str(JavaScriptBridge.eval("window.parent.__GAME_ACCESS_TOKEN || ''"))
+	connect_to_server(_server_url, token)
 
 
-func join_room(id: String):
-	_send({"type": "join_room", "roomId": id.to_upper()})
+func send_request(message: Dictionary) -> void:
+	_send(message)
+
+
+func create_room(player_name: String = "", character_id: int = 1):
+	_send({"type": "create_room", "playerName": player_name, "characterId": character_id})
+
+
+func join_room(id: String, player_name: String = "", character_id: int = 1):
+	_send({"type": "join_room", "roomId": id.to_upper(), "playerName": player_name, "characterId": character_id})
 
 
 func get_state():
 	_send({"type": "get_state"})
-
-
-func roll_dice():
-	_send({"type": "roll_dice"})
-
-
-func move_player():
-	_send({"type": "move_player"})
-
-
-func choose_path(space_id: int):
-	_send({"type": "choose_path", "spaceId": space_id})
-
-
-func end_turn():
-	_send({"type": "end_turn"})
-
-
-func send_minigame_input(input: Dictionary):
-	_send({"type": "minigame_input", "input": input})
-
-
-func start_minigame(minigame: String = "coin_scramble"):
-	_send({"type": "start_minigame", "minigame": minigame})
-
-
-func use_item(item_name: String):
-	_send({"type": "use_item", "itemName": item_name})
-
-
-func buy_item(item_name: String):
-	_send({"type": "buy_item", "itemName": item_name})
-
-
-func leave_shop():
-	_send({"type": "leave_shop"})
-
-
-func buy_star():
-	_send({"type": "buy_star"})
-
-
-func leave_star():
-	_send({"type": "leave_star"})
 
 
 func add_bot(bot_difficulty: int = 1):
@@ -138,6 +128,9 @@ func remove_bot(bot_user_id: String = ""):
 
 
 func leave_room():
+	_retrying = false
+	_retry_count = 0
+	_connection_generation += 1
 	_send({"type": "leave_room"})
 
 
@@ -153,7 +146,7 @@ func set_room_settings(settings: Dictionary):
 
 
 func _send(message: Dictionary):
-	if is_online and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+	if is_online and not _connecting and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_socket.send_text(JSON.stringify(message))
 
 
@@ -162,9 +155,13 @@ func _handle_packet(raw_message: String):
 	if json.parse(raw_message) != OK or not json.data is Dictionary:
 		return
 	var message: Dictionary = json.data
+	if message.get("type") in ["game_state", "dice_rolled", "player_moved", "path_choice_required", "encounter_required", "event_message", "turn_changed", "game_over", "minigame_started", "minigame_state_updated", "minigame_finished"]:
+		event_received.emit(message)
 	match message.get("type", ""):
 		"connected":
 			_connecting = false
+			_retrying = false
+			_retry_count = 0
 			user_id = str(message.get("userId", ""))
 			connected.emit(user_id)
 		"room_created":
@@ -176,26 +173,18 @@ func _handle_packet(raw_message: String):
 			last_room_players = message.get("players", [])
 			last_host_user_id = str(message.get("hostUserId", ""))
 			has_room_state = true
+			last_max_turns = int(message.get("maxTurns", 20))
+			last_game_started = bool(message.get("gameStarted", false))
 			room_state.emit(room_id, last_room_players, last_host_user_id)
 		"game_starting":
 			room_id = str(message.get("roomId", ""))
 			game_starting.emit(str(message.get("roomId", "")))
-		"game_state": game_state_received.emit(message.get("state", {}))
-		"dice_rolled": dice_rolled.emit(int(message.get("playerNumber", 0)), int(message.get("result", 0)))
-		"player_moved": player_moved.emit(int(message.get("playerNumber", 0)), message.get("spacesVisited", []))
-		"path_choice_required": path_choice_required.emit(int(message.get("playerNumber", 0)), message.get("options", []))
-		"encounter_required": encounter_required.emit(int(message.get("playerNumber", 0)), message.get("encounter", {}))
-		"turn_changed": turn_changed.emit(int(message.get("currentPlayer", 0)), int(message.get("currentTurn", 1)))
-		"game_over": game_over_received.emit()
-		"event_message": event_message_received.emit(str(message.get("message", "")))
-		"minigame_started": emit_signal("minigame_started", message.get("minigame", ""), message.get("state", {}))
-		"minigame_state_updated": emit_signal("minigame_state_updated", message.get("state", {}))
-		"minigame_finished": emit_signal("minigame_finished", message.get("results", []))
 		"left_room":
 			room_id = ""
 			last_room_id = ""
 			last_room_players = []
 			last_host_user_id = ""
 			has_room_state = false
+			last_game_started = false
 			left_room.emit()
 		"error": server_error.emit(str(message.get("message", "Unknown server error")))

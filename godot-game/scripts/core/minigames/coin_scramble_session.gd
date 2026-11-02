@@ -1,125 +1,171 @@
-extends Node
-class_name CoinScrambleSession
+class_name CoinScrambleSession extends RefCounted
 
 signal state_updated(state: Dictionary)
 signal finished(results: Array)
 
 const GAME_DURATION := 30.0
+const READY_DURATION := 3.0
 const ARENA_SIZE := Vector2(800, 600)
+const ARENA_CENTER := Vector2(576, 324)
+const PLAYER_RADIUS := 16.0
+const PLAYER_SPEED := 200.0
+const FIXED_STEP := 1.0 / 60.0
+const STATE_INTERVAL := 0.1
+const INPUT_TIMEOUT := 0.5
 
 var game_over := false
 var time_left := GAME_DURATION
-var _elapsed := 0.0
+var ready_time_left := READY_DURATION
 var _coin_spawn_timer := 0.0
-var _rng := RandomNumberGenerator.new()
-
+var _state_timer := 0.0
+var _accumulator := 0.0
+var _rng: GameRNG
 var players: Array = []
 var coins: Array = []
+var _input_ages: Array[float] = []
 
 
-func start(player_configs: Array) -> void:
-	_rng.randomize()
+func start(player_configs: Array, random_source: GameRNG = null) -> void:
+	_rng = random_source if random_source else GameRNG.new()
 	players.clear()
 	coins.clear()
+	_input_ages.clear()
 	game_over = false
-	_elapsed = 0.0
+	time_left = GAME_DURATION
+	ready_time_left = READY_DURATION
 	_coin_spawn_timer = 0.0
-	var spawn_positions = [Vector2(300,100), Vector2(800,100), Vector2(300,500), Vector2(800,500)]
+	_state_timer = 0.0
+	_accumulator = 0.0
+	var spawn_positions := [Vector2(300, 100), Vector2(800, 100), Vector2(300, 500), Vector2(800, 500)]
 	for i in range(4):
-		var cfg = player_configs[i] if i < player_configs.size() else {}
-		var pos = spawn_positions[i]
+		var cfg: Dictionary = player_configs[i] if i < player_configs.size() else {}
+		var pos: Vector2 = spawn_positions[i]
 		players.append({
 			"id": i,
-			"player_number": i+1,
-			"name": cfg.get("name", "Player %d" % (i+1)),
-			"isBot": bool(cfg.get("isBot", i>=2)),
+			"player_number": i + 1,
+			"name": cfg.get("name", "Player %d" % (i + 1)),
+			"isBot": bool(cfg.get("isBot", i >= 2)),
 			"x": pos.x,
 			"y": pos.y,
 			"vx": 0.0,
 			"vy": 0.0,
-			"coins": 0
+			"coins": 0,
 		})
-	for i in range(4):
+		_input_ages.append(0.0)
+	for _i in range(4):
 		_spawn_coin()
-	_emit_state()
 
 
 func _spawn_coin() -> void:
 	coins.append({
-		"x": _rng.randf_range(200,950),
-		"y": _rng.randf_range(40,600)
+		"x": 200.0 + _rng.randf() * 750.0,
+		"y": 40.0 + _rng.randf() * 560.0,
 	})
+
+
+func set_player_automated(player_id: int, automated: bool) -> void:
+	if player_id < 0 or player_id >= players.size():
+		return
+	players[player_id]["isBot"] = automated
+	players[player_id]["vx"] = 0.0
+	players[player_id]["vy"] = 0.0
+	_input_ages[player_id] = 0.0
 
 
 func apply_input(player_id: int, input: Dictionary) -> void:
 	if game_over or player_id < 0 or player_id >= players.size():
 		return
-	var p = players[player_id]
-	var dir = Vector2(float(input.get("x",0)), float(input.get("y",0)))
-	if dir.length() > 1.0: dir = dir.normalized()
-	p.vx = dir.x * 200.0
-	p.vy = dir.y * 200.0
+	var p: Dictionary = players[player_id]
+	if bool(p["isBot"]):
+		return
+	var x: Variant = input.get("x", 0)
+	var y: Variant = input.get("y", 0)
+	if not (x is int or x is float) or not (y is int or y is float):
+		return
+	if not is_finite(float(x)) or not is_finite(float(y)):
+		return
+	# Clamp before normalization so huge values cannot overflow length_squared.
+	var direction := Vector2(clampf(float(x), -1.0, 1.0), clampf(float(y), -1.0, 1.0)).limit_length()
+	p["vx"] = direction.x * PLAYER_SPEED
+	p["vy"] = direction.y * PLAYER_SPEED
+	_input_ages[player_id] = 0.0
 
 
 func tick(delta: float) -> void:
-	if game_over: return
-	_elapsed += delta
-	time_left = max(0.0, GAME_DURATION - _elapsed)
+	if game_over or not is_finite(delta) or delta <= 0.0:
+		return
+	_accumulator += minf(delta, READY_DURATION + GAME_DURATION)
+	while _accumulator + 0.0000001 >= FIXED_STEP and not game_over:
+		_accumulator -= FIXED_STEP
+		_step(FIXED_STEP)
+	_state_timer += delta
+	if not game_over and _state_timer >= STATE_INTERVAL:
+		_state_timer = fmod(_state_timer, STATE_INTERVAL)
+		state_updated.emit(to_state_dict())
+
+
+func _step(delta: float) -> void:
+	if ready_time_left > 0.0000001:
+		ready_time_left = maxf(0.0, ready_time_left - delta)
+		return
+	ready_time_left = 0.0
+	time_left = maxf(0.0, time_left - delta)
 	_coin_spawn_timer += delta
-	if _coin_spawn_timer >= 1.0:
-		_coin_spawn_timer = 0.0
+	if _coin_spawn_timer + 0.0000001 >= 1.0:
+		_coin_spawn_timer -= 1.0
 		_spawn_coin()
 
-	for p in players:
-		if bool(p.get("isBot", false)) and Vector2(p.vx,p.vy).length() < 1.0:
-			var nearest = null
-			var best_dist = 1e9
+	for i in range(players.size()):
+		var p: Dictionary = players[i]
+		if bool(p["isBot"]):
+			var direction := Vector2.ZERO
+			var best_distance := INF
 			for c in coins:
-				var d = Vector2(c.x-float(p.x),c.y-float(p.y)).length()
-				if d < best_dist:
-					best_dist = d; nearest = c
-			if best_dist > 0 and nearest != null:
-				var dir = Vector2(float(nearest.x)-float(p.x), float(nearest.y)-float(p.y)).normalized()
-				p.vx = dir.x * 200.0
-				p.vy = dir.y * 200.0
+				var offset := Vector2(float(c["x"]) - float(p["x"]), float(c["y"]) - float(p["y"]))
+				if offset.length_squared() < best_distance:
+					best_distance = offset.length_squared()
+					direction = offset.normalized()
+			p["vx"] = direction.x * PLAYER_SPEED
+			p["vy"] = direction.y * PLAYER_SPEED
+		else:
+			_input_ages[i] += delta
+			if _input_ages[i] > INPUT_TIMEOUT:
+				p["vx"] = 0.0
+				p["vy"] = 0.0
 
-		p.x = float(p.x) + float(p.vx) * delta
-		p.y = float(p.y) + float(p.vy) * delta
-		p.x = clamp(float(p.x), (1152-ARENA_SIZE.x)/2 + 16, (1152+ARENA_SIZE.x)/2 - 16)
-		p.y = clamp(float(p.y), (648-ARENA_SIZE.y)/2 + 16, (648+ARENA_SIZE.y)/2 - 16)
-		var to_remove = []
-		for i in range(coins.size()):
-			var c = coins[i]
-			if Vector2(float(c.x)-float(p.x),float(c.y)-float(p.y)).length() < 30:
-				p.coins = int(p.coins) + 1
-				to_remove.append(i)
-		to_remove.sort()
-		to_remove.reverse()
-		for i in to_remove: coins.remove_at(i)
+		var minimum := ARENA_CENTER - ARENA_SIZE / 2.0 + Vector2.ONE * PLAYER_RADIUS
+		var maximum := ARENA_CENTER + ARENA_SIZE / 2.0 - Vector2.ONE * PLAYER_RADIUS
+		p["x"] = clampf(float(p["x"]) + float(p["vx"]) * delta, minimum.x, maximum.x)
+		p["y"] = clampf(float(p["y"]) + float(p["vy"]) * delta, minimum.y, maximum.y)
+		for coin_index in range(coins.size() - 1, -1, -1):
+			var c: Dictionary = coins[coin_index]
+			if Vector2(float(c["x"]) - float(p["x"]), float(c["y"]) - float(p["y"])).length_squared() < 900.0:
+				p["coins"] = int(p["coins"]) + 1
+				coins.remove_at(coin_index)
 
-	if time_left <= 0:
+	if time_left <= 0.0000001:
+		time_left = 0.0
 		_end_game()
-		return
-	_emit_state()
 
 
 func _end_game() -> void:
+	if game_over:
+		return
 	game_over = true
-	var result: Array = []
+	var results: Array = []
 	for p in players:
-		result.append({"player_number": int(p.player_number), "coins": int(p.coins)})
-	result.sort_custom(func(a,b): return int(b.coins) - int(a.coins))
-	finished.emit(result)
-	_emit_state()
+		results.append({"player_number": int(p["player_number"]), "coins": int(p["coins"])})
+	results.sort_custom(func(a, b): return int(a["coins"]) > int(b["coins"]))
+	# The final frame precedes results so clients cannot reopen a completed game.
+	state_updated.emit(to_state_dict())
+	finished.emit(results)
 
 
 func to_state_dict() -> Dictionary:
-	var p_arr = []
-	for p in players: p_arr.append(p.duplicate())
-	var c_arr = []
-	for c in coins: c_arr.append(c.duplicate())
-	return {"players": p_arr, "coins": c_arr, "timeLeft": time_left, "gameOver": game_over}
-
-
-func _emit_state() -> void:
-	state_updated.emit(to_state_dict())
+	return {
+		"players": players.duplicate(true),
+		"coins": coins.duplicate(true),
+		"timeLeft": time_left,
+		"readyTimeLeft": ready_time_left,
+		"gameOver": game_over,
+	}

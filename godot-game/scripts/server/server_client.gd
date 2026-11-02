@@ -1,24 +1,21 @@
 extends RefCounted
 class_name ServerClient
 
-# One connected client (a browser, or the Node proxy standing in for one).
-#
-# `WebSocketPeer.accept_stream()` does NOT finish the WebSocket handshake (for some reasons???).
-# The peer stays in STATE_CONNECTING until it is polled and ONLY THEN does it  become STATE_OPEN.
-# Sending anything before that fails silently! THANKS GODOT!
-# so messages queued while connecting are held in an outbox and flushed once the peer opens.
-#
-# Everything the client sends arrives as UTF-8 text frames, because the protocol is JSON.
+# The WebSocket upgrade completes during poll(), not accept_stream(). Requests
+# and bounded output queues are processed only after the connection opens.
+const MAX_PACKET_BYTES := 16 * 1024
+const MAX_MESSAGES_PER_SECOND := 120
+const ATTACH_TIMEOUT_MS := 5000
+const MAX_OUTBOX_MESSAGES := 64
 
 var id: int
 var peer: WebSocketPeer
-
-# Set once the handshake completed and the peer reached STATE_OPEN.
 var opened := false
-
+var user_id := "" # Set exactly once, by the trusted Node gateway.
+var _created_at := Time.get_ticks_msec()
+var _rate_started_at := Time.get_ticks_msec()
+var _message_count := 0
 var _outbox: Array[String] = []
-
-var user_id: String = "" # Authenticated user id (set by the Node proxy via "attach")
 
 
 func _init(p_id: int, p_peer: WebSocketPeer) -> void:
@@ -31,7 +28,7 @@ func get_state() -> int:
 
 
 func is_open() -> bool:
-	return peer.get_ready_state() == WebSocketPeer.STATE_OPEN
+	return get_state() == WebSocketPeer.STATE_OPEN
 
 
 func get_close_info() -> String:
@@ -45,38 +42,52 @@ func poll() -> Array[String]:
 		opened = true
 
 	var packets: Array[String] = []
-	while peer.get_available_packet_count() > 0:
-		packets.append(peer.get_packet().get_string_from_utf8())
+	var now := Time.get_ticks_msec()
+	if user_id.is_empty() and now - _created_at > ATTACH_TIMEOUT_MS:
+		peer.close(1008, "Authentication required")
+		return packets
+	if now - _rate_started_at >= 1000:
+		_rate_started_at = now
+		_message_count = 0
+	while is_open() and peer.get_available_packet_count() > 0:
+		var packet := peer.get_packet()
+		_message_count += 1
+		if not peer.was_string_packet():
+			peer.close(1003, "Text JSON frames required")
+			return []
+		if packet.size() > MAX_PACKET_BYTES:
+			peer.close(1009, "Message too large")
+			return []
+		if _message_count > MAX_MESSAGES_PER_SECOND:
+			peer.close(1008, "Too many messages")
+			return []
+		packets.append(packet.get_string_from_utf8())
 	return packets
 
 
-# If the handshake has not completed yet the message
-# is queued and delivered as soon as the peer opens.
 func send(payload: Dictionary) -> void:
 	var text := JSON.stringify(payload)
-	if not is_open():
-		_outbox.append(text)
-		return
-	if not _write(text):
-		_outbox.append(text)
-
-
-# Delivers anything that was queued while the peer was still connecting.
-func flush() -> void:
-	if not is_open() or _outbox.is_empty():
-		return
-
-	var queued := _outbox.duplicate()
-	_outbox.clear()
-	for text in queued:
-		if not _write(text):
+	if get_state() == WebSocketPeer.STATE_CONNECTING:
+		if _outbox.size() >= MAX_OUTBOX_MESSAGES:
+			peer.close(1008, "Outgoing queue full")
+		else:
 			_outbox.append(text)
-			return
+	elif is_open():
+		_write(text)
+
+
+func flush() -> void:
+	if not is_open():
+		return
+
+	for text in _outbox:
+		if not _write(text):
+			break
+	_outbox.clear()
 
 
 func _write(text: String) -> bool:
-	var err := peer.send_text(text)
-	if err != OK:
-		push_error("[client %d] send_text failed: %s" % [id, error_string(err)])
+	if peer.send_text(text) != OK:
+		peer.close(1013, "Client cannot keep up")
 		return false
 	return true

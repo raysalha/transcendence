@@ -36,21 +36,12 @@ static func choose_path(options: Array, rng: GameRNG) -> int:
 
 static func choose_item_to_use(player: PlayerState, turn_in_progress: bool, rng: GameRNG) -> String:
 	# Items are used before the roll, one per turn.
-	if turn_in_progress or player.items.is_empty():
+	if turn_in_progress or player.item_used_this_turn or player.items.is_empty():
 		return ""
-
-	# Cheap, predictable priority for now: roll manipulation first.
-	for wanted in ["double_dice", "mushroom", "custom_dice"]:
-		if player.has_item(wanted):
-			return wanted
-
-	# Gold pipe is only useful when the bot can still afford the star afterwards.
-	if player.has_item("gold_pipe") and player.coins >= GameSession.STAR_COST:
-		return "gold_pipe"
-
-	if player.has_item("curse_dice"):
-		return "curse_dice"
-	if player.has_item("swap_block"):
-		return "swap_block"
-
-	return ""
+	var use_chance: float = [0.30, 0.65, 0.90][clampi(player.bot_difficulty, 0, 2)]
+	if rng.randf() > use_chance:
+		return ""
+	var item := str(rng.pick_random(player.items))
+	if item == "gold_pipe" and player.coins < GameSession.STAR_COST:
+		return ""
+	return item

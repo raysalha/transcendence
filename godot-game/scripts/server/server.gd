@@ -1,72 +1,72 @@
 extends Node
 
-# Headless Godot game server.
-#
-# run with:
-# godot --headless --path godot-game scenes/server.tscn -- --port=9999
-#
-# Everything after a `--` is our flags, Godot's own flags stay before it.
+# Run locally: godot --headless --path godot-game scenes/server.tscn -- --port=9999
+# This listener trusts attach identities from the JWT gateway. Keep it private;
+# containers explicitly pass --bind=0.0.0.0 on their internal network.
 
 const DEFAULT_PORT := 9999
 const TPS := 30 # FPS but for servers
+const MAX_CLIENTS := 256
+const RECONNECT_GRACE_MS := 60000
 
 var _tcp := TCPServer.new()
 var _clients: Array[ServerClient] = []
 var _next_client_id := 1
 
-var _room_registry: RoomRegistry
-var _client_to_user: Dictionary = {} # client -> user_id
-var _user_to_client: Dictionary = {} # user_id -> client
-var _room_sessions: Dictionary = {} # room_id -> GameSession
-var _session_to_room: Dictionary = {} # session -> room_id
+var _room_registry := RoomRegistry.new()
+var _user_to_client: Dictionary = {}      # userId -> active ServerClient
+var _room_sessions: Dictionary = {}       # roomId -> GameSession
+var _disconnected_until: Dictionary = {}  # userId -> tick timestamp when grace expires
 
 
 func _ready() -> void:
 	Engine.max_fps = TPS
-	_room_registry = RoomRegistry.new()
 
-	var port := _resolve_port()
-	var err := _tcp.listen(port)
-	if err != OK:
-		push_error("Could not listen on port %d: %s" % [port, error_string(err)])
+	var port := DEFAULT_PORT
+	var address := "127.0.0.1"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			port = int(arg.trim_prefix("--port="))
+		elif arg.begins_with("--bind="):
+			address = arg.trim_prefix("--bind=")
+	if port < 1 or port > 65535:
+		push_error("Invalid server port")
 		get_tree().quit(1)
 		return
 
-	print("[server] listening on port %d (display=%s)" % [port, DisplayServer.get_name()])
-	_probe_map_loading()
+	var err := _tcp.listen(port, address)
+	if err != OK:
+		push_error("Could not listen on %s:%d: %s" % [address, port, error_string(err)])
+		get_tree().quit(1)
+		return
 
 
 func _process(delta: float) -> void:
 	_accept_connections()
 	_serve_clients()
+	_expire_disconnected_players()
 	for session in _room_sessions.values():
 		session.tick(delta)
 
 
-func _resolve_port() -> int:
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--port="):
-			return int(arg.split("=")[1])
-	return DEFAULT_PORT
-
-
-# Accepts pending TCP connections and hands them to a WebSocketPeer.
-# `accept_stream()` only kicks off the HTTP upgrade; the peer stays in
-# STATE_CONNECTING until it is polled. ServerClient takes care of the rest.
 func _accept_connections() -> void:
 	while _tcp.is_connection_available():
-		var conn := _tcp.take_connection()
-		var ws := WebSocketPeer.new()
-		var err := ws.accept_stream(conn)
-		if err != OK:
-			push_error("WebSocket handshake failed: %s" % error_string(err))
+		var connection := _tcp.take_connection()
+		if _clients.size() >= MAX_CLIENTS:
+			connection.disconnect_from_host()
 			continue
 
-		var client := ServerClient.new(_next_client_id, ws)
-		_next_client_id += 1
-		_clients.append(client)
+		var ws := WebSocketPeer.new()
+		ws.inbound_buffer_size = 64 * 1024
+		ws.outbound_buffer_size = 1024 * 1024
+		ws.max_queued_packets = 256
+		ws.heartbeat_interval = 20.0
+		if ws.accept_stream(connection) != OK:
+			connection.disconnect_from_host()
+			continue
 
-		print("[server] client %d connected (%s:%d)" % [client.id, ws.get_connected_host(), ws.get_connected_port()])
+		_clients.append(ServerClient.new(_next_client_id, ws))
+		_next_client_id += 1
 
 
 func _serve_clients() -> void:
@@ -74,335 +74,252 @@ func _serve_clients() -> void:
 		var packets: Array[String] = client.poll()
 
 		if client.get_state() == WebSocketPeer.STATE_CLOSED:
-			print("[server] client %d disconnected (%s)" % [client.id, client.get_close_info()])
 			_cleanup_client(client)
 			_clients.erase(client)
 			continue
 
-		if not client.opened:
+		if not client.is_open():
 			# Still completing the handshake; nothing to dispatch yet.
 			continue
 
 		client.flush()
-		for text in packets:
-			_handle_message(client, text)
+		for packet in packets:
+			if not client.is_open():
+				break
+			_handle_message(client, packet)
 
 
 func _cleanup_client(client: ServerClient) -> void:
-	if client.user_id == "":
+	# A replaced socket may close after its successor has already attached.
+	if client.user_id.is_empty() or _user_to_client.get(client.user_id) != client:
 		return
 
 	_user_to_client.erase(client.user_id)
-	_client_to_user.erase(client.id)
 	var room := _room_registry.find_room_for_user(client.user_id)
 	if room.is_empty():
 		return
 
-	var room_id := str(room.get("id", ""))
-	var result := _room_registry.leave_room(room_id, client.user_id)
+	_disconnected_until[client.user_id] = Time.get_ticks_msec() + RECONNECT_GRACE_MS
+	_room_registry.set_connected(room.id, client.user_id, false)
+	_set_session_connected(room, client.user_id, false)
+	_broadcast_to_room(room.id, _room_registry.get_room_state(room.id))
+
+
+func _expire_disconnected_players() -> void:
+	var now := Time.get_ticks_msec()
+	for user_id in _disconnected_until.keys():
+		if now >= int(_disconnected_until[user_id]):
+			_leave_room(user_id)
+
+
+func _set_session_connected(room: Dictionary, user_id: String, connected: bool) -> void:
+	var session: GameSession = _room_sessions.get(room.id)
+	if session != null:
+		session.set_player_connected(_get_player_number(room, user_id), connected)
+
+
+func _leave_room(user_id: String) -> void:
+	_disconnected_until.erase(user_id)
+	var room := _room_registry.find_room_for_user(user_id)
+	if room.is_empty():
+		return
+
+	_set_session_connected(room, user_id, false)
+	var room_id: String = room.id
+	var result := _room_registry.leave_room(room_id, user_id)
 	if result.get("deleted", false):
+		var session: GameSession = _room_sessions.get(room_id)
 		_room_sessions.erase(room_id)
+		if session != null:
+			session.queue_free()
 	else:
 		_broadcast_to_room(room_id, _room_registry.get_room_state(room_id))
 
 
 func _broadcast_to_room(room_id: String, payload: Dictionary) -> void:
-	var room = _room_registry.get_room(room_id)
-	if room.is_empty():
-		return
-
-	var all_players = room.get("players", []) + room.get("bots", [])
-	for p in all_players:
-		var uid = p.get("userId", "")
-		if uid == "":
-			continue
-		var c = _user_to_client.get(uid)
-		if c != null and c.is_open():
-			c.send(payload)
+	var room := _room_registry.get_room(room_id)
+	for player in room.get("players", []):
+		var client: ServerClient = _user_to_client.get(player.userId)
+		if client != null:
+			client.send(payload)
 
 
 func _handle_message(client: ServerClient, text: String) -> void:
 	var parsed: Variant = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		client.send({"type": "error", "message": "expected a JSON object"})
+	if not parsed is Dictionary or not parsed.get("type") is String:
+		_error(client, "Expected a JSON object with a string type")
 		return
 
 	var msg: Dictionary = parsed
-	var type := str(msg.get("type", ""))
+	var type: String = msg.type
+
+	# Diagnostic frames carry no state and remain available to local health checks.
+	if type == "ping":
+		client.send({"type": "pong", "ts": Time.get_unix_time_from_system()})
+		return
+	if type == "map_probe":
+		client.send({"type": "map_probe_result", "spaces": _count_map_spaces()})
+		return
+	if type == "echo":
+		client.send({"type": "echo", "payload": msg.get("payload")})
+		return
+	if type == "attach":
+		_attach(client, msg)
+		return
+
+	if client.user_id.is_empty():
+		_error(client, "Not authenticated")
+		return
+	if not _valid_fields(msg):
+		_error(client, "Invalid request fields")
+		return
+
+	if type == "create_room":
+		var room := _room_registry.create_room(client.user_id)
+		if room.has("error"):
+			_error(client, room.error)
+			return
+		_room_registry.join_room(room.id, client.user_id, msg.get("playerName", ""), int(msg.get("characterId", 0)))
+		client.send({"type": "room_created", "roomId": room.id, "players": room.players, "hostUserId": client.user_id})
+		client.send(_room_registry.get_room_state(room.id))
+		return
+	if type == "join_room":
+		var room_id: String = msg.get("roomId", "").strip_edges().to_upper()
+		var result := _room_registry.join_room(room_id, client.user_id, msg.get("playerName", ""), int(msg.get("characterId", 0)))
+		if result.has("error"):
+			_error(client, result.error)
+		else:
+			_broadcast_to_room(room_id, _room_registry.get_room_state(room_id))
+		return
+
+	var room := _room_registry.find_room_for_user(client.user_id)
+	if room.is_empty():
+		_error(client, "You are not in a room")
+		return
 
 	match type:
-		"attach":
-			if msg.has("userId"):
-				client.user_id = str(msg.get("userId"))
-				_client_to_user[client.id] = client.user_id
-				_user_to_client[client.user_id] = client
-				client.send({"type": "connected", "userId": client.user_id})
-				print("[server] client %d attached user %s" % [client.id, client.user_id])
-			else:
-				client.send({"type": "error", "message": "userId required"})
-		"create_room":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room = _room_registry.create_room(client.user_id)
-			var room_id = room["id"]
-			_room_registry.join_room(room_id, client.user_id, str(msg.get("playerName", "")), int(msg.get("characterId", 0)))
-			client.send({"type": "room_created", "roomId": room_id, "players": _room_registry.get_room_state(room_id).get("players", []), "hostUserId": client.user_id})
-			client.send(_room_registry.get_room_state(room_id))
-		"join_room":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room_id = str(msg.get("roomId", "")).to_upper()
-			var res = _room_registry.join_room(room_id, client.user_id, str(msg.get("playerName", "")), int(msg.get("characterId", 0)))
-			if res.has("error"):
-				client.send({"type": "error", "message": res["error"]})
-				return
-			_broadcast_to_room(room_id, _room_registry.get_room_state(room_id))
 		"leave_room":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty():
-				client.send({"type": "error", "message": "You are not in a room"})
-				return
-			var leave_res = _room_registry.leave_room(room["id"], client.user_id)
-			if not leave_res.get("deleted", false):
-				_broadcast_to_room(room["id"], _room_registry.get_room_state(room["id"]))
+			_leave_room(client.user_id)
 			client.send({"type": "left_room"})
-		"add_bot":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty():
-				client.send({"type": "error", "message": "You are not in a room"})
-				return
-			if room["hostUserId"] != client.user_id:
-				client.send({"type": "error", "message": "Only host can add bots"})
-				return
-			var bot_res = _room_registry.add_bot(room["id"], int(msg.get("botDifficulty", 1)))
-			if bot_res.has("error"):
-				client.send({"type": "error", "message": bot_res["error"]})
-				return
-			_broadcast_to_room(room["id"], _room_registry.get_room_state(room["id"]))
-		"remove_bot":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty():
-				client.send({"type": "error", "message": "You are not in a room"})
-				return
-			if room["hostUserId"] != client.user_id:
-				client.send({"type": "error", "message": "Only host can remove bots"})
-				return
-			var bot_res = _room_registry.remove_bot(room["id"], str(msg.get("botUserId", "")))
-			if bot_res.has("error"):
-				client.send({"type": "error", "message": bot_res["error"]})
-				return
-			_broadcast_to_room(room["id"], _room_registry.get_room_state(room["id"]))
-		"set_room_settings":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty():
-				client.send({"type": "error", "message": "You are not in a room"})
-				return
-			if room["hostUserId"] != client.user_id:
-				client.send({"type": "error", "message": "Only host can change settings"})
-				return
-			if room.has("gameStarted") and room["gameStarted"]:
-				client.send({"type": "error", "message": "Game already started"})
-				return
-			if msg.has("maxTurns"):
-				room["maxTurns"] = int(msg["maxTurns"])
-			_broadcast_to_room(room["id"], _room_registry.get_room_state(room["id"]))
-		"start_game":
-			if client.user_id == "":
-				client.send({"type": "error", "message": "Not authenticated"})
-				return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty():
-				client.send({"type": "error", "message": "You are not in a room"})
-				return
-			if room["hostUserId"] != client.user_id:
-				client.send({"type": "error", "message": "Only host can start the game"})
-				return
-			var total_players = (room.get("players", []) as Array).size() + (room.get("bots", []) as Array).size()
-			if total_players < 4:
-				client.send({"type": "error", "message": "Need 4 total players (humans + bots) to start"})
-				return
-			var start_res = _room_registry.start_game(room["id"])
-			if start_res.has("error"):
-				client.send({"type": "error", "message": start_res["error"]})
-				return
-			var session = GameSession.new()
-			session.max_turns = clampi(int(room.get("maxTurns", 20)), 1, 99)
-			var configs: Array = []
-			var all_p = (room.get("players", []) as Array) + (room.get("bots", []) as Array)
-			all_p.sort_custom(func(a, b): return a.get("playerNumber", 0) < b.get("playerNumber", 0))
-			for p in all_p:
-				configs.append({
-					"name": p.get("playerName", "Player"),
-					"characterId": p.get("characterId", 1),
-					"isBot": p.get("isBot", false),
-					"botDifficulty": p.get("botDifficulty", 1),
-					"userId": p.get("userId", "")
-				})
-			session.start_game(configs)
-			_room_sessions[room["id"]] = session
-			_session_to_room[session] = room["id"]
-			_connect_session_signals(session, room["id"])
-			_broadcast_to_room(room["id"], {"type": "game_starting", "roomId": room["id"]})
-			_broadcast_to_room(room["id"], {"type": "game_state", "state": session.to_state_dict()})
-		"roll_dice":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0: session.request_roll(pn)
-		"move_player":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0: session.request_move(pn)
-		"choose_path":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0 and msg.has("spaceId"): session.request_choose_path(pn, int(msg["spaceId"]))
-		"use_item":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0 and msg.has("itemName"): session.request_use_item(pn, str(msg["itemName"]))
-		"buy_item":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0 and msg.has("itemName"): session.request_buy_item(pn, str(msg["itemName"]))
-		"leave_shop":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0: session.request_leave_shop(pn)
-		"buy_star":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0: session.request_buy_star(pn)
-		"leave_star":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0: session.request_leave_star(pn)
-		"end_turn":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty(): return
-			var session = _room_sessions.get(room["id"])
-			if session == null: return
-			var pn = _get_player_number_for_user(room, client.user_id)
-			if pn > 0: session.request_end_turn(pn)
 		"get_state":
-			if client.user_id == "": return
-			var room = _find_room_for_user(client.user_id)
-			if room.is_empty():
-				client.send({"type": "error", "message": "You are not in a room"})
+			_send_state(client, room)
+		"add_bot", "remove_bot", "set_room_settings", "start_game":
+			if room.hostUserId != client.user_id:
+				_error(client, "Only host can change the room or start the game")
 				return
-			var session = _room_sessions.get(room["id"])
-			if session != null:
-				client.send({"type": "game_state", "state": session.to_state_dict()})
-			else:
-				client.send(_room_registry.get_room_state(room["id"]))
-		"ping":
-			client.send({"type": "pong", "ts": Time.get_unix_time_from_system()})
-		"echo":
-			client.send({"type": "echo", "payload": msg.get("payload")})
-		"map_probe":
-			client.send({"type": "map_probe_result", "spaces": _count_map_spaces()})
+			if room.gameStarted:
+				_error(client, "Game already started")
+				return
+			var result: Dictionary = {}
+			match type:
+				"add_bot":
+					result = _room_registry.add_bot(room.id, int(msg.get("botDifficulty", 1)))
+				"remove_bot":
+					result = _room_registry.remove_bot(room.id, msg.get("botUserId", ""))
+				"set_room_settings":
+					room.maxTurns = clampi(int(msg.get("maxTurns", room.maxTurns)), 1, 99)
+				"start_game":
+					result = _room_registry.start_game(room.id)
+			if result.has("error"):
+				_error(client, result.error)
+				return
+			_broadcast_to_room(room.id, _room_registry.get_room_state(room.id))
+			if type == "start_game":
+				_start_game(room)
 		_:
-			client.send({"type": "error", "message": "unknown type '%s'" % type})
+			var session: GameSession = _room_sessions.get(room.id)
+			if session == null:
+				_error(client, "Game has not started")
+			elif not GameProtocol.dispatch_request(session, _get_player_number(room, client.user_id), msg):
+				_error(client, "Unknown request")
 
 
-func _find_room_for_user(user_id: String) -> Dictionary:
-	return _room_registry.find_room_for_user(user_id)
+func _attach(client: ServerClient, msg: Dictionary) -> void:
+	if not client.user_id.is_empty():
+		_error(client, "Connection is already attached")
+		return
+
+	var user_id: Variant = msg.get("userId")
+	if not user_id is String or user_id.is_empty() or user_id.length() > 128 or user_id.begins_with("BOT_"):
+		_error(client, "Invalid userId")
+		return
+
+	var old: ServerClient = _user_to_client.get(user_id)
+	if old != null:
+		old.peer.close(4001, "Connected from another session")
+
+	client.user_id = user_id
+	_user_to_client[user_id] = client
+	_disconnected_until.erase(user_id)
+	client.send({"type": "connected", "userId": user_id})
+
+	var room := _room_registry.find_room_for_user(user_id)
+	if not room.is_empty():
+		_room_registry.set_connected(room.id, user_id, true)
+		_set_session_connected(room, user_id, true)
+		_broadcast_to_room(room.id, _room_registry.get_room_state(room.id))
+		if room.gameStarted:
+			_send_state(client, room)
 
 
-func _get_player_number_for_user(room: Dictionary, user_id: String) -> int:
-	var all_p = (room.get("players", []) as Array) + (room.get("bots", []) as Array)
-	for p in all_p:
-		if p.get("userId", "") == user_id:
-			return int(p.get("playerNumber", 0))
+func _start_game(room: Dictionary) -> void:
+	var session := GameSession.new()
+	session.max_turns = room.maxTurns
+	session.decision_timeout = 90.0
+	add_child(session)
+	var configs: Array = []
+	var all_players: Array = room.players + room.bots
+	all_players.sort_custom(func(a, b): return a.playerNumber < b.playerNumber)
+	for player in all_players:
+		configs.append({
+			"name": player.playerName, "characterId": player.characterId,
+			"isBot": player.isBot, "botDifficulty": player.get("botDifficulty", 1),
+			"userId": player.userId,
+		})
+	_room_sessions[room.id] = session
+	GameProtocol.connect_session(session, func(event: Dictionary): _broadcast_to_room(room.id, event))
+	_broadcast_to_room(room.id, {"type": "game_starting", "roomId": room.id})
+	session.start_game(configs)
+
+
+func _send_state(client: ServerClient, room: Dictionary) -> void:
+	var session: GameSession = _room_sessions.get(room.id)
+	if session != null:
+		client.send({"type": "game_state", "state": session.to_state_dict(), "resync": true})
+	else:
+		client.send(_room_registry.get_room_state(room.id))
+
+
+func _get_player_number(room: Dictionary, user_id: String) -> int:
+	for player in room.players:
+		if player.userId == user_id:
+			return int(player.playerNumber)
 	return 0
 
 
-func _connect_session_signals(session: GameSession, room_id: String) -> void:
-	session.state_changed.connect(func():
-		_broadcast_to_room(room_id, {"type": "game_state", "state": session.to_state_dict()})
-	)
-	session.dice_rolled.connect(func(pn, result, kind, parts):
-		_broadcast_to_room(room_id, {"type": "dice_rolled", "playerNumber": pn, "result": result, "kind": kind, "parts": parts})
-		_broadcast_to_room(room_id, {"type": "game_state", "state": session.to_state_dict()})
-	)
-	session.player_moved.connect(func(pn, spaces, finished):
-		_broadcast_to_room(room_id, {"type": "player_moved", "playerNumber": pn, "spacesVisited": spaces, "finished": finished})
-		_broadcast_to_room(room_id, {"type": "game_state", "state": session.to_state_dict()})
-	)
-	session.path_choice_required.connect(func(pn, options):
-		_broadcast_to_room(room_id, {"type": "path_choice_required", "playerNumber": pn, "options": options})
-	)
-	session.encounter_required.connect(func(pn, encounter):
-		_broadcast_to_room(room_id, {"type": "encounter_required", "playerNumber": pn, "encounter": encounter})
-	)
-	session.event_message.connect(func(msg):
-		_broadcast_to_room(room_id, {"type": "event_message", "message": msg})
-	)
-	session.turn_changed.connect(func(pn, turn):
-		_broadcast_to_room(room_id, {"type": "turn_changed", "currentPlayer": pn, "currentTurn": turn})
-		_broadcast_to_room(room_id, {"type": "game_state", "state": session.to_state_dict()})
-	)
-	session.game_over.connect(func(players):
-		_broadcast_to_room(room_id, {"type": "game_over", "players": players})
-		_broadcast_to_room(room_id, {"type": "game_state", "state": session.to_state_dict()})
-	)
-	session.players_updated.connect(func():
-		_broadcast_to_room(room_id, {"type": "game_state", "state": session.to_state_dict()})
-	)
+func _valid_fields(msg: Dictionary) -> bool:
+	for field in ["playerName", "roomId", "botUserId", "itemName", "mode"]:
+		if msg.has(field) and (not msg[field] is String or msg[field].length() > 128):
+			return false
+
+	for field in ["characterId", "botDifficulty", "maxTurns", "spaceId", "customValue"]:
+		if msg.has(field):
+			var value: Variant = msg[field]
+			if not (value is int or value is float) or not is_finite(float(value)) or value != floor(float(value)) or abs(float(value)) > 1000000:
+				return false
+
+	if msg.has("input"):
+		if not msg.input is Dictionary:
+			return false
+		for value in msg.input.values():
+			if not (value is int or value is float or value is bool):
+				return false
+
+	return true
 
 
-func _probe_map_loading() -> void:
-	var count := _count_map_spaces()
-	if count < 0:
-		push_error("[server] could not read res://maps/map1.json")
-		return
-	print("[server] map loaded: %d spaces" % count)
+func _error(client: ServerClient, message: String) -> void:
+	client.send({"type": "error", "message": message})
 
 
 func _count_map_spaces() -> int:
@@ -410,7 +327,6 @@ func _count_map_spaces() -> int:
 	if file == null:
 		return -1
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	file.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
+	if not parsed is Dictionary:
 		return -1
-	return (parsed as Dictionary).get("spaces", []).size()
+	return parsed.get("spaces", []).size()

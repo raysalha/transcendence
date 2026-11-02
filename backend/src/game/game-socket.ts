@@ -1,78 +1,202 @@
-// TODO rename to proxy when I feel like refactoring
-
-import { WebSocketServer, WebSocket } from "ws";
+import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { Server } from "node:http";
 import { verifyAccessToken } from "../utils/ws-auth.js";
 
-const GODOT_SERVER_URL = process.env.GODOT_SERVER_URL || "ws://localhost:9999";
+const MAX_FRAME_BYTES = 16 * 1024;
+const MAX_BUFFERED_BYTES = 1024 * 1024;
+const MAX_EARLY_MESSAGES = 32;
+const MAX_MESSAGES_PER_SECOND = 120;
+const AUTH_TIMEOUT_MS = 5000;
+const CONNECT_TIMEOUT_MS = 5000;
+
+const CLIENT_REQUESTS = new Set([
+  "create_room", "join_room", "get_state", "roll_dice", "move_player",
+  "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
+  "leave_star", "end_turn", "set_room_settings", "add_bot", "remove_bot",
+  "leave_room", "start_game", "minigame_input", "ping",
+]);
+
+function parseMessage(data: RawData, binary: boolean): Record<string, unknown> | null {
+  if (binary) return null; // this is a JSON only club
+  try {
+    const value: unknown = JSON.parse(data.toString());
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export function registerGameSocket(server: Server): void {
-  const wss = new WebSocketServer({ server, path: "/game" });
+  // Socket.IO also handles upgrades on this HTTP server. Only claim our route;
+  // a path-filtered WebSocketServer would reject Socket.IO's upgrade with 400.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
+  server.on("upgrade", (request, socket, head) => {
+    if (request.url?.split("?", 1)[0] !== "/game") return;
+    wss.handleUpgrade(request, socket, head, (client) => {
+      wss.emit("connection", client, request);
+    });
+  });
 
   wss.on("connection", (socket) => {
-    // Browser WebSocket clients cannot set Authorization headers. Authenticate
-    // with the first WebSocket frame instead of putting the bearer token in the URL.
-    const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), 5000);
-    socket.once("message", (message) => {
+    let upstream: WebSocket | undefined;
+    let attached = false;
+    let authenticated = false;
+    let alive = true;
+    let rateStartedAt = Date.now();
+    let messagesInWindow = 0;
+    const pending: string[] = [];
+    let connectTimeout: ReturnType<typeof setTimeout> | undefined;
+    const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), AUTH_TIMEOUT_MS);
+
+    // Cleans up upstream
+    const stopUpstream = () => {
       clearTimeout(authTimeout);
-      let auth: { type?: string; token?: string };
-      try {
-        auth = JSON.parse(message.toString());
-      } catch {
-        socket.close(1008, "Invalid authentication message");
+      clearTimeout(connectTimeout);
+      clearInterval(heartbeat);
+      pending.length = 0;
+      if (upstream && upstream.readyState !== WebSocket.CLOSED) upstream.terminate();
+    };
+
+    // Closes the client socket with a code/reason and cleans up upstream
+    const fail = (code: number, reason: string) => {
+      if (socket.readyState === WebSocket.OPEN) socket.close(code, reason);
+      stopUpstream();
+    };
+
+    // Sends an error to the client (if open) then closes
+    const unavailable = () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "error", message: "Game server unavailable" }));
+      }
+      fail(1011, "Game server unavailable");
+    };
+
+    // Forwards a JSON string to Godot web client
+    const forward = (text: string) => {
+      if (!upstream || upstream.readyState !== WebSocket.OPEN) return;
+      if (upstream.bufferedAmount > MAX_BUFFERED_BYTES) {
+        fail(1013, "Game server cannot keep up");
         return;
       }
-      if (auth.type !== "authenticate" || typeof auth.token !== "string") {
-        socket.close(1008, "Authentication required");
+      upstream.send(text);
+    };
+
+    // vibe check lol
+    const heartbeat = setInterval(() => {
+      if (!alive) {
+        socket.terminate();
+        stopUpstream();
         return;
       }
-      const userId = verifyAccessToken(auth.token);
-      if (!userId) {
-        socket.close(1008, "Invalid or expired token");
+      alive = false;
+      if (socket.readyState === WebSocket.OPEN) socket.ping();
+    }, 30000);
+    heartbeat.unref();
+    socket.on("pong", () => { alive = true; });
+    socket.on("close", stopUpstream);
+    socket.on("error", stopUpstream);
+
+    socket.on("message", (data, binary) => {
+      const now = Date.now();
+      if (now - rateStartedAt >= 1000) {
+        rateStartedAt = now;
+        messagesInWindow = 0;
+      }
+
+      if (++messagesInWindow > MAX_MESSAGES_PER_SECOND) {
+        fail(1008, "Too many messages");
         return;
       }
 
-      // Connect to Godot server and proxy all messages
-      const godotWs = new WebSocket(GODOT_SERVER_URL);
+      const message = parseMessage(data, binary);
+      if (!message || typeof message.type !== "string") {
+        fail(1008, "Expected a JSON object with a string type");
+        return;
+      }
 
-      godotWs.on("open", () => {
-        // Attach this user to the Godot server
-        godotWs.send(JSON.stringify({ type: "attach", userId }));
-      });
-
-      // Browser -> Godot
-      socket.on("message", (msg) => {
-        if (godotWs.readyState === WebSocket.OPEN) {
-          godotWs.send(msg.toString());
+      if (!authenticated) {
+        if (message.type !== "authenticate" || typeof message.token !== "string") {
+          fail(1008, "Authentication required");
+          return;
         }
-      });
 
-      // Godot -> Browser
-      godotWs.on("message", (msg) => {
-        if (socket.readyState === WebSocket.OPEN) {
-          socket.send(msg.toString());
+        const userId = verifyAccessToken(message.token);
+        if (!userId) {
+          fail(1008, "Invalid or expired token");
+          return;
         }
-      });
 
-      const cleanup = () => {
-        if (godotWs.readyState === WebSocket.OPEN) {
-          godotWs.close();
-        }
-      };
+        // Create upstream WebSocket to Godot.
+        authenticated = true;
+        clearTimeout(authTimeout);
+        upstream = new WebSocket(process.env.GODOT_SERVER_URL || "ws://127.0.0.1:9999", {
+          handshakeTimeout: CONNECT_TIMEOUT_MS,
+          maxPayload: MAX_BUFFERED_BYTES,
+        });
+        connectTimeout = setTimeout(unavailable, CONNECT_TIMEOUT_MS);
 
-      socket.on("close", cleanup);
-      godotWs.on("close", () => {
-        if (socket.readyState === WebSocket.OPEN) {
-          socket.close();
-        }
-      });
+        upstream.on("open", () => {
+          if (socket.readyState !== WebSocket.OPEN) {
+            upstream?.terminate();
+            return;
+          }
+          upstream?.send(JSON.stringify({ type: "attach", userId }));
+        });
 
-      godotWs.on("error", (err) => {
-        console.error("Godot server connection error:", err);
-        if (socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: "error", message: "Game server unavailable" }));
-        }
-      });
+        upstream.on("message", (reply, replyBinary) => {
+          if (socket.readyState !== WebSocket.OPEN) return;
+          if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
+            fail(1013, "Client cannot keep up");
+            return;
+          }
+          const packet = parseMessage(reply, replyBinary);
+          if (!packet) {
+            unavailable();
+            return;
+          }
+          if (!attached) {
+            if (packet.type !== "connected" || packet.userId !== userId) {
+              unavailable();
+              return;
+            }
+            attached = true;
+            clearTimeout(connectTimeout);
+            socket.send(reply.toString());
+            for (const text of pending.splice(0)) forward(text);
+            return;
+          }
+          socket.send(reply.toString());
+        });
+
+        upstream.on("close", (code, reason) => {
+          clearTimeout(connectTimeout);
+          // Preserve replacement-session closure so the old browser
+          // does not repeatedly reconnect and evict the new one.
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.close(code === 4001 ? 4001 : 1011, code === 4001 ? reason.toString() : "Game server disconnected");
+          }
+        });
+
+        upstream.on("error", unavailable);
+
+        return;
+      }
+
+      if (!CLIENT_REQUESTS.has(message.type)) {
+        socket.send(JSON.stringify({ type: "error", message: "Unknown or forbidden request" }));
+        return;
+      }
+
+      const text = JSON.stringify(message);
+      if (attached) {
+        forward(text);
+      } else if (pending.length < MAX_EARLY_MESSAGES) {
+        pending.push(text);
+      } else {
+        fail(1008, "Too many pending requests");
+      }
     });
   });
 }

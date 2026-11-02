@@ -6,6 +6,7 @@ var player_name: String = ""
 var character_id: int = 1
 
 var is_bot: bool = false
+var connected: bool = true
 var bot_difficulty: int = 1
 
 var space_id: int = 0
@@ -48,7 +49,11 @@ func to_dict() -> Dictionary:
 		"spaceId": space_id,
 		"coins": coins,
 		"stars": stars,
-		"items": items,
+		"items": items.duplicate(),
+		"connected": connected,
+		"cursedDiceNextRoll": cursed_dice_next_roll,
+		"itemUsedThisTurn": item_used_this_turn,
+		"pendingDiceMode": pending_dice_mode,
 	}
 
 
@@ -58,8 +63,6 @@ func has_item(item_name: String) -> bool:
 
 func add_item(item_name: String) -> bool:
 	if items.size() >= MAX_ITEMS:
-		return false
-	if has_item(item_name):
 		return false
 	items.append(item_name)
 	return true
