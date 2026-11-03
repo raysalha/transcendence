@@ -2,6 +2,8 @@ extends Node2D
 
 const TILE_SIZE := 120.0
 const BOARD_OFFSET := Vector2(200, 150)
+const STAR_TEXTURE = preload("res://assets/iconpack/star.png")
+const STAR_SIZE := 60.0
 
 var spaces: Array = []
 var star_allowed: Array[int] = []
@@ -83,26 +85,12 @@ func _draw():
 		var star_space = get_space_by_id(star_space_id)
 
 		if star_space != null:
-			draw_star(
-				get_space_position(star_space)
+			var star_pos = get_space_position(star_space)
+			draw_texture_rect(
+				STAR_TEXTURE,
+				Rect2(star_pos - Vector2(STAR_SIZE, STAR_SIZE) / 2.0, Vector2(STAR_SIZE, STAR_SIZE)),
+				false
 			)
-
-
-func draw_star(pos: Vector2):
-	var points = PackedVector2Array()
-
-	for i in range(10):
-		var angle = -PI / 2.0 + i * PI / 5.0
-		var radius = 28.0 if i % 2 == 0 else 12.0
-
-		points.append(
-			pos + Vector2(cos(angle), sin(angle)) * radius
-		)
-
-	draw_colored_polygon(
-		points,
-		Color(1.0, 0.85, 0.1)
-	)
 
 
 func get_space_color(type: String) -> Color:
@@ -136,3 +124,46 @@ func get_space_by_id(id: int):
 			return space
 
 	return null
+
+
+func get_map_bounds() -> Rect2:
+	if spaces.is_empty():
+		return Rect2()
+
+	var min_position: Vector2 = get_space_position(spaces[0])
+	var max_position: Vector2 = min_position
+	for space in spaces:
+		var position_on_board: Vector2 = get_space_position(space)
+		min_position = min_position.min(position_on_board)
+		max_position = max_position.max(position_on_board)
+
+	return Rect2(min_position, max_position - min_position)
+
+
+func get_distance(from_space_id: int, to_space_id: int) -> int:
+	if from_space_id == to_space_id:
+		return 0
+
+	var distances := {from_space_id: 0}
+	var queue: Array = [from_space_id]
+
+	while not queue.is_empty():
+		var space_id := int(queue.pop_front())
+		var space = get_space_by_id(space_id)
+		if not (space is Dictionary):
+			continue
+
+		var next_ids = space.get("next", [])
+		if not (next_ids is Array):
+			continue
+
+		for next_id in next_ids:
+			var next_space_id := int(next_id)
+			if next_space_id == to_space_id:
+				return int(distances[space_id]) + 1
+			if distances.has(next_space_id):
+				continue
+			distances[next_space_id] = int(distances[space_id]) + 1
+			queue.append(next_space_id)
+
+	return -1

@@ -1,6 +1,14 @@
 [gd_scene format=3 uid="uid://bkvsr4yeilf2j"]
 
 [ext_resource type="Script" uid="uid://bkt1lsxtk40bo" path="res://scripts/ui.gd" id="1_nt7q6"]
+[ext_resource type="Texture2D" uid="uid://b3irxsgugry1w" path="res://assets/iconpack/coin.png" id="2_x4jx1"]
+[ext_resource type="Texture2D" uid="uid://dyjeyrwyula2y" path="res://assets/iconpack/star.png" id="3_yev5y"]
+[ext_resource type="Texture2D" uid="uid://ct35h6kuict24" path="res://assets/iconpack/mushroom.png" id="4_cgfq5"]
+[ext_resource type="Texture2D" uid="uid://c0fpj1pn7i03i" path="res://assets/iconpack/custom_dice.png" id="5_7dvkv"]
+[ext_resource type="Texture2D" uid="uid://c7i4cseg2wrh1" path="res://assets/iconpack/double_dice.png" id="6_vdcm2"]
+[ext_resource type="Texture2D" uid="uid://cddiah1mm8tka" path="res://assets/iconpack/curse_dice.png" id="7_6rmj2"]
+[ext_resource type="Texture2D" uid="uid://ptr8ad7b7g7w" path="res://assets/iconpack/gold_pipe.png" id="8_vsj0x"]
+[ext_resource type="Texture2D" uid="uid://cag8qhoyp6fpc" path="res://assets/iconpack/swap_block.png" id="9_qsv74"]
 
 [node name="UI" type="CanvasLayer" unique_id=129004307]
 script = ExtResource("1_nt7q6")
@@ -39,17 +47,62 @@ offset_bottom = 40.0
 layout_mode = 2
 text = "● PLAYER 1"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1977177183]
+[node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=874211089]
 layout_mode = 2
-text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=311456112]
+[node name="CoinIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/CoinsRow" unique_id=1053572678]
+custom_minimum_size = Vector2(25, 25)
 layout_mode = 2
-text = "Stars: 0"
+texture = ExtResource("2_x4jx1")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1749399516]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/CoinsRow" unique_id=2074003238]
 layout_mode = 2
-text = "Items: None"
+text = "0"
+
+[node name="StarsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=131809214]
+layout_mode = 2
+
+[node name="StarIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/StarsRow" unique_id=672071718]
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+texture = ExtResource("3_yev5y")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/StarsRow" unique_id=230938552]
+layout_mode = 2
+text = "0"
+
+[node name="InventoryRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1603202150]
+layout_mode = 2
+
+[node name="RankLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/InventoryRow" unique_id=619786120]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+text = "1st"
+
+[node name="ItemIcon1" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/InventoryRow" unique_id=469292722]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon2" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/InventoryRow" unique_id=2094825311]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon3" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer/InventoryRow" unique_id=214604166]
+visible = false
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="PlayerCard2" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1397468611]
 custom_minimum_size = Vector2(180, 105)
@@ -72,17 +125,62 @@ offset_bottom = 40.0
 layout_mode = 2
 text = "● PLAYER 2"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=767048305]
+[node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1417858330]
 layout_mode = 2
-text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1605128198]
+[node name="CoinIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/CoinsRow" unique_id=543189733]
+custom_minimum_size = Vector2(25, 25)
 layout_mode = 2
-text = "Stars: 0"
+texture = ExtResource("2_x4jx1")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=154691433]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/CoinsRow" unique_id=1611109180]
 layout_mode = 2
-text = "Items: None"
+text = "0"
+
+[node name="StarsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1363419006]
+layout_mode = 2
+
+[node name="StarIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/StarsRow" unique_id=1011791810]
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+texture = ExtResource("3_yev5y")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/StarsRow" unique_id=2116554147]
+layout_mode = 2
+text = "0"
+
+[node name="InventoryRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1787913911]
+layout_mode = 2
+
+[node name="RankLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/InventoryRow" unique_id=1204157895]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+text = "1st"
+
+[node name="ItemIcon1" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/InventoryRow" unique_id=526915575]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon2" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/InventoryRow" unique_id=1703989302]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon3" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer/InventoryRow" unique_id=1253925094]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="PlayerCard3" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=939870766]
 custom_minimum_size = Vector2(180, 105)
@@ -105,17 +203,62 @@ offset_bottom = 40.0
 layout_mode = 2
 text = "● PLAYER 3"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=169550685]
+[node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=974719342]
 layout_mode = 2
-text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=2086859428]
+[node name="CoinIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/CoinsRow" unique_id=1414912314]
+custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
-text = "Stars: 0"
+texture = ExtResource("2_x4jx1")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=250575854]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/CoinsRow" unique_id=1765833517]
 layout_mode = 2
-text = "Items: None"
+text = "0"
+
+[node name="StarsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=161587318]
+layout_mode = 2
+
+[node name="StarIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/StarsRow" unique_id=172264275]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+texture = ExtResource("3_yev5y")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/StarsRow" unique_id=1295454789]
+layout_mode = 2
+text = "0"
+
+[node name="InventoryRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=1351324786]
+layout_mode = 2
+
+[node name="RankLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/InventoryRow" unique_id=2145042071]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+text = "1st"
+
+[node name="ItemIcon1" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/InventoryRow" unique_id=2085680582]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon2" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/InventoryRow" unique_id=1527387888]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon3" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer/InventoryRow" unique_id=1699768517]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="PlayerCard4" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=718839676]
 custom_minimum_size = Vector2(180, 105)
@@ -141,17 +284,62 @@ offset_bottom = 40.0
 layout_mode = 2
 text = "● PLAYER 4"
 
-[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=207746709]
+[node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1963699369]
 layout_mode = 2
-text = "Coins: 0"
 
-[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1082414869]
+[node name="CoinIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/CoinsRow" unique_id=1247557403]
+custom_minimum_size = Vector2(25, 25)
 layout_mode = 2
-text = "Stars: 0"
+texture = ExtResource("2_x4jx1")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="InventoryLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=101780855]
+[node name="CoinsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/CoinsRow" unique_id=242457681]
 layout_mode = 2
-text = "Items: None"
+text = "0"
+
+[node name="StarsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=993457729]
+layout_mode = 2
+
+[node name="StarIcon" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/StarsRow" unique_id=698142434]
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+texture = ExtResource("3_yev5y")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StarsLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/StarsRow" unique_id=1899639915]
+layout_mode = 2
+text = "0"
+
+[node name="InventoryRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=2131912908]
+layout_mode = 2
+
+[node name="RankLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/InventoryRow" unique_id=115320334]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+text = "1st"
+
+[node name="ItemIcon1" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/InventoryRow" unique_id=1116763662]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon2" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/InventoryRow" unique_id=213428808]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemIcon3" type="TextureRect" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer/InventoryRow" unique_id=704693769]
+visible = false
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="TurnLabel" type="Label" parent="." unique_id=2116571759]
 anchors_preset = 10
@@ -195,13 +383,23 @@ text = "Roll Dice"
 layout_mode = 2
 text = "Use Item"
 
+[node name="ViewMapButton" type="Button" parent="ActionButtons" unique_id=370525944]
+layout_mode = 2
+text = "View Map"
+
+[node name="StarDistanceLabel" type="Label" parent="ActionButtons" unique_id=1765087968]
+layout_mode = 2
+text = "Star Distance: - tiles"
+horizontal_alignment = 2
+
 [node name="DiceResult" type="Label" parent="." unique_id=1251295773]
 anchors_preset = 10
 anchor_right = 1.0
 offset_top = 42.0
 offset_bottom = 82.0
 grow_horizontal = 2
-text = "ROLL:\n-"
+text = "ROLL:
+-"
 horizontal_alignment = 1
 
 [node name="EventMessage" type="Panel" parent="." unique_id=1201973255]
@@ -291,9 +489,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -100.0
+offset_left = -110.0
 offset_top = -170.0
-offset_right = 100.0
+offset_right = 110.0
 offset_bottom = 170.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -323,27 +521,39 @@ text = "# Coins"
 
 [node name="BuyMushroomButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348788]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Mushroom - 5 Coins"
+icon = ExtResource("4_cgfq5")
 
 [node name="BuyCustomDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=210652487]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Custom Dice - 8 Coins"
+icon = ExtResource("5_7dvkv")
 
 [node name="BuyDoubleDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1511296896]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Double Dice - 12 Coins"
+icon = ExtResource("6_vdcm2")
 
 [node name="BuyCurseDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1851591617]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Curse Dice - 8 Coins"
+icon = ExtResource("7_6rmj2")
 
 [node name="BuyGoldPipeButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1675803866]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Gold Pipe - 15 Coins"
+icon = ExtResource("8_vsj0x")
 
 [node name="BuySwapBlockButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1411009008]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Swap Block - 10 Coins"
+icon = ExtResource("9_qsv74")
 
 [node name="ShopLeaveButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=831100214]
 layout_mode = 2
@@ -403,7 +613,7 @@ anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -150.0
 offset_top = -150.0
-offset_right = 150.0
+offset_right = 170.0
 offset_bottom = 150.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -429,27 +639,39 @@ text = "Inventory:"
 
 [node name="MushroomButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1779210837]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Use Mushroom (+3 Dice)"
+icon = ExtResource("4_cgfq5")
 
 [node name="CustomDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=640466161]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Use Custom Dice"
+icon = ExtResource("5_7dvkv")
 
 [node name="DoubleDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=397202267]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Use Double Dice (2-12)"
+icon = ExtResource("6_vdcm2")
 
 [node name="CurseDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1322932838]
 layout_mode = 2
-text = "Use Curse Dice (random rival: 1-3)"
+theme_override_constants/icon_max_width = 18
+text = "Use Curse Dice (random player: 1-3)"
+icon = ExtResource("7_6rmj2")
 
 [node name="GoldPipeButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=310169803]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Use Gold Pipe (go to Star)"
+icon = ExtResource("8_vsj0x")
 
 [node name="SwapBlockButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1374063261]
 layout_mode = 2
+theme_override_constants/icon_max_width = 18
 text = "Use Swap Block (random player)"
+icon = ExtResource("9_qsv74")
 
 [node name="CloseButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1051872230]
 layout_mode = 2
@@ -519,6 +741,7 @@ text = "Roll selected number"
 
 [connection signal="pressed" from="ActionButtons/DiceButton" to="." method="_on_dice_button_pressed"]
 [connection signal="pressed" from="ActionButtons/UseItemButton" to="." method="_on_use_item_button_pressed"]
+[connection signal="pressed" from="ActionButtons/ViewMapButton" to="." method="_on_view_map_button_pressed"]
 [connection signal="pressed" from="GameOverPanel/CenterContainer/Panel/VBoxContainer/RestartButton" to="." method="_on_restart_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCustomDiceButton" to="." method="_on_buy_custom_dice_button_pressed"]

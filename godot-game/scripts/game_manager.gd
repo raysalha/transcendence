@@ -21,6 +21,8 @@ var star_space_id := 4
 var online_mode := false
 var online_local_player_number := 0
 var game_over_state := false
+var camera_focus_enabled := true
+var _focus_tween: Tween
 var state: Dictionary = {}
 
 
@@ -207,6 +209,18 @@ func get_group_offset(index: int, count: int) -> Vector2:
 
 
 func focus_on_player(player):
-	var tween := create_tween()
-	tween.tween_property(camera, "position", player.position, 0.1)
-	await tween.finished
+	if not camera_focus_enabled:
+		return
+	if _focus_tween != null and _focus_tween.is_valid():
+		_focus_tween.kill()
+	_focus_tween = create_tween()
+	_focus_tween.tween_property(camera, "position", player.position, 0.1)
+	await get_tree().create_timer(0.1).timeout
+
+
+func set_camera_focus_enabled(enabled: bool) -> void:
+	camera_focus_enabled = enabled
+	if not enabled and _focus_tween != null:
+		if _focus_tween.is_valid():
+			_focus_tween.kill()
+		_focus_tween = null

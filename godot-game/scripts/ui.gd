@@ -19,7 +19,17 @@ signal use_curse_dice_pressed
 signal use_gold_pipe_pressed
 signal use_swap_block_pressed
 signal close_item_menu_pressed
+signal view_map_pressed
 signal custom_dice_confirmed(value: int)
+
+const ITEM_ICONS := {
+	"mushroom": preload("res://assets/iconpack/mushroom.png"),
+	"custom_dice": preload("res://assets/iconpack/custom_dice.png"),
+	"double_dice": preload("res://assets/iconpack/double_dice.png"),
+	"curse_dice": preload("res://assets/iconpack/curse_dice.png"),
+	"gold_pipe": preload("res://assets/iconpack/gold_pipe.png"),
+	"swap_block": preload("res://assets/iconpack/swap_block.png"),
+}
 
 var custom_dice_value := 1
 var current_player_number := 1
@@ -81,41 +91,53 @@ func update_player(
 	stars: int,
 	player_color: Color,
 	items: Array,
+	rank: int,
 ):
 	var card = get_node("PlayersPanel/VBoxContainer/PlayerCard" + str(player_number))
 
 	var name_label = card.get_node("VBoxContainer/NameLabel")
-	var coins_label = card.get_node("VBoxContainer/CoinsLabel")
-	var stars_label = card.get_node("VBoxContainer/StarsLabel")
-	var inventory_label = card.get_node("VBoxContainer/InventoryLabel")
+	var coins_label = card.get_node("VBoxContainer/CoinsRow/CoinsLabel")
+	var stars_label = card.get_node("VBoxContainer/StarsRow/StarsLabel")
+	var inventory_row = card.get_node("VBoxContainer/InventoryRow")
+	var rank_label = inventory_row.get_node("RankLabel")
 
 	name_label.text = "● " + player_name
 	name_label.modulate = player_color
 
-	coins_label.text = "Coins: " + str(coins)
-	stars_label.text = "Stars: " + str(stars)
+	coins_label.text = str(coins)
+	stars_label.text = str(stars)
+	rank_label.text = _rank_text(rank)
 
-	if items.is_empty():
-		inventory_label.text = "Items: None"
-	else:
-		var item_counts := {}
-		for item in items:
-			item_counts[item] = item_counts.get(item, 0) + 1
-
-		var item_texts: Array[String] = []
-		for item in item_counts:
-			var item_name = str(item).replace("_", " ").capitalize()
-			var count = item_counts[item]
-
-			if count > 1:
-				item_texts.append(item_name + " x" + str(count))
-			else:
-				item_texts.append(item_name)
-
-		inventory_label.text = "Items: " + ", ".join(item_texts)
+	for i in range(3):
+		var item_icon = inventory_row.get_node("ItemIcon" + str(i + 1))
+		if i < items.size():
+			item_icon.texture = ITEM_ICONS.get(str(items[i]), null)
+			item_icon.visible = item_icon.texture != null
+		else:
+			item_icon.texture = null
+			item_icon.visible = false
 
 
 func update_players(players: Array):
+	var order: Array[int] = []
+	for i in range(players.size()):
+		order.append(i)
+
+	order.sort_custom(func(a: int, b: int):
+		var player_a = players[a]
+		var player_b = players[b]
+
+		if player_a.stars != player_b.stars:
+			return player_a.stars > player_b.stars
+		if player_a.coins != player_b.coins:
+			return player_a.coins > player_b.coins
+		return player_a.player_number < player_b.player_number
+	)
+
+	var ranks := {}
+	for i in range(order.size()):
+		ranks[order[i]] = i + 1
+
 	for i in range(players.size()):
 		var player = players[i]
 
@@ -126,7 +148,20 @@ func update_players(players: Array):
 			player.stars,
 			player.player_color,
 			player.items,
+			int(ranks.get(i, i + 1)),
 		)
+
+
+func _rank_text(rank: int) -> String:
+	match rank:
+		1:
+			return "1st"
+		2:
+			return "2nd"
+		3:
+			return "3rd"
+		_:
+			return str(rank) + "th"
 
 
 func highlight_player(player_number: int):
@@ -343,6 +378,19 @@ func _on_swap_block_button_pressed():
 
 func _on_close_button_pressed():
 	close_item_menu_pressed.emit()
+
+
+func _on_view_map_button_pressed():
+	view_map_pressed.emit()
+
+
+func set_view_map_active(active: bool):
+	$ActionButtons/ViewMapButton.text = "Close Map" if active else "View Map"
+
+
+func set_star_distance(distance: int):
+	var value := str(distance) if distance >= 0 else "?"
+	$ActionButtons/StarDistanceLabel.text = "Star Distance: " + value + " tiles"
 
 
 func set_use_item_enabled(enabled: bool):

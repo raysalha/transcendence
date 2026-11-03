@@ -8,6 +8,9 @@ var minigame: Node2D
 var minigame_name := ""
 var _request_pending := false
 var _last_turn := -1
+var _map_view := false
+var _saved_camera_position := Vector2.ZERO
+var _saved_camera_zoom := Vector2.ONE
 
 @onready var board = $Board
 @onready var ui = $UI
@@ -78,6 +81,7 @@ func _process(delta: float):
 func _connect_actions() -> void:
 	ui.use_item_pressed.connect(_on_use_item_pressed)
 	ui.close_item_menu_pressed.connect(ui.hide_item_menu)
+	ui.view_map_pressed.connect(_toggle_map_view)
 
 	for item in GameProtocol.SHOP_ITEMS:
 		ui.connect("use_" + item + "_pressed", _on_item_selected.bind(item))
@@ -86,6 +90,53 @@ func _connect_actions() -> void:
 	ui.leave_shop_pressed.connect(_answer_encounter.bind({"type": "leave_shop"}))
 	ui.buy_star_pressed.connect(_answer_encounter.bind({"type": "buy_star"}))
 	ui.leave_star_pressed.connect(_answer_encounter.bind({"type": "leave_star"}))
+
+
+func _toggle_map_view() -> void:
+	if _map_view:
+		_exit_map_view()
+	else:
+		_enter_map_view()
+
+
+func _enter_map_view() -> void:
+	var bounds = board.get_map_bounds()
+	if bounds.size == Vector2.ZERO:
+		return
+
+	_saved_camera_position = camera.position
+	_saved_camera_zoom = camera.zoom
+	_map_view = true
+	game_manager.set_camera_focus_enabled(false)
+
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var padding := Vector2(180, 180)
+	var fitted_size = bounds.size + padding
+	var fit_zoom: float = min(viewport_size.x / fitted_size.x, viewport_size.y / fitted_size.y)
+	camera.position = bounds.position + bounds.size / 2.0
+	camera.zoom = Vector2(fit_zoom, fit_zoom).clamp(Vector2.ONE * 0.05, Vector2.ONE)
+	camera.reset_smoothing()
+
+	ui.set_view_map_active(true)
+
+
+func _exit_map_view() -> void:
+	_map_view = false
+	game_manager.set_camera_focus_enabled(true)
+	camera.position = _saved_camera_position
+	camera.zoom = _saved_camera_zoom
+	camera.reset_smoothing()
+	ui.set_view_map_active(false)
+
+
+func _update_star_distance() -> void:
+	var star_id: int = int(game_manager.star_space_id)
+	if star_id < 0 or game_manager.players.is_empty():
+		ui.set_star_distance(-1)
+		return
+
+	var player = game_manager.players[game_manager.current_player]
+	ui.set_star_distance(board.get_distance(int(player.space_id), star_id))
 
 
 func _on_use_item_pressed() -> void:
@@ -183,6 +234,7 @@ func _play_event(event: Dictionary) -> void:
 				var player = game_manager.players[index]
 				var spaces: Array = event.get("spacesVisited", [])
 				await game_manager.move_player_along_spaces(player, spaces)
+				_update_star_distance()
 		"path_choice_required":
 			var player_number := int(event.get("playerNumber", 0))
 			var options: Array = event.get("options", [])
@@ -221,6 +273,7 @@ func _apply_game_state(event: Dictionary) -> void:
 	board.queue_redraw()
 	ui.update_players(game_manager.players)
 	ui.set_game_turn(game_manager.current_turn, game_manager.max_turns)
+	_update_star_distance()
 
 	var player = game_manager.players[game_manager.current_player]
 	ui.set_turn(player.player_number, player.player_name)
