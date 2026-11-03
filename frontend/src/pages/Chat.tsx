@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
+const API_URL = import.meta.env.VITE_BACKEND_URL;
+
 interface Message {
   id: number;
   content: string;
@@ -72,7 +74,7 @@ export default function Chat() {
     otherUserIdRef.current = null;
 
     try {
-      const userResponse = await fetch(`http://localhost:3000/users/${encodeURIComponent(profileUsername)}`, {
+      const userResponse = await fetch(`${API_URL}/users/${encodeURIComponent(profileUsername)}`, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -93,7 +95,7 @@ export default function Chat() {
       otherUserIdRef.current = selectedUser.id;
       setOtherUser(selectedUser);
 
-      const messagesResponse = await fetch(`http://localhost:3000/messages/${selectedUser.id}`, {
+      const messagesResponse = await fetch(`${API_URL}/messages/${selectedUser.id}`, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },

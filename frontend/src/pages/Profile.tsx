@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { deleteMyAccount, updateMyProfile } from "../api/users";
 import { logout as apiLogout } from "../api/auth";
 
-const API_URL = "http://localhost:3000";
+const API_URL = import.meta.env.VITE_BACKEND_URL;
 
 interface ProfileUser {
   id: string;

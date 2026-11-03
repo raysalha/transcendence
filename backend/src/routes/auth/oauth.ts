@@ -127,7 +127,7 @@ router.get("/google/callback", async (req, res) => {
     });
 
     // Redirect to React
-    res.redirect("http://localhost:8080/oauth/success");
+    res.redirect(process.env.FRONTEND_URL + "/oauth/success");
   } catch (error) {
     console.error(error);
 

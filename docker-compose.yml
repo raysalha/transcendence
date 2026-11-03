@@ -8,9 +8,6 @@ services:
     env_file:
       - .env
 
-    ports:
-      - "54322:5432"
-
     volumes:
       - postgres_data:/var/lib/postgresql
 
@@ -37,7 +34,7 @@ services:
       - "3000:3000"
 
     env_file:
-      - ./backend/.env
+      - .env
 
     depends_on:
       - postgres
@@ -70,6 +67,9 @@ services:
 
     ports:
       - "8080:8080"
+
+    env_file:
+      - .env
 
     depends_on:
       - backend

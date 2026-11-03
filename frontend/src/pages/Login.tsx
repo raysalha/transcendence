@@ -7,6 +7,8 @@ import { useNavigate } from "react-router-dom";
 import { login } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 
+const API_URL = import.meta.env.VITE_BACKEND_URL;
+
 export default function Login() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -52,7 +54,7 @@ export default function Login() {
         <button
           type="button"
           onClick={() => {
-            window.location.href = "http://localhost:3000/auth/google";
+            window.location.href = `${API_URL}/auth/google`;
           }}
           className="w-full rounded-lg bg-white mb-4 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-white/20 transition hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
         >
