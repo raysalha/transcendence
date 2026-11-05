@@ -148,6 +148,10 @@ func start_game():
 	_send({"type": "start_game"})
 
 
+func set_character(character_id: int):
+	_send({"type": "set_character", "characterId": character_id})
+
+
 func set_room_settings(settings: Dictionary):
 	var msg = {"type": "set_room_settings"}
 	for key in settings.keys():

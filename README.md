@@ -5,7 +5,8 @@
 
 ### gaming
 - add guest accounts
-- local multiplayer & controller support & offline/PWA
+- controller support
+- offline/PWA
 - achievements
 - game history
 

@@ -135,6 +135,21 @@ func update_bot(room_id: String, bot_user_id: String, difficulty: int = -1, char
 	return {"error": "Bot not found"}
 
 
+func set_player_character(room_id: String, user_id: String, character_id: int) -> Dictionary:
+	if not rooms.has(room_id):
+		return {"error": "Room not found"}
+
+	var room: Dictionary = rooms[room_id]
+	if room.gameStarted:
+		return {"error": "Game already started"}
+	for player in room.players:
+		if player.userId == user_id:
+			player.characterId = clampi(character_id, 1, 4)
+			room_updated.emit(room_id)
+			return room
+	return {"error": "Player not found"}
+
+
 func start_game(room_id: String) -> Dictionary:
 	if not rooms.has(room_id):
 		return {"error": "Room not found"}

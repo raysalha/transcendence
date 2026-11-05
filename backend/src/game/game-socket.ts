@@ -13,7 +13,7 @@ const CLIENT_REQUESTS = new Set([
   "create_room", "join_room", "get_state", "roll_dice", "move_player",
   "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
   "leave_star", "end_turn", "set_room_settings", "add_bot", "remove_bot",
-  "update_bot", "leave_room", "start_game", "minigame_input", "ping",
+  "update_bot", "set_character", "leave_room", "start_game", "minigame_input", "ping",
 ]);
 
 function parseMessage(data: RawData, binary: boolean): Record<string, unknown> | null {

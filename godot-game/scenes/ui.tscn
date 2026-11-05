@@ -489,10 +489,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -110.0
-offset_top = -170.0
-offset_right = 110.0
-offset_bottom = 170.0
+offset_left = -125.0
+offset_top = -175.0
+offset_right = 125.0
+offset_bottom = 175.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -503,10 +503,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -90.0
-offset_top = -150.0
-offset_right = 90.0
-offset_bottom = 150.0
+offset_left = -111.5
+offset_top = -156.0
+offset_right = 111.5
+offset_bottom = 156.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -521,39 +521,50 @@ text = "# Coins"
 
 [node name="BuyMushroomButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348788]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Mushroom - 5 Coins"
+theme_override_constants/icon_max_width = 30
+text = "Mushroom - 5 Coins
+(+3 Dice)"
 icon = ExtResource("4_cgfq5")
+alignment = 0
 
 [node name="BuyCustomDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=210652487]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
+theme_override_constants/icon_max_width = 30
 text = "Custom Dice - 8 Coins"
 icon = ExtResource("5_7dvkv")
+alignment = 0
 
 [node name="BuyDoubleDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1511296896]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Double Dice - 12 Coins"
+theme_override_constants/icon_max_width = 30
+text = "Double Dice - 12 Coins
+(2-12)"
 icon = ExtResource("6_vdcm2")
+alignment = 0
 
 [node name="BuyCurseDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1851591617]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Curse Dice - 8 Coins"
+theme_override_constants/icon_max_width = 30
+text = "Curse Dice - 8 Coins
+(random player: 1-3)"
 icon = ExtResource("7_6rmj2")
+alignment = 0
 
 [node name="BuyGoldPipeButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1675803866]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Gold Pipe - 15 Coins"
+theme_override_constants/icon_max_width = 30
+text = "Gold Pipe - 15 Coins
+(go to Star)"
 icon = ExtResource("8_vsj0x")
+alignment = 0
 
 [node name="BuySwapBlockButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1411009008]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Swap Block - 10 Coins"
+theme_override_constants/icon_max_width = 30
+text = "Swap Block - 10 Coins
+(random player)"
 icon = ExtResource("9_qsv74")
+alignment = 0
 
 [node name="ShopLeaveButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=831100214]
 layout_mode = 2
@@ -611,10 +622,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -150.0
-offset_top = -150.0
-offset_right = 170.0
-offset_bottom = 150.0
+offset_left = -125.0
+offset_top = -175.0
+offset_right = 125.0
+offset_bottom = 175.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -639,38 +650,43 @@ text = "Inventory:"
 
 [node name="MushroomButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1779210837]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Use Mushroom (+3 Dice)"
+theme_override_constants/icon_max_width = 30
+text = "Use Mushroom
+(+3 Dice)"
 icon = ExtResource("4_cgfq5")
 
 [node name="CustomDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=640466161]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
+theme_override_constants/icon_max_width = 30
 text = "Use Custom Dice"
 icon = ExtResource("5_7dvkv")
 
 [node name="DoubleDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=397202267]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Use Double Dice (2-12)"
+theme_override_constants/icon_max_width = 30
+text = "Use Double Dice
+(2-12)"
 icon = ExtResource("6_vdcm2")
 
 [node name="CurseDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1322932838]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Use Curse Dice (random player: 1-3)"
+theme_override_constants/icon_max_width = 30
+text = "Use Curse Dice
+(random player: 1-3)"
 icon = ExtResource("7_6rmj2")
 
 [node name="GoldPipeButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=310169803]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Use Gold Pipe (go to Star)"
+theme_override_constants/icon_max_width = 30
+text = "Use Gold Pipe
+(go to Star)"
 icon = ExtResource("8_vsj0x")
 
 [node name="SwapBlockButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1374063261]
 layout_mode = 2
-theme_override_constants/icon_max_width = 18
-text = "Use Swap Block (random player)"
+theme_override_constants/icon_max_width = 30
+text = "Use Swap Block
+(random player)"
 icon = ExtResource("9_qsv74")
 
 [node name="CloseButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1051872230]

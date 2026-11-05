@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://blobbyonline" path="res://scripts/online_lobby.gd" id="1_lobby"]
 
-[node name="OnlineLobby" type="Control" unique_id=1593394519]
+[node name="OnlineLobby" type="Control" unique_id=859274252]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,91 +11,166 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_lobby")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=479855813]
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1859744178]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -300.0
-offset_top = -240.0
-offset_right = 300.0
-offset_bottom = 240.0
+offset_left = -430.0
+offset_top = -250.0
+offset_right = 430.0
+offset_bottom = 250.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="VBoxContainer" unique_id=548203242]
+[node name="Title" type="Label" parent="VBoxContainer" unique_id=1562050387]
 layout_mode = 2
 text = "Online Lobby"
 horizontal_alignment = 1
 
-[node name="RoomInfo" type="VBoxContainer" parent="VBoxContainer" unique_id=104677868]
+[node name="RoomInfo" type="HBoxContainer" parent="VBoxContainer" unique_id=415781873]
 layout_mode = 2
+alignment = 1
 
-[node name="RoomCodeLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=965657509]
+[node name="RoomCodeLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=1705547392]
 layout_mode = 2
 text = "Room Code: "
 
-[node name="HostLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=115487320]
+[node name="Spacer" type="Control" parent="VBoxContainer/RoomInfo" unique_id=489208813]
+custom_minimum_size = Vector2(24, 0)
+layout_mode = 2
+
+[node name="HostLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=679280763]
 layout_mode = 2
 text = "Host: "
 
-[node name="PlayersLabel" type="Label" parent="VBoxContainer" unique_id=1884672257]
+[node name="Players" type="HBoxContainer" parent="VBoxContainer" unique_id=690475916]
 layout_mode = 2
-text = "Players:"
+theme_override_constants/separation = 20
+alignment = 1
 
-[node name="PlayersList" type="Label" parent="VBoxContainer" unique_id=808460620]
-layout_mode = 2
-autowrap_mode = 3
-
-[node name="BotSlots" type="VBoxContainer" parent="VBoxContainer" unique_id=939593284]
+[node name="Slot1" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=2138551434]
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 
-[node name="Settings" type="HBoxContainer" parent="VBoxContainer" unique_id=324883520]
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot1" unique_id=1085173658]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot1" unique_id=1009456571]
+layout_mode = 2
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="InfoLabel" type="Label" parent="VBoxContainer/Players/Slot1" unique_id=1008215443]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Controls" type="VBoxContainer" parent="VBoxContainer/Players/Slot1" unique_id=1635662965]
 layout_mode = 2
 
-[node name="TurnsLabel" type="Label" parent="VBoxContainer/Settings" unique_id=697475996]
-layout_mode = 2
-text = "Max Turns:"
-
-[node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Settings" unique_id=577895831]
-layout_mode = 2
-item_count = 6
-popup/item_0/text = "5"
-popup/item_0/id = 0
-popup/item_1/text = "10"
-popup/item_1/id = 1
-popup/item_2/text = "15"
-popup/item_2/id = 2
-popup/item_3/text = "20"
-popup/item_3/id = 3
-popup/item_4/text = "25"
-popup/item_4/id = 4
-popup/item_5/text = "30"
-popup/item_5/id = 5
-
-[node name="AddBotButton" type="Button" parent="VBoxContainer/Settings" unique_id=1890959719]
-layout_mode = 2
-text = "Add Bot"
-
-[node name="Controls" type="HBoxContainer" parent="VBoxContainer" unique_id=1199900887]
+[node name="Slot2" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=16900155]
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 
-[node name="StartButton" type="Button" parent="VBoxContainer/Controls" unique_id=779531394]
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot2" unique_id=493839629]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot2" unique_id=385071063]
+layout_mode = 2
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="InfoLabel" type="Label" parent="VBoxContainer/Players/Slot2" unique_id=750593129]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Controls" type="VBoxContainer" parent="VBoxContainer/Players/Slot2" unique_id=530000825]
+layout_mode = 2
+
+[node name="Slot3" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=961920257]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot3" unique_id=1720009751]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot3" unique_id=1815739477]
+layout_mode = 2
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="InfoLabel" type="Label" parent="VBoxContainer/Players/Slot3" unique_id=858587901]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Controls" type="VBoxContainer" parent="VBoxContainer/Players/Slot3" unique_id=2108706748]
+layout_mode = 2
+
+[node name="Slot4" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=1182031739]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot4" unique_id=1240736427]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot4" unique_id=350392895]
+layout_mode = 2
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="InfoLabel" type="Label" parent="VBoxContainer/Players/Slot4" unique_id=1182135743]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Controls" type="VBoxContainer" parent="VBoxContainer/Players/Slot4" unique_id=968148922]
+layout_mode = 2
+
+[node name="Settings" type="HBoxContainer" parent="VBoxContainer" unique_id=735109279]
+layout_mode = 2
+alignment = 1
+
+[node name="TurnsLabel" type="Label" parent="VBoxContainer/Settings" unique_id=2134403749]
+layout_mode = 2
+text = "Turns:"
+
+[node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Settings" unique_id=1617737317]
+layout_mode = 2
+
+[node name="Controls" type="HBoxContainer" parent="VBoxContainer" unique_id=2140513723]
+layout_mode = 2
+alignment = 1
+
+[node name="StartButton" type="Button" parent="VBoxContainer/Controls" unique_id=1802072238]
 layout_mode = 2
 text = "Start Game (need 4 total)"
 
-[node name="LeaveButton" type="Button" parent="VBoxContainer/Controls" unique_id=1018902741]
+[node name="LeaveButton" type="Button" parent="VBoxContainer/Controls" unique_id=1292588824]
 layout_mode = 2
 text = "Leave"
 
-[node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=1463209854]
+[node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=215490164]
 layout_mode = 2
+horizontal_alignment = 1
 autowrap_mode = 3
 
-[connection signal="item_selected" from="VBoxContainer/Settings/TurnsOption" to="." method="_on_turns_selected"]
-[connection signal="pressed" from="VBoxContainer/Settings/AddBotButton" to="." method="_on_add_bot_pressed"]
 [connection signal="pressed" from="VBoxContainer/Controls/StartButton" to="." method="_on_start_game_pressed"]
 [connection signal="pressed" from="VBoxContainer/Controls/LeaveButton" to="." method="_on_leave_pressed"]

@@ -6,8 +6,10 @@ import type { Socket } from "socket.io-client";
 interface User {
   id: string;
   email: string;
-  hasPassword: boolean;
-  hasGoogle: boolean;
+  displayName?: string | null;
+  username?: string;
+  hasPassword?: boolean;
+  hasGoogle?: boolean;
 }
 
 interface AuthContextType {

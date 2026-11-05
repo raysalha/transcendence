@@ -128,7 +128,7 @@ func _begin_online(action: String):
 
 
 func _on_online_connected(_user_id: String):
-	var name_text: String = player_names[0].text.strip_edges()
+	var name_text := _resolve_online_player_name()
 	var character: int = character_options[0].selected + 1
 	if _online_action == "create_room": NetworkManager.create_room(name_text, character)
 	elif _online_action == "join_room": NetworkManager.join_room(room_id_input.text.strip_edges(), name_text, character)
@@ -144,6 +144,18 @@ func _on_online_room(_id: String, _players: Array, _host: String):
 func _on_online_failure(message: String):
 	_online_action = ""
 	status_label.text = message
+
+
+func _resolve_online_player_name() -> String:
+	var name_text = player_names[0].text.strip_edges()
+	if not name_text.is_empty():
+		return name_text
+	if not OS.has_feature("web"):
+		return ""
+	var resolved := str(JavaScriptBridge.eval(
+		"window.parent.__GAME_PLAYER_NAME || window.parent.__GAME_DISPLAY_NAME || window.parent.__GAME_USERNAME || ''"
+	)).strip_edges()
+	return resolved
 
 
 func _get_embedded_access_token() -> String:

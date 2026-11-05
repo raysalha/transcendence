@@ -16,7 +16,7 @@ static func should_buy_star(player: PlayerState) -> bool:
 static func choose_shop_item(player: PlayerState, rng: GameRNG) -> String:
 	var difficulty := clampi(player.bot_difficulty, 0, 2)
 	# Easy is random/casual, hard buys more often.
-	var buy_chance = [0.45, 0.70, 0.90][difficulty]
+	var buy_chance: float = [0.45, 0.70, 0.90][difficulty]
 	if rng.randf() > buy_chance:
 		return ""
 	if player.items.size() >= PlayerState.MAX_ITEMS:

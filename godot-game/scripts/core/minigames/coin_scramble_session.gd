@@ -11,7 +11,7 @@ const PLAYER_SPEED := 200.0
 const FIXED_STEP := 1.0 / 60.0
 const STATE_INTERVAL := 0.1
 const INPUT_TIMEOUT := 0.5
-const BOT_DIRECTION_CHANGE := [0.35, 0.55, 0.0]
+const BOT_DIRECTION_CHANGE: Array[float] = [0.35, 0.55, 0.0]
 
 var game_over := false
 var time_left := GAME_DURATION

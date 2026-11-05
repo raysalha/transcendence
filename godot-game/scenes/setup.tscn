@@ -214,7 +214,7 @@ layout_mode = 2
 
 [node name="TurnsLabel" type="Label" parent="VBoxContainer/Turns" unique_id=2126763807]
 layout_mode = 2
-text = "Number of turns:"
+text = "Turns:"
 
 [node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Turns" unique_id=1798763286]
 layout_mode = 2
