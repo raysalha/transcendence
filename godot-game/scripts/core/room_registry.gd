@@ -62,7 +62,7 @@ func set_connected(room_id: String, user_id: String, connected: bool) -> void:
 			return
 
 
-func add_bot(room_id: String, difficulty: int = 1) -> Dictionary:
+func add_bot(room_id: String, difficulty: int = 1, character_id: int = 0) -> Dictionary:
 	if not rooms.has(room_id):
 		return {"error": "Room not found"}
 
@@ -74,9 +74,11 @@ func add_bot(room_id: String, difficulty: int = 1) -> Dictionary:
 	if player_num > GameProtocol.PLAYER_COUNT:
 		return {"error": "Room is full"}
 
+	if character_id <= 0:
+		character_id = player_num
 	room.bots.append({
 		"userId": "BOT_%d" % _next_bot_id, "playerName": "Bot %d" % player_num,
-		"characterId": player_num, "playerNumber": player_num,
+		"characterId": clampi(character_id, 1, 4), "playerNumber": player_num,
 		"isBot": true, "botDifficulty": clampi(difficulty, 0, 2),
 	})
 	_next_bot_id += 1
@@ -110,6 +112,27 @@ func remove_bot(room_id: String, bot_user_id: String = "") -> Dictionary:
 	_reassign_numbers(room)
 	room_updated.emit(room_id)
 	return room
+
+
+func update_bot(room_id: String, bot_user_id: String, difficulty: int = -1, character_id: int = -1) -> Dictionary:
+	if not rooms.has(room_id):
+		return {"error": "Room not found"}
+
+	var room: Dictionary = rooms[room_id]
+	if room.gameStarted:
+		return {"error": "Game already started"}
+	if bot_user_id.is_empty():
+		return {"error": "Bot not found"}
+
+	for bot in room.bots:
+		if bot.userId == bot_user_id:
+			if difficulty >= 0:
+				bot.botDifficulty = clampi(difficulty, 0, 2)
+			if character_id > 0:
+				bot.characterId = clampi(character_id, 1, 4)
+			room_updated.emit(room_id)
+			return room
+	return {"error": "Bot not found"}
 
 
 func start_game(room_id: String) -> Dictionary:

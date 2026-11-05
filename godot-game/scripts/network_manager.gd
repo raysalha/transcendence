@@ -118,8 +118,18 @@ func get_state():
 	_send({"type": "get_state"})
 
 
-func add_bot(bot_difficulty: int = 1):
-	_send({"type": "add_bot", "botDifficulty": bot_difficulty})
+func add_bot(bot_difficulty: int = 1, character_id: int = 0):
+	_send({"type": "add_bot", "botDifficulty": bot_difficulty, "characterId": character_id})
+
+
+func update_bot(bot_user_id: String, bot_difficulty: int = -1, character_id: int = -1):
+	if bot_user_id.is_empty(): return
+	var msg := {"type": "update_bot", "botUserId": bot_user_id}
+	if bot_difficulty >= 0:
+		msg["botDifficulty"] = bot_difficulty
+	if character_id > 0:
+		msg["characterId"] = character_id
+	_send(msg)
 
 
 func remove_bot(bot_user_id: String = ""):

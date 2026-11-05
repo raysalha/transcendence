@@ -209,7 +209,7 @@ func _take_bot_action(player: PlayerState) -> void:
 			request_move(player.player_number)
 		Phase.AWAITING_PATH_CHOICE:
 			var options: Array = pending_path_choice.get("options", [])
-			var choice := BotPolicy.choose_path(options, rng)
+			var choice := BotPolicy.choose_path(options, rng, player, self)
 			if choice >= 0:
 				request_choose_path(player.player_number, choice)
 		Phase.AWAITING_ENCOUNTER:

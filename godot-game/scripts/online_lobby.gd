@@ -9,17 +9,35 @@ extends Control
 @onready var status_label = $VBoxContainer/StatusLabel
 @onready var bot_slot_container = $VBoxContainer/BotSlots
 @onready var add_bot_button = $VBoxContainer/Settings/AddBotButton
+@onready var settings_box = $VBoxContainer/Settings
 
 var is_host = false
 var room_id = ""
 var players: Array = []
 var host_user_id = ""
+var _updating_ui := false
+var _add_bot_difficulty: OptionButton
+var _add_bot_character: OptionButton
 
 func _ready():
 	NetworkManager.room_state.connect(_on_room_state)
 	NetworkManager.game_starting.connect(_on_game_starting)
 	NetworkManager.server_error.connect(_on_server_error)
 	NetworkManager.disconnected.connect(_on_disconnected)
+
+	_add_bot_difficulty = OptionButton.new()
+	for label in ["Easy", "Normal", "Hard"]:
+		_add_bot_difficulty.add_item(label)
+	_add_bot_difficulty.select(1)
+	settings_box.add_child(_add_bot_difficulty)
+	settings_box.move_child(_add_bot_difficulty, add_bot_button.get_index())
+
+	_add_bot_character = OptionButton.new()
+	for i in range(1, 5):
+		_add_bot_character.add_item("Char %d" % i)
+	_add_bot_character.select(0)
+	settings_box.add_child(_add_bot_character)
+	settings_box.move_child(_add_bot_character, add_bot_button.get_index())
 
 	room_id = NetworkManager.room_id
 	if room_code_label:
@@ -30,6 +48,8 @@ func _ready():
 	_update_ui()
 
 func _on_turns_selected(index: int):
+	if _updating_ui:
+		return
 	var turns = [5, 10, 15, 20, 25, 30][index]
 	if is_host:
 		NetworkManager.set_room_settings({"maxTurns": turns})
@@ -39,8 +59,10 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 	players = plist
 	host_user_id = h_uid
 	is_host = (host_user_id == NetworkManager.user_id)
+	_updating_ui = true
 	turns_option.disabled = not is_host
 	turns_option.select([5, 10, 15, 20, 25, 30].find(NetworkManager.last_max_turns))
+	_updating_ui = false
 	_update_ui()
 
 func _update_ui():
@@ -53,43 +75,68 @@ func _update_ui():
 			var num = p.get("playerNumber", 0)
 			var is_bot = bool(p.get("isBot", false))
 			if is_bot:
-				text += "  %d. %s [Bot, diff:%d]\n" % [num, player_name, int(p.get("botDifficulty", 1))]
+				text += "  %d. %s [Bot, %s, Char %d]\n" % [num, player_name, _difficulty_label(int(p.get("botDifficulty", 1))), int(p.get("characterId", 1))]
 			else:
-				text += "  %d. %s [Human]\n" % [num, player_name]
+				text += "  %d. %s [Human, Char %d]\n" % [num, player_name, int(p.get("characterId", 1))]
 		players_list.text = text
 	if add_bot_button:
 		add_bot_button.visible = is_host
+	if _add_bot_difficulty:
+		_add_bot_difficulty.visible = is_host
+	if _add_bot_character:
+		_add_bot_character.visible = is_host
 	if start_button:
 		start_button.visible = is_host
 		var total = players.size()
 		start_button.disabled = (total < 4)
 	if bot_slot_container:
 		bot_slot_container.visible = is_host
-		# rebuild simple slot controls
 		for child in bot_slot_container.get_children():
 			child.queue_free()
-		var bots = []
 		for p in players:
-			if bool(p.get("isBot", false)):
-				bots.append(p)
-		# show controls for each bot
-		for p in bots:
+			if not bool(p.get("isBot", false)):
+				continue
 			var h = HBoxContainer.new()
 			var lbl = Label.new()
-			lbl.text = "%s (diff:%d)" % [p.get("playerName", "Bot"), int(p.get("botDifficulty", 1))]
+			lbl.text = str(p.get("playerName", "Bot"))
+			lbl.custom_minimum_size.x = 90
+			var diff = OptionButton.new()
+			for label in ["Easy", "Normal", "Hard"]:
+				diff.add_item(label)
+			diff.select(clampi(int(p.get("botDifficulty", 1)), 0, 2))
+			var char_opt = OptionButton.new()
+			for i in range(1, 5):
+				char_opt.add_item("Char %d" % i)
+			char_opt.select(clampi(int(p.get("characterId", 1)), 1, 4) - 1)
 			var rem = Button.new()
 			rem.text = "Remove"
 			h.add_child(lbl)
+			h.add_child(diff)
+			h.add_child(char_opt)
 			h.add_child(rem)
 			bot_slot_container.add_child(h)
-			rem.pressed.connect(func(): _on_remove_bot(p.get("userId", "")))
+			var bot_id := str(p.get("userId", ""))
+			diff.item_selected.connect(func(index): _on_bot_config_changed(bot_id, index, char_opt.selected + 1))
+			char_opt.item_selected.connect(func(index): _on_bot_config_changed(bot_id, diff.selected, index + 1))
+			rem.pressed.connect(func(): _on_remove_bot(bot_id))
+
+func _difficulty_label(difficulty: int) -> String:
+	return ["Easy", "Normal", "Hard"][clampi(difficulty, 0, 2)]
+
+func _on_bot_config_changed(bot_user_id: String, difficulty: int, character_id: int):
+	if is_host and bot_user_id != "":
+		NetworkManager.update_bot(bot_user_id, difficulty, character_id)
 
 func _on_remove_bot(bot_user_id: String):
 	if is_host and bot_user_id != "":
 		NetworkManager.remove_bot(bot_user_id)
 
 func _on_add_bot_pressed():
-	NetworkManager.add_bot(1)
+	if not is_host:
+		return
+	var difficulty := _add_bot_difficulty.selected if _add_bot_difficulty else 1
+	var character_id := (_add_bot_character.selected + 1) if _add_bot_character else 0
+	NetworkManager.add_bot(difficulty, character_id)
 
 func _on_start_game_pressed():
 	if is_host:

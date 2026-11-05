@@ -251,7 +251,7 @@ layout_mode = 2
 
 [node name="ServerUrl" type="LineEdit" parent="VBoxContainer/Online" unique_id=1337247498]
 layout_mode = 2
-text = "ws://localhost:3000"
+text = "ws://localhost:9999"
 placeholder_text = "Server URL"
 
 [node name="RoomId" type="LineEdit" parent="VBoxContainer/Online" unique_id=1423183985]

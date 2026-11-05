@@ -11,6 +11,7 @@ const PLAYER_SPEED := 200.0
 const FIXED_STEP := 1.0 / 60.0
 const STATE_INTERVAL := 0.1
 const INPUT_TIMEOUT := 0.5
+const BOT_DIRECTION_CHANGE := [0.35, 0.55, 0.0]
 
 var game_over := false
 var time_left := GAME_DURATION
@@ -22,6 +23,10 @@ var _rng: GameRNG
 var players: Array = []
 var coins: Array = []
 var _input_ages: Array[float] = []
+var _bot_difficulties: Array[int] = []
+var _bot_dir_timers: Array[float] = []
+var _bot_random_dirs: Array[Vector2] = []
+var _bot_chase_modes: Array[bool] = []
 
 
 func start(player_configs: Array, random_source: GameRNG = null) -> void:
@@ -29,6 +34,10 @@ func start(player_configs: Array, random_source: GameRNG = null) -> void:
 	players.clear()
 	coins.clear()
 	_input_ages.clear()
+	_bot_difficulties.clear()
+	_bot_dir_timers.clear()
+	_bot_random_dirs.clear()
+	_bot_chase_modes.clear()
 	game_over = false
 	time_left = GAME_DURATION
 	ready_time_left = READY_DURATION
@@ -39,11 +48,13 @@ func start(player_configs: Array, random_source: GameRNG = null) -> void:
 	for i in range(4):
 		var cfg: Dictionary = player_configs[i] if i < player_configs.size() else {}
 		var pos: Vector2 = spawn_positions[i]
+		var difficulty := clampi(int(cfg.get("botDifficulty", 1)), 0, 2)
 		players.append({
 			"id": i,
 			"player_number": i + 1,
 			"name": cfg.get("name", "Player %d" % (i + 1)),
 			"isBot": bool(cfg.get("isBot", i >= 2)),
+			"botDifficulty": difficulty,
 			"x": pos.x,
 			"y": pos.y,
 			"vx": 0.0,
@@ -51,6 +62,10 @@ func start(player_configs: Array, random_source: GameRNG = null) -> void:
 			"coins": 0,
 		})
 		_input_ages.append(0.0)
+		_bot_difficulties.append(difficulty)
+		_bot_dir_timers.append(0.0)
+		_bot_random_dirs.append(_random_direction())
+		_bot_chase_modes.append(difficulty >= 2)
 	for _i in range(4):
 		_spawn_coin()
 
@@ -69,20 +84,26 @@ func set_player_automated(player_id: int, automated: bool) -> void:
 	players[player_id]["vx"] = 0.0
 	players[player_id]["vy"] = 0.0
 	_input_ages[player_id] = 0.0
+	_bot_dir_timers[player_id] = 0.0
+	_bot_random_dirs[player_id] = _random_direction()
+	_bot_chase_modes[player_id] = _bot_difficulties[player_id] >= 2
 
 
 func apply_input(player_id: int, input: Dictionary) -> void:
 	if game_over or player_id < 0 or player_id >= players.size():
 		return
+
 	var p: Dictionary = players[player_id]
 	if bool(p["isBot"]):
 		return
+
 	var x: Variant = input.get("x", 0)
 	var y: Variant = input.get("y", 0)
 	if not (x is int or x is float) or not (y is int or y is float):
 		return
 	if not is_finite(float(x)) or not is_finite(float(y)):
 		return
+
 	# Clamp before normalization so huge values cannot overflow length_squared.
 	var direction := Vector2(clampf(float(x), -1.0, 1.0), clampf(float(y), -1.0, 1.0)).limit_length()
 	p["vx"] = direction.x * PLAYER_SPEED
@@ -117,13 +138,7 @@ func _step(delta: float) -> void:
 	for i in range(players.size()):
 		var p: Dictionary = players[i]
 		if bool(p["isBot"]):
-			var direction := Vector2.ZERO
-			var best_distance := INF
-			for c in coins:
-				var offset := Vector2(float(c["x"]) - float(p["x"]), float(c["y"]) - float(p["y"]))
-				if offset.length_squared() < best_distance:
-					best_distance = offset.length_squared()
-					direction = offset.normalized()
+			var direction := _bot_direction(i, p, delta)
 			p["vx"] = direction.x * PLAYER_SPEED
 			p["vy"] = direction.y * PLAYER_SPEED
 		else:
@@ -145,6 +160,40 @@ func _step(delta: float) -> void:
 	if time_left <= 0.0000001:
 		time_left = 0.0
 		_end_game()
+
+
+func _bot_direction(index: int, p: Dictionary, delta: float) -> Vector2:
+	var difficulty := _bot_difficulties[index]
+	if difficulty <= 0:
+		_bot_dir_timers[index] -= delta
+		if _bot_dir_timers[index] <= 0.0:
+			_bot_dir_timers[index] = BOT_DIRECTION_CHANGE[0] * (0.6 + _rng.randf() * 0.8)
+			_bot_random_dirs[index] = _random_direction()
+		return _bot_random_dirs[index]
+	if difficulty == 1:
+		_bot_dir_timers[index] -= delta
+		if _bot_dir_timers[index] <= 0.0:
+			_bot_dir_timers[index] = BOT_DIRECTION_CHANGE[1] * (0.7 + _rng.randf() * 0.8)
+			_bot_chase_modes[index] = _rng.randf() < 0.5
+			_bot_random_dirs[index] = _random_direction()
+		return _chase_direction(p) if _bot_chase_modes[index] else _bot_random_dirs[index]
+	return _chase_direction(p)
+
+
+func _chase_direction(p: Dictionary) -> Vector2:
+	var direction := Vector2.ZERO
+	var best_distance := INF
+	for c in coins:
+		var offset := Vector2(float(c["x"]) - float(p["x"]), float(c["y"]) - float(p["y"]))
+		if offset.length_squared() < best_distance:
+			best_distance = offset.length_squared()
+			direction = offset.normalized() if offset.length_squared() > 0.0001 else Vector2.ZERO
+	return direction
+
+
+func _random_direction() -> Vector2:
+	var angle := _rng.randf() * TAU
+	return Vector2(cos(angle), sin(angle))
 
 
 func _end_game() -> void:

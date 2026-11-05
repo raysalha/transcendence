@@ -5,6 +5,8 @@ class_name BotPolicy extends RefCounted
 # The session asks for a decision; the policy answers. That keeps bot behaviour
 # identical whether the game runs in the browser (offline) or on the dedicated
 # server (online).
+#
+# Difficulty: 0 = Easy (random), 1 = Normal (mix), 2 = Hard (strategic).
 
 
 static func should_buy_star(player: PlayerState) -> bool:
@@ -12,8 +14,10 @@ static func should_buy_star(player: PlayerState) -> bool:
 
 
 static func choose_shop_item(player: PlayerState, rng: GameRNG) -> String:
-	# Bots sometimes browse without buying, like a human would.
-	if rng.randf() < 0.5:
+	var difficulty := clampi(player.bot_difficulty, 0, 2)
+	# Easy is random/casual, hard buys more often.
+	var buy_chance = [0.45, 0.70, 0.90][difficulty]
+	if rng.randf() > buy_chance:
 		return ""
 	if player.items.size() >= PlayerState.MAX_ITEMS:
 		return ""
@@ -28,20 +32,74 @@ static func choose_shop_item(player: PlayerState, rng: GameRNG) -> String:
 	return str(rng.pick_random(affordable))
 
 
-static func choose_path(options: Array, rng: GameRNG) -> int:
+static func choose_path(options: Array, rng: GameRNG, player: PlayerState = null, session = null) -> int:
 	if options.is_empty():
 		return -1
-	return int(rng.pick_random(options))
+
+	var difficulty := clampi(player.bot_difficulty if player else 1, 0, 2)
+	if difficulty == 0 or session == null or player == null:
+		return int(rng.pick_random(options))
+	if difficulty == 1 and rng.randf() < 0.5:
+		return int(rng.pick_random(options))
+
+	# peak programming
+	var best_score := -999999
+	var remaining_steps := maxi(0, int(session._last_roll_value) - int(session._steps_moved_count) - 1)
+	var best_options: Array[int] = []
+	for option in options:
+		var space_id := int(option)
+		var score := _score_path(session.board_map, session.star_space_id, space_id, remaining_steps)
+		if score > best_score:
+			best_score = score
+			best_options = [space_id]
+		elif score == best_score:
+			best_options.append(space_id)
+	return int(rng.pick_random(best_options)) if not best_options.is_empty() else int(rng.pick_random(options))
+
+
+static func _score_path(board_map: BoardMap, star_space_id: int, space_id: int, remaining_steps: int) -> int:
+	var space = board_map.get_space_by_id(space_id)
+	if space == null:
+		return 0
+
+	if remaining_steps <= 0:
+		return _landing_score(space, star_space_id, space_id)
+
+	var next_spaces: Array = board_map.get_space_next(space_id)
+	if next_spaces.is_empty():
+		return _landing_score(space, star_space_id, space_id)
+	if next_spaces.size() == 1:
+		return _score_path(board_map, star_space_id, int(next_spaces[0]), remaining_steps - 1)
+
+	var best := -999999
+	for next_id in next_spaces:
+		best = maxi(best, _score_path(board_map, star_space_id, int(next_id), remaining_steps - 1))
+	return best
+
+
+static func _landing_score(space: Dictionary, star_space_id: int, space_id: int) -> int:
+	if space_id == star_space_id:
+		return 100
+
+	match str(space.get("type", "")):
+		"shop": return 20
+		"blue": return 10
+		"event": return 0
+		"red": return -100
+		_: return 0
 
 
 static func choose_item_to_use(player: PlayerState, turn_in_progress: bool, rng: GameRNG) -> String:
 	# Items are used before the roll, one per turn.
 	if turn_in_progress or player.item_used_this_turn or player.items.is_empty():
 		return ""
+
 	var use_chance: float = [0.30, 0.65, 0.90][clampi(player.bot_difficulty, 0, 2)]
 	if rng.randf() > use_chance:
 		return ""
+
 	var item := str(rng.pick_random(player.items))
 	if item == "gold_pipe" and player.coins < GameSession.STAR_COST:
 		return ""
+
 	return item

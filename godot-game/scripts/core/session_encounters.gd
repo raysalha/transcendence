@@ -134,9 +134,8 @@ static func request_buy_item(session, player_number: int, item_name: String) -> 
 		return
 
 	session.event_message.emit("%s bought %s!" % [player.player_name, GameProtocol.ITEM_DEFINITIONS[item_name]["label"]])
-	session.pending_encounter["coins"] = player.coins
 	session.players_updated.emit()
-	session.state_changed.emit()
+	session._clear_encounter_and_resume(player)
 
 
 static func request_leave_shop(session, player_number: int) -> void:

@@ -203,7 +203,7 @@ func _handle_message(client: ServerClient, text: String) -> void:
 			client.send({"type": "left_room"})
 		"get_state":
 			_send_state(client, room)
-		"add_bot", "remove_bot", "set_room_settings", "start_game":
+		"add_bot", "remove_bot", "update_bot", "set_room_settings", "start_game":
 			if room.hostUserId != client.user_id:
 				_error(client, "Only host can change the room or start the game")
 				return
@@ -213,9 +213,11 @@ func _handle_message(client: ServerClient, text: String) -> void:
 			var result: Dictionary = {}
 			match type:
 				"add_bot":
-					result = _room_registry.add_bot(room.id, int(msg.get("botDifficulty", 1)))
+					result = _room_registry.add_bot(room.id, int(msg.get("botDifficulty", 1)), int(msg.get("characterId", 0)))
 				"remove_bot":
 					result = _room_registry.remove_bot(room.id, msg.get("botUserId", ""))
+				"update_bot":
+					result = _room_registry.update_bot(room.id, str(msg.get("botUserId", "")), int(msg.get("botDifficulty", -1)), int(msg.get("characterId", -1)))
 				"set_room_settings":
 					room.maxTurns = clampi(int(msg.get("maxTurns", room.maxTurns)), 1, 99)
 				"start_game":
