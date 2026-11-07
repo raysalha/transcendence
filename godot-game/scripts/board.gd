@@ -11,7 +11,7 @@ var star_space_id := -1
 
 
 func _ready():
-	load_map("res://maps/map1.json")
+	load_map("res://maps/map0.json")
 	queue_redraw()
 
 

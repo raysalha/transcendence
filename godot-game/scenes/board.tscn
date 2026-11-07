@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://bt6jlyt4ypi6x"]
 
 [ext_resource type="Script" uid="uid://cdswq4twex7u7" path="res://scripts/board.gd" id="1_bw3vb"]
+[ext_resource type="PackedScene" uid="uid://clw374y2qfvmd" path="res://scenes/map0.tscn" id="2_tx6nw"]
 
 [node name="Board" type="Node2D" unique_id=165902239]
 script = ExtResource("1_bw3vb")
+
+[node name="Map0" parent="." unique_id=1525611797 instance=ExtResource("2_tx6nw")]
