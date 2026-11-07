@@ -83,7 +83,7 @@ var _minigame_rotation_index := 0
 
 # Minigames rotate each round so both are reachable. Edit this list to change
 # the order or repeat a favorite.
-const MINIGAME_ROTATION := ["button_mash", "coin_scramble"]
+const MINIGAME_ROTATION := ["coin_scramble", "button_mash"]
 
 
 func _init() -> void:
@@ -352,7 +352,12 @@ func start_minigame(name: String = "") -> bool:
 	current_minigame_id = name
 	var configs: Array = []
 	for p in players:
-		configs.append({"name": p.player_name, "isBot": _is_automated(p), "botDifficulty": p.bot_difficulty})
+		configs.append({
+			"name": p.player_name,
+			"isBot": _is_automated(p),
+			"botDifficulty": p.bot_difficulty,
+			"characterId": p.character_id,
+		})
 	current_minigame = instance
 	current_minigame.state_updated.connect(func(s): minigame_state_updated.emit(s))
 	current_minigame.finished.connect(_on_minigame_finished)
