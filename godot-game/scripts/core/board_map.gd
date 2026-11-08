@@ -5,7 +5,7 @@ var star_allowed: Array = []
 var star_space_id: int = 0
 
 
-func load_from_file(path: String = "res://maps/map0.json") -> bool:
+func load_from_file(path: String = "res://maps/map1.json") -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_error("BoardMap: could not open %s" % path)
