@@ -4,6 +4,7 @@
 - clear error messages (mostly register and 2fa page)
 
 ### gaming
+- pause menu
 - add guest accounts
 - controller support
 - offline/PWA

@@ -196,7 +196,7 @@ func _on_start_game_pressed():
 func _on_leave_pressed():
 	NetworkManager.leave_room()
 	get_tree().set_meta("online_mode", false)
-	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _on_game_starting(_rid: String):
@@ -210,7 +210,7 @@ func _on_server_error(msg: String):
 
 
 func _on_disconnected():
-	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _exit_tree():

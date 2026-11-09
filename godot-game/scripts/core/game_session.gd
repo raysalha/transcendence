@@ -81,9 +81,7 @@ var minigame_active := false
 var _round_minigame_pending := false
 var _minigame_rotation_index := 0
 
-# Minigames rotate each round so both are reachable. Edit this list to change
-# the order or repeat a favorite.
-const MINIGAME_ROTATION := ["coin_scramble", "button_mash"]
+const MINIGAME_ROTATION := ["leaf_leap", "coin_scramble", "button_mash"]
 
 
 func _init() -> void:

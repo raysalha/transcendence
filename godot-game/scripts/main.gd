@@ -260,7 +260,7 @@ func _play_event(event: Dictionary) -> void:
 		"minigame_finished":
 			if is_instance_valid(minigame):
 				minigame.show_results(event.get("results", []))
-				await get_tree().create_timer(2.0).timeout
+				await get_tree().create_timer(MinigameUI.RESULTS_DURATION).timeout
 			_hide_minigame()
 
 
@@ -424,7 +424,7 @@ func _on_online_error(message: String) -> void:
 func _on_connection_failed(message: String) -> void:
 	get_tree().set_meta("online_error", message)
 	get_tree().set_meta("online_mode", false)
-	get_tree().change_scene_to_file.call_deferred("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file.call_deferred("res://scenes/main_menu.tscn")
 
 
 func _on_online_disconnected() -> void:
@@ -443,4 +443,4 @@ func _on_restart_pressed():
 	if online_mode:
 		NetworkManager.leave_room()
 	get_tree().set_meta("online_mode", false)
-	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

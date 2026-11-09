@@ -24,6 +24,10 @@ func configure_players(players_from_board: Array, online_player_number: int = 0)
 
 func _ready() -> void:
 	$Players.z_index = 2
+	var camera := get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.position = Vector2(576, 324)
+		camera.make_current()
 
 
 func _process(delta: float) -> void:
@@ -172,8 +176,4 @@ func _draw() -> void:
 
 func show_results(results: Array) -> void:
 	state["gameOver"] = true
-	var lines: PackedStringArray = ["Coin Scramble complete!"]
-	for result in results:
-		lines.append("Player %d: +%d coins" % [result.get("player_number", 0), result.get("coins", 0)])
-	$UI/WinnerLabel.text = "\n".join(lines)
-	$UI/WinnerLabel.show()
+	MinigameUI.show_results(self, "Coin Scramble", results)
