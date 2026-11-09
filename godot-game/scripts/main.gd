@@ -110,9 +110,12 @@ func _enter_map_view() -> void:
 	game_manager.set_camera_focus_enabled(false)
 
 	var viewport_size: Vector2 = get_viewport_rect().size
-	var padding := Vector2(180, 180)
-	var fitted_size = bounds.size + padding
-	var fit_zoom: float = min(viewport_size.x / fitted_size.x, viewport_size.y / fitted_size.y)
+	var ui_margin := Vector2(220, 72)
+	var available_size := (viewport_size - ui_margin * 2.0).max(Vector2.ONE)
+	var fitted_size = bounds.size + Vector2(180, 180)
+	var horizontal_zoom: float = available_size.x / fitted_size.x
+	var vertical_zoom: float = available_size.y / fitted_size.y
+	var fit_zoom: float = min(horizontal_zoom, vertical_zoom)
 	camera.position = bounds.position + bounds.size / 2.0
 	camera.zoom = Vector2(fit_zoom, fit_zoom).clamp(Vector2.ONE * 0.05, Vector2.ONE)
 	camera.reset_smoothing()
