@@ -32,6 +32,7 @@ func _ready():
 	for turns in TURN_OPTIONS:
 		turns_option.add_item(str(turns))
 	turns_option.item_selected.connect(_on_turns_selected)
+	_on_turns_option_item_selected(3)
 
 	room_id = NetworkManager.room_id
 	if room_code_label:
@@ -222,3 +223,19 @@ func _exit_tree():
 		NetworkManager.server_error.disconnect(_on_server_error)
 	if NetworkManager.disconnected.is_connected(_on_disconnected):
 		NetworkManager.disconnected.disconnect(_on_disconnected)
+
+
+func _on_turns_option_item_selected(index: int) -> void:
+	match index:
+		0:
+			$VBoxContainer/Settings/ETALabel.text = "15 min."
+		1:
+			$VBoxContainer/Settings/ETALabel.text = "30 min."
+		2:
+			$VBoxContainer/Settings/ETALabel.text = "45 min."
+		3:
+			$VBoxContainer/Settings/ETALabel.text = "60 min."
+		4:
+			$VBoxContainer/Settings/ETALabel.text = "75 min."
+		5:
+			$VBoxContainer/Settings/ETALabel.text = "90 min."

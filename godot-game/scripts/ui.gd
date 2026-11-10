@@ -60,8 +60,9 @@ func set_dice_result(result: int):
 
 func show_dice_roll(kind: String, parts: Array, total: int):
 	var detail = ""
-	if kind == "DOUBLE" or kind == "CURSED DOUBLE":
-		detail = str(parts[0]) + " + " + str(parts[1])
+	var is_double := kind == "DOUBLE" or kind == "CURSED DOUBLE"
+	if is_double and parts.size() >= 2:
+		detail = "%d + %d" % [int(parts[0]), int(parts[1])]
 	$DiceResult.text = kind + (": " + detail if not detail.is_empty() else ":") + "\n" + str(total)
 	$DiceResult.visible = true
 
@@ -179,37 +180,30 @@ func set_game_turn(current: int, maximum: int):
 
 
 func show_game_over(players: Array):
-	var panel = $GameOverPanel
-	var results = panel.get_node("CenterContainer/Panel/VBoxContainer/ResultsLabel")
 	var sorted_players = players.duplicate()
-	var text := ""
 
 	sorted_players.sort_custom(
 		func(a, b):
 			if a.stars != b.stars:
 				return a.stars > b.stars
 
-			return a.coins > b.coins
+			if a.coins != b.coins:
+				return a.coins > b.coins
+			return a.player_number < b.player_number
 	)
 
-	for i in range(sorted_players.size()):
-		var player = sorted_players[i]
+	var results: Array = []
+	for player in sorted_players:
+		results.append({
+			"player_number": player.player_number,
+			"player_name": player.player_name,
+			"stars": player.stars,
+			"coins": player.coins,
+		})
 
-		text += (
-			str(i + 1) +
-			". Player " +
-			str(player.player_number) +
-			"    " +
-			"Stars: " +
-			str(player.stars) +
-			"    " +
-			"Coins: " +
-			str(player.coins) +
-			"\n"
-		)
-
-	results.text = text
-	panel.visible = true
+	MinigameUI.show_results_panel($GameOverPanel, $GameOverPanel/ResultsLabel, "Game Over!", results)
+	$GameOverPanel/ResultsLabel.offset_bottom = -144.0
+	$GameOverPanel/RestartButton.grab_focus()
 
 
 func hide_game_over():

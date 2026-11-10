@@ -5,8 +5,10 @@ const BACKDROP_COLOR := Color(0.03, 0.08, 0.12, 0.72)
 
 
 static func show_results(host: Node, game_title: String, results: Array) -> void:
-	var backdrop: ColorRect = _ensure_backdrop(host)
-	var label: Label = _ensure_label(host)
+	show_results_panel(_ensure_backdrop(host), _ensure_label(host), game_title, results)
+
+
+static func show_results_panel(backdrop: ColorRect, label: Label, game_title: String, results: Array) -> void:
 	backdrop.visible = true
 	backdrop.color = BACKDROP_COLOR
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -21,6 +23,7 @@ static func show_results(host: Node, game_title: String, results: Array) -> void
 	label.offset_bottom = -72.0
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.text_direction = Control.TEXT_DIRECTION_LTR
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", Color.WHITE)
@@ -48,9 +51,14 @@ static func format_results(game_title: String, results: Array) -> String:
 		var name := str(result.get("player_name", "Player %d" % player_number))
 		if name.strip_edges().is_empty():
 			name = "Player %d" % player_number
+		# Keep a username's text direction separate from its rank and score.
+		name = "\u2068%s\u2069" % name
 		var coins := int(result.get("coins", 0))
 		var score_part := _score_part(result)
-		if score_part.is_empty():
+		if result.has("stars"):
+			var stars := int(result["stars"])
+			lines.append("%d. %s  -  %d stars, %d coins" % [rank, name, stars, coins])
+		elif score_part.is_empty():
 			lines.append("%d. %s  (+%d coins)" % [rank, name, coins])
 		else:
 			lines.append("%d. %s  -  %s  (+%d coins)" % [rank, name, score_part, coins])

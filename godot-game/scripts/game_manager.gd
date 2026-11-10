@@ -23,6 +23,7 @@ var online_local_player_number := 0
 var game_over_state := false
 var camera_focus_enabled := true
 var _focus_tween: Tween
+var _moving_player: Node2D
 var state: Dictionary = {}
 
 
@@ -33,6 +34,11 @@ func setup(board_ref, camera_ref, ui_ref) -> void:
 	ui.custom_dice_confirmed.connect(_on_custom_dice_confirmed)
 	path_selected = func(space_id):
 		request.call({"type": "choose_path", "spaceId": space_id})
+
+
+func _process(_delta: float) -> void:
+	if camera_focus_enabled and is_instance_valid(_moving_player):
+		camera.position = _moving_player.position
 
 
 func create_players(parent: Node, player_types: Array, player_names: Array, character_ids: Array, bot_difficulties: Array):
@@ -134,7 +140,9 @@ func move_player_to_space(player, space_id: int) -> bool:
 	if next_space == null:
 		return false
 	# Local and remote moves share one camera-following walk implementation.
+	_moving_player = player
 	await player.move_to_space(board.get_space_position(next_space), 0.35)
+	_moving_player = null
 	player.space_id = space_id
 	dice_roll = max(0, dice_roll - 1)
 	ui.set_dice_remaining(dice_roll)

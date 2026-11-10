@@ -249,7 +249,11 @@ func _end_game() -> void:
 	game_over = true
 	var results: Array = []
 	for p in players:
-		results.append({"player_number": int(p["player_number"]), "coins": int(p["coins"])})
+		results.append({
+			"player_number": int(p["player_number"]),
+			"player_name": str(p["name"]),
+			"coins": int(p["coins"]),
+		})
 	results.sort_custom(func(a, b): return int(a["coins"]) > int(b["coins"]))
 	# The final frame precedes results so clients cannot reopen a completed game.
 	state_updated.emit(to_state_dict())

@@ -9,7 +9,6 @@ var minigame_name := ""
 var _request_pending := false
 var _last_turn := -1
 var _map_view := false
-var _saved_camera_position := Vector2.ZERO
 var _saved_camera_zoom := Vector2.ONE
 
 @onready var board = $Board
@@ -104,7 +103,6 @@ func _enter_map_view() -> void:
 	if bounds.size == Vector2.ZERO:
 		return
 
-	_saved_camera_position = camera.position
 	_saved_camera_zoom = camera.zoom
 	_map_view = true
 	game_manager.set_camera_focus_enabled(false)
@@ -126,7 +124,8 @@ func _enter_map_view() -> void:
 func _exit_map_view() -> void:
 	_map_view = false
 	game_manager.set_camera_focus_enabled(true)
-	camera.position = _saved_camera_position
+	var player = game_manager.players[game_manager.current_player]
+	camera.position = player.position
 	camera.zoom = _saved_camera_zoom
 	camera.reset_smoothing()
 	ui.set_view_map_active(false)
