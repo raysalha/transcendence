@@ -10,13 +10,31 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
     },
   });
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error ?? "Unknown Error");
-  }
-
   if (response.status === 204) return null;
 
-  return response.json();
-}
+  const contentType = response.headers.get("content-type") ?? "";
+  const payload = contentType.includes("application/json") ? await response.json().catch(() => null) : null;
 
+  if (!response.ok) {
+    const detailMessage = Array.isArray(payload?.details)
+      ? payload.details.find((detail: unknown) => {
+          return typeof (detail as { message?: unknown })?.message === "string";
+        })?.message
+      : undefined;
+
+    const errorMessage = typeof payload?.error === "string" ? payload.error : undefined;
+
+    const message =
+      (errorMessage && errorMessage !== "Invalid input" ? errorMessage : undefined) ??
+      detailMessage ??
+      errorMessage ??
+      response.statusText ??
+      "Unknown Error";
+
+    throw new Error(message);
+  }
+
+  if (payload !== null) return payload;
+
+  return response.json().catch(() => null);
+}

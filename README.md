@@ -1,7 +1,6 @@
 # TODO
 ### account/social
-- verify/change email
-- clear error messages (mostly register and 2fa page)
+- pfp
 
 ### gaming
 - pause menu
@@ -48,8 +47,9 @@
 - **Major**: profiles/friends/chats **+2pts**
 - **Major**: Real-time update (websocket/socket.io) **+2pts**
 - **Major**: AI Opponent **+2pts**
+- **Minor**: game history and achievements **+1pts**
+- **Minor**: game customization **+1pts**
+
 - **Minor**: PWA **+1pts**
 - **Minor**: Multi-Browser Support **+1pts**
-- **Minor**: game history and achievements **+1pts**
 - **Minor**: advanced chat **+1pts**
-- **Minor**: game customization **+1pts**

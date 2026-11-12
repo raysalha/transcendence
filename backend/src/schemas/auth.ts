@@ -1,11 +1,33 @@
 import { z } from "zod";
 
 export const registerSchema = z.object({
-  displayName: z.string().optional(),
-  username: z.string().trim().min(3).max(32).regex(/^[a-z0-9_]+$/),
-  email: z.email(),
-  password: z.string().min(8).max(128),
+  displayName: z
+    .string({ error: "Display name must be text" })
+    .trim()
+    .max(50, "Display name must be at most 50 characters")
+    .optional(),
+  username: z
+    .string({ error: "Username is required" })
+    .trim()
+    .min(3, "Username must be at least 3 characters")
+    .max(32, "Username must be at most 32 characters")
+    .regex(/^[a-z0-9_]+$/, "Username can only contain lowercase letters, numbers, and underscores"),
+  email: z.email({ error: "Enter a valid email address" }),
+  password: z
+    .string({ error: "Password is required" })
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password must be at most 128 characters"),
 });
+
+export function formatZodError(error: z.ZodError): string {
+  const messages = [...new Set(error.issues.map((issue) => issue.message))];
+
+  if (messages.length === 0) {
+    return "Invalid input";
+  }
+
+  return messages.map((message) => (/[.!?]$/.test(message) ? message : `${message}.`)).join(" ");
+}
 
 export const loginSchema = z.object({
   email: z.email(),

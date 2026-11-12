@@ -62,9 +62,7 @@ router.post("/login", async (req, res) => {
     const expiresAt = getRefreshExpiration();
 
     const label =
-      typeof req.body.sessionLabel === "string"
-        ? req.body.sessionLabel.trim().slice(0, 100)
-        : "Web Session";
+      typeof req.body.sessionLabel === "string" ? req.body.sessionLabel.trim().slice(0, 100) : "Web Session";
 
     const token_data = await prisma.refreshToken.create({
       data: {
@@ -90,6 +88,8 @@ router.post("/login", async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
+        hasPassword: user.passwordHash !== null,
+        hasGoogle: user.googleId !== null,
       },
       sessionId: token_data.id,
     });
@@ -162,10 +162,7 @@ router.post("/login/2fa", async (req, res) => {
     const refreshHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshExpiration();
 
-    const label =
-      typeof req.body.sessionLabel === "string"
-        ? req.body.sessionLabel.trim().slice(0, 100)
-        : null;
+    const label = typeof req.body.sessionLabel === "string" ? req.body.sessionLabel.trim().slice(0, 100) : null;
 
     const token_data = await prisma.refreshToken.create({
       data: {
