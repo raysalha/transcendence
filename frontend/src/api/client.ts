@@ -1,6 +1,20 @@
 const API_URL = import.meta.env.VITE_BACKEND_URL;
 
 export async function apiFetch(path: string, options: RequestInit = {}) {
+  return request(path, options);
+}
+
+export function apiFetchAuth<T = unknown>(path: string, token: string, options: RequestInit = {}): Promise<T> {
+  return request(path, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...options.headers,
+    },
+  }) as Promise<T>;
+}
+
+async function request(path: string, options: RequestInit = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     credentials: "include",

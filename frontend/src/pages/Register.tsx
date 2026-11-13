@@ -2,11 +2,13 @@ import AuthLayout from "../components/AuthLayout";
 import AuthHeader from "../components/AuthHeader";
 import AuthInput from "../components/AuthInput";
 import AuthFooter from "../components/AuthFooter";
-import { FormEvent, useState } from "react";
+import GoogleButton from "../components/GoogleButton";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { register } from "../api/auth";
-
-const API_URL = import.meta.env.VITE_BACKEND_URL;
 
 export default function Register() {
   const navigate = useNavigate();
@@ -48,34 +50,31 @@ export default function Register() {
 
   return (
     <AuthLayout>
-      <AuthHeader title="Create an account" subtitle="Join us and start your adventure" />
+      <AuthHeader title="Create an account" subtitle="Join the party and start your adventure" />
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur">
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href = `${API_URL}/auth/google`;
-          }}
-          className="w-full rounded-lg bg-white mb-4 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-white/20 transition hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
-        >
-          <img src="/assets/google.svg" className="absolute" />
-          <p>Continue with Google</p>
-        </button>
+      <Card padding="lg" tone="glass">
+        <GoogleButton />
 
-        <p className="text-xs text-gray-500 text-center mb-4">OR</p>
+        <div className="my-6 flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" />
+          <span className="text-xs font-medium uppercase tracking-widest text-ink-faint">or</span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <AuthInput
             id="name"
-            label="Display Name"
-            placeholder="Display Name"
+            label="Display name"
+            placeholder="How friends will see you"
+            autoComplete="nickname"
             onChange={(event) => setName(event.target.value)}
           />
 
           <AuthInput
             id="username"
             label="Username"
-            placeholder="Username"
+            placeholder="lowercase, numbers, underscores"
+            autoComplete="username"
             onChange={(event) => setUsername(event.target.value)}
           />
 
@@ -84,6 +83,7 @@ export default function Register() {
             label="Email"
             type="email"
             placeholder="you@example.com"
+            autoComplete="email"
             onChange={(event) => setEmail(event.target.value)}
           />
 
@@ -92,6 +92,7 @@ export default function Register() {
             label="Password"
             type="password"
             placeholder="••••••••"
+            autoComplete="new-password"
             onChange={(event) => setPassword(event.target.value)}
           />
 
@@ -100,29 +101,23 @@ export default function Register() {
             label="Confirm password"
             type="password"
             placeholder="••••••••"
+            autoComplete="new-password"
             onChange={(event) => setConfPassword(event.target.value)}
           />
 
-          {error && (
-            <div className="rounded-lg border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-400">{error}</div>
-          )}
+          {error && <Alert variant="danger">{error}</Alert>}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
-          >
-            {loading ? "Signing up..." : "Create account"}
-          </button>
+          <Button type="submit" size="lg" fullWidth loading={loading}>
+            {loading ? "Creating account..." : "Create account"}
+          </Button>
         </form>
 
         <AuthFooter text="Already have an account?" linkText="Sign in" to="/login" />
-      </div>
+      </Card>
 
-      <p className="mt-6 text-center text-xs text-slate-600">
-        By creating an account, you agree to our Terms & Privacy Policy.
+      <p className="mt-6 text-center text-xs text-ink-faint">
+        By creating an account, you agree to our Terms &amp; Privacy Policy.
       </p>
     </AuthLayout>
   );
 }
-

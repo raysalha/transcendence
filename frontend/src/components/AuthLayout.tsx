@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
+import Brand from "./ui/Brand";
 
-interface AuthLayoutProps {
-  children: ReactNode;
-}
-
-export default function AuthLayout({ children }: AuthLayoutProps) {
+export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
-      <div className="w-full max-w-md">{children}</div>
-    </main>
+    <div className="flex w-full flex-1 items-center justify-center px-4 py-10 sm:py-14">
+      <div className="w-full max-w-md">
+        <div className="mb-8 flex justify-center">
+          <Brand />
+        </div>
+
+        {children}
+      </div>
+    </div>
   );
 }
-

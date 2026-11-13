@@ -1,1 +1,108 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-display: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+
+  /* Surfaces */
+  --color-canvas: #060c16;
+  --color-canvas-soft: #0a1322;
+  --color-surface: #0e192b;
+  --color-surface-raised: #142139;
+  --color-surface-hover: #1a2a46;
+  --color-line: #1e2f4c;
+  --color-line-strong: #2c4368;
+
+  /* Text */
+  --color-ink: #f3f7ff;
+  --color-ink-soft: #c2cfe3;
+  --color-ink-muted: #8898b3;
+  --color-ink-faint: #5a6b88;
+
+  /* Brand blue */
+  --color-brand-50: #eff5ff;
+  --color-brand-100: #dbe9ff;
+  --color-brand-200: #bdd7ff;
+  --color-brand-300: #90bcff;
+  --color-brand-400: #5b9aff;
+  --color-brand-500: #3478f6;
+  --color-brand-600: #1f5ce3;
+  --color-brand-700: #1a49b8;
+  --color-brand-800: #1a3f92;
+  --color-brand-900: #1b3875;
+  --color-brand-950: #142549;
+
+  /* Accent + player colours */
+  --color-gold: #ffc83d;
+  --color-gold-soft: #ffdf85;
+  --color-gold-deep: #c98a06;
+  --color-player-red: #ff5d5d;
+  --color-player-green: #4ade80;
+  --color-player-blue: #4aa3ff;
+  --color-player-yellow: #ffd54a;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    background-image: radial-gradient(46% 40% at 0% 100%, rgb(74 163 255 / 0.06), transparent 72%);
+    background-attachment: fixed;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: rgb(52 120 246 / 0.35);
+    color: var(--color-ink);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-line-strong);
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #3a557f;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-400);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}

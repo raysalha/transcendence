@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { refresh } from "../api/auth";
 import { apiFetch } from "../api/client";
+import Alert from "../components/ui/Alert";
+import { ButtonLink } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { PageContainer } from "../components/ui/Page";
+import { EmptyState, LoadingState } from "../components/ui/States";
 
 declare global {
   interface Window {
@@ -69,7 +73,9 @@ export default function Game() {
       .catch(() => {
         if (active) setSessionError(true);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [auth.loading]);
 
   const accessToken = auth.accessToken;
@@ -81,7 +87,8 @@ export default function Game() {
     // parent window. It is never included in the iframe URL or persisted.
     window.__GAME_ACCESS_TOKEN = accessToken;
     const configuredUrl = import.meta.env.VITE_GAME_SERVER_URL;
-    window.__GAME_SERVER_URL = configuredUrl ||
+    window.__GAME_SERVER_URL =
+      configuredUrl ||
       `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:3000`;
 
     return () => {
@@ -93,38 +100,79 @@ export default function Game() {
     };
   }, [accessToken]);
 
-  if (sessionError) return <p>Your session could not be refreshed. Please sign in again.</p>;
-  if (!ready) return <p>Preparing your game session…</p>;
-  if (!accessToken) {
-    return <p><Link to="/login">Sign in</Link> to play online.</p>;
+  if (sessionError) {
+    return (
+      <PageContainer>
+        <EmptyState
+          icon="!"
+          title="Your session could not be refreshed"
+          description="Sign in again to get back into the party."
+          action={<ButtonLink to="/login">Sign in again</ButtonLink>}
+        />
+      </PageContainer>
+    );
   }
+
+  if (!ready) {
+    return (
+      <PageContainer className="flex flex-1 items-center">
+        <Card className="w-full">
+          <LoadingState label="Preparing your game session..." />
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  if (!accessToken) {
+    return (
+      <PageContainer>
+        <EmptyState
+          icon="🎲"
+          title="Sign in to play online"
+          description="Create an account or sign in to host and join online rooms."
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              <ButtonLink to="/login">Sign in</ButtonLink>
+              <ButtonLink to="/register" variant="secondary">
+                Create account
+              </ButtonLink>
+            </div>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
   if (!webglSupported) {
     return (
-      <main className="mx-auto max-w-2xl p-6">
-        <h1 className="mb-3 text-2xl font-bold">WebGL Required</h1>
-        <p className="mb-2">
-          Your browser does not support WebGL, or WebGL is disabled. This game needs WebGL to run.
-        </p>
-        <p className="mb-2">
-          Enable hardware acceleration/WebGL in your browser settings, update your graphics drivers,
-          or try a modern browser such as Chrome, Firefox, Edge, or Safari.
-        </p>
-        <p>
-          <Link to="/">Return home</Link>
-        </p>
-      </main>
+      <PageContainer width="3xl">
+        <Card padding="lg">
+          <h1 className="font-display text-2xl font-black text-ink">WebGL required</h1>
+          <p className="mt-2 text-sm text-ink-muted">
+            Your browser does not support WebGL, or WebGL is disabled. This game needs WebGL to run.
+          </p>
+
+          <Alert variant="warning" className="mt-5" title="How to fix it">
+            Enable hardware acceleration/WebGL in your browser settings, update your graphics drivers, or try a
+            modern browser such as Chrome, Firefox, Edge, or Safari.
+          </Alert>
+
+          <ButtonLink to="/" variant="secondary" className="mt-6 inline-flex">
+            Return home
+          </ButtonLink>
+        </Card>
+      </PageContainer>
     );
   }
 
   return (
-    <main className="h-[calc(100vh-4rem)] w-full">
+    <div className="h-[calc(100dvh-4rem)] w-full bg-black">
       <iframe
         title="Online board game"
         src="/godot/index.html"
         className="h-full w-full border-0"
-        allow="autoplay; fullscreen; gamepad"
-        allowFullScreen
+        allow="fullscreen; gamepad"
       />
-    </main>
+    </div>
   );
 }

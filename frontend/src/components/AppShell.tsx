@@ -1,0 +1,169 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { logout as apiLogout } from "../api/auth";
+import { cn } from "../lib/cn";
+import Avatar from "./ui/Avatar";
+import Brand from "./ui/Brand";
+import Button, { ButtonLink } from "./ui/Button";
+
+const NAV_ITEMS = [
+  { to: "/", label: "Home", end: true, requiresAuth: false },
+  { to: "/game", label: "Play", requiresAuth: false },
+  { to: "/friends", label: "Friends", requiresAuth: true },
+  { to: "/chat", label: "Messages", requiresAuth: true },
+  { to: "/settings", label: "Settings", requiresAuth: true },
+  { to: "/profile", label: "Profile", requiresAuth: true },
+];
+
+const AUTH_ROUTES = ["/login", "/login/2fa", "/register", "/oauth/success"];
+
+function NavItems({
+  onNavigate,
+  authenticated,
+  className,
+}: {
+  onNavigate?: () => void;
+  authenticated: boolean;
+  className?: string;
+}) {
+  return (
+    <nav className={cn("items-center gap-1", className)}>
+      {NAV_ITEMS.filter((item) => !item.requiresAuth || authenticated).map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              "rounded-full px-3.5 py-2 text-sm font-medium transition",
+              isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink"
+            )
+          }
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isAuthRoute = AUTH_ROUTES.includes(location.pathname);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  async function handleLogout() {
+    try {
+      await apiLogout();
+    } catch {
+      // The local session is cleared even if the server call fails.
+    }
+
+    logout();
+    navigate("/");
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {isAuthRoute ? (
+        <main className="relative z-10 flex flex-1 flex-col">{children}</main>
+      ) : (
+        <>
+          <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-xl">
+            <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+              <Brand />
+
+              <NavItems authenticated={Boolean(user)} className="hidden md:flex" />
+
+              <div className="hidden items-center gap-2 md:flex">
+                {user ? (
+                  <>
+                    <NavLink
+                      to="/profile"
+                      className="flex items-center gap-2 rounded-full border border-line bg-surface/70 py-1.5 pl-1.5 pr-3 transition hover:border-brand-500/40 hover:bg-surface-raised"
+                    >
+                      <Avatar name={user.email} size="sm" />
+                      <span className="max-w-[10rem] truncate text-sm text-ink-soft">{user.email}</span>
+                    </NavLink>
+
+                    <Button variant="ghost" size="sm" onClick={handleLogout}>
+                      Log out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <ButtonLink to="/login" variant="ghost" size="sm">
+                      Log in
+                    </ButtonLink>
+                    <ButtonLink to="/register" variant="primary" size="sm">
+                      Play now
+                    </ButtonLink>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Toggle navigation"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((open) => !open)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-raised md:hidden"
+              >
+                <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden="true">
+                  {menuOpen ? (
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  ) : (
+                    <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  )}
+                </svg>
+              </button>
+            </div>
+
+            {menuOpen && (
+              <div className="border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur-xl md:hidden">
+                <NavItems
+                  authenticated={Boolean(user)}
+                  className="flex flex-col items-stretch"
+                  onNavigate={() => setMenuOpen(false)}
+                />
+
+                <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
+                  {user ? (
+                    <>
+                      <ButtonLink to="/profile" variant="secondary" size="md" fullWidth>
+                        {user.email}
+                      </ButtonLink>
+                      <Button variant="ghost" size="md" fullWidth onClick={handleLogout}>
+                        Log out
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <ButtonLink to="/login" variant="secondary" size="md" fullWidth>
+                        Log in
+                      </ButtonLink>
+                      <ButtonLink to="/register" variant="primary" size="md" fullWidth>
+                        Play now
+                      </ButtonLink>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </header>
+
+          <main className="relative z-10 flex flex-1 flex-col">{children}</main>
+        </>
+      )}
+    </div>
+  );
+}

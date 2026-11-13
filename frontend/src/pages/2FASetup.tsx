@@ -2,6 +2,14 @@ import { useEffect, useState } from "react";
 import { check2FA, disable2FA, setup2FA, verify2FA } from "../api/auth";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import Alert from "../components/ui/Alert";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import Input from "../components/ui/Input";
+import Modal from "../components/ui/Modal";
+import { PageContainer, PageHeader } from "../components/ui/Page";
+import { LoadingState } from "../components/ui/States";
 
 export default function Setup2FA() {
   const auth = useAuth();
@@ -19,12 +27,16 @@ export default function Setup2FA() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let active = true;
 
     const loadUser = async () => {
-      if (!auth.accessToken) return;
+      if (!auth.accessToken) {
+        setChecking(false);
+        return;
+      }
 
       try {
         const response = await check2FA(auth.accessToken);
@@ -45,6 +57,8 @@ export default function Setup2FA() {
         }
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "Failed to load 2FA status");
+      } finally {
+        if (active) setChecking(false);
       }
     };
 
@@ -176,174 +190,152 @@ export default function Setup2FA() {
   }
 
   return (
-    <>
-      <div className="min-h-screen bg-zinc-950 text-zinc-100">
-        <div className="mx-auto max-w-3xl px-6 py-12">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-xl">
-            <div className="mb-6">
-              <h3 className="text-lg font-semibold text-zinc-100">Two-factor authentication</h3>
+    <PageContainer width="3xl">
+      <PageHeader
+        backTo="/settings"
+        backLabel="Back to settings"
+        eyebrow="Security"
+        title="Two-factor authentication"
+        description="Add an extra layer of security by requiring a code from your authenticator app when signing in."
+      />
 
-              <p className="mt-1 text-sm text-zinc-400">
-                Add an extra layer of security to your account by requiring a verification code from your authenticator
-                app when signing in.
+      <div className="mb-5 space-y-3">
+        {error && <Alert variant="danger">{error}</Alert>}
+        {notice && <Alert variant="success">{notice}</Alert>}
+      </div>
+
+      <Card padding="lg">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-ink">Authenticator app</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Use Google Authenticator, Aegis, Bitwarden, 2FAS, Ente Auth, or another TOTP app.
+            </p>
+          </div>
+
+          <Badge variant={is2FAEnabled ? "success" : "neutral"} dot>
+            {is2FAEnabled ? "Enabled" : "Not enabled"}
+          </Badge>
+        </div>
+
+        {checking ? (
+          <LoadingState label="Checking 2FA status..." />
+        ) : is2FAEnabled ? (
+          <div className="mt-6 flex flex-col gap-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-medium text-emerald-200">Two-factor authentication is on.</p>
+              <p className="mt-1 text-sm text-ink-muted">
+                You will need your authenticator app the next time you sign in.
               </p>
             </div>
 
-            {error && (
-              <div
-                role="alert"
-                className="mb-5 rounded-lg border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-400"
-              >
-                {error}
+            <Button variant="danger" onClick={promptDisable} disabled={loading}>
+              Disable 2FA
+            </Button>
+          </div>
+        ) : qrCode ? (
+          <div className="mt-6 space-y-5">
+            <div className="rounded-xl border border-line bg-canvas-soft p-5">
+              <p className="mb-4 text-sm text-ink-muted">
+                Scan this QR code with your authenticator app.
+              </p>
+
+              <div className="flex justify-center">
+                <img src={qrCode} alt="2FA QR Code" className="rounded-xl border border-line bg-white p-3" />
               </div>
-            )}
 
-            {notice && (
-              <div
-                role="status"
-                className="mb-5 rounded-lg border border-emerald-900 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-400"
-              >
-                {notice}
-              </div>
-            )}
-
-            {is2FAEnabled && (
-              <>
-                <p className="mb-4 text-sm text-emerald-400">Two-factor authentication is enabled.</p>
-
-                {!showDisableConfirm && (
-                  <button
-                    onClick={promptDisable}
-                    disabled={loading}
-                    className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Disable 2FA
-                  </button>
-                )}
-
-                {showDisableConfirm && (
-                  <div className="mt-4 space-y-4 rounded-xl border border-red-900/70 bg-red-950/20 p-5">
-                    <div>
-                      <p className="font-medium text-zinc-100">Disable two-factor authentication?</p>
-                      <p className="mt-1 text-sm text-zinc-400">
-                        This removes the extra protection from your account. You can enable it again later.
-                      </p>
-                    </div>
-
-                    {hasPassword && (
-                      <div>
-                        <label htmlFor="disable-2fa-password" className="mb-2 block text-sm font-medium text-zinc-200">
-                          Account password
-                        </label>
-
-                        <input
-                          id="disable-2fa-password"
-                          type="password"
-                          autoComplete="current-password"
-                          placeholder="Enter your password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                        />
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-3">
-                      <button
-                        onClick={disable}
-                        disabled={loading || (hasPassword && password.length === 0)}
-                        className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {loading ? "Disabling..." : "Yes, disable 2FA"}
-                      </button>
-
-                      <button
-                        onClick={cancelDisable}
-                        disabled={loading}
-                        className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {!is2FAEnabled && (
-              <button
-                onClick={enable2FA}
-                disabled={loading}
-                className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Enable 2FA
-              </button>
-            )}
-
-            {qrCode && (
-              <div className="mt-6 space-y-5">
-                <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5">
-                  <p className="mb-4 text-sm text-zinc-400">
-                    Scan this QR code with Google Authenticator, Aegis, Bitwarden, 2FAS, Ente Auth, or another
-                    authenticator app.
+              {secret && (
+                <div className="mt-5 border-t border-line pt-5">
+                  <p className="text-sm text-ink-muted">
+                    Can&apos;t scan the QR code? Enter this setup key manually instead.
                   </p>
 
-                  <div className="flex justify-center">
-                    <img src={qrCode} alt="2FA QR Code" className="rounded-lg border border-zinc-800 bg-white p-3" />
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <code className="flex-1 select-all break-all rounded-xl border border-line bg-surface px-4 py-3 font-mono text-sm tracking-wider text-ink">
+                      {secret}
+                    </code>
+
+                    <Button variant="secondary" onClick={copySecret}>
+                      {copiedSecret ? "Copied!" : "Copy key"}
+                    </Button>
                   </div>
-
-                  {secret && (
-                    <div className="mt-5 border-t border-zinc-800 pt-5">
-                      <p className="text-sm text-zinc-400">
-                        Can&apos;t scan the QR code? Enter this setup key manually in your authenticator app.
-                      </p>
-
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <code className="flex-1 select-all break-all rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 font-mono text-sm tracking-wider text-zinc-100">
-                          {secret}
-                        </code>
-
-                        <button
-                          type="button"
-                          onClick={copySecret}
-                          className="rounded-lg border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-100 transition hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-                        >
-                          {copiedSecret ? "Copied!" : "Copy key"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
+              )}
+            </div>
 
-                <div>
-                  <label htmlFor="totp-code" className="mb-2 block text-sm font-medium text-zinc-200">
-                    Verification code
-                  </label>
+            <Input
+              id="totp-code"
+              label="Verification code"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="123456"
+              value={token}
+              onChange={(event) => setToken(event.target.value.replace(/\D/g, ""))}
+              className="text-center font-mono text-xl tracking-[0.35em]"
+            />
 
-                  <input
-                    id="totp-code"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="123456"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value.replace(/\D/g, ""))}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-center font-mono text-xl tracking-[0.4em] text-zinc-100 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                  />
-                </div>
-
-                <button
-                  onClick={confirm2FA}
-                  disabled={loading || token.length !== 6}
-                  className="w-full rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {loading ? "Verifying..." : "Verify and Enable 2FA"}
-                </button>
-              </div>
-            )}
+            <Button
+              variant="success"
+              size="lg"
+              fullWidth
+              loading={loading}
+              disabled={token.length !== 6}
+              onClick={() => void confirm2FA()}
+            >
+              {loading ? "Verifying..." : "Verify and enable 2FA"}
+            </Button>
           </div>
+        ) : (
+          <div className="mt-6 rounded-xl border border-line bg-canvas-soft p-5">
+            <p className="text-sm text-ink-muted">
+              When enabled, you will enter a 6-digit code from your authenticator app after your password.
+            </p>
+            <Button className="mt-4" onClick={() => void enable2FA()} loading={loading}>
+              Enable 2FA
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      <Modal
+        open={showDisableConfirm}
+        onClose={cancelDisable}
+        danger
+        title="Disable two-factor authentication?"
+        description="This removes the extra protection from your account. You can enable it again later."
+        footer={
+          <>
+            <Button variant="secondary" onClick={cancelDisable} disabled={loading}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void disable()}
+              loading={loading}
+              disabled={hasPassword && password.length === 0}
+            >
+              {loading ? "Disabling..." : "Yes, disable 2FA"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {hasPassword && (
+            <Input
+              id="disable-2fa-password"
+              label="Account password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          )}
+
+          {error && <Alert variant="danger">{error}</Alert>}
         </div>
-      </div>
-    </>
+      </Modal>
+    </PageContainer>
   );
 }

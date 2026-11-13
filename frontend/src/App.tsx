@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 
+import AppShell from "./components/AppShell";
+import RequireAuth from "./components/RequireAuth";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
@@ -13,38 +15,31 @@ import Chat from "./pages/Chat";
 import Friends from "./pages/Friends";
 import Profile from "./pages/Profile";
 import Game from "./pages/Game";
+import NotFound from "./pages/NotFound";
 
 function App() {
   return (
-    <>
-      <BrowserRouter>
-        <nav>
-          <Link to="/">Home</Link>
-          <Link to="/login">Login</Link>
-          <Link to="/register">Register</Link>
-          <Link to="/settings">Settings</Link>
-          <Link to="/profile">My Profile</Link>
-          <Link to="/game">Play</Link>
-        </nav>
-
+    <BrowserRouter>
+      <AppShell>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/game" element={<Game />} />
           <Route path="/login" element={<Login />} />
           <Route path="/login/2fa" element={<Login2FA />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/settings/2fa" element={<Setup2FA />} />
-          <Route path="/settings/password" element={<ChangePassword />} />
-          <Route path="/settings/sessions" element={<Sessions />} />
+          <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+          <Route path="/settings/2fa" element={<RequireAuth><Setup2FA /></RequireAuth>} />
+          <Route path="/settings/password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
+          <Route path="/settings/sessions" element={<RequireAuth><Sessions /></RequireAuth>} />
           <Route path="/oauth/success" element={<OAuthSuccess />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/friends" element={<Friends />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/profile/:username" element={<Profile />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
-      </BrowserRouter>
-    </>
+      </AppShell>
+    </BrowserRouter>
   );
 }
 

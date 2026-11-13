@@ -2,12 +2,14 @@ import AuthLayout from "../components/AuthLayout";
 import AuthHeader from "../components/AuthHeader";
 import AuthInput from "../components/AuthInput";
 import AuthFooter from "../components/AuthFooter";
-import { FormEvent, useState } from "react";
+import GoogleButton from "../components/GoogleButton";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { login } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
-
-const API_URL = import.meta.env.VITE_BACKEND_URL;
 
 export default function Login() {
   const auth = useAuth();
@@ -27,7 +29,6 @@ export default function Login() {
 
     try {
       const result = await login({ email, password });
-      auth.login(result.accessToken, result.sessionId, result.user);
 
       if (result.requiresTwoFactor) {
         navigate("/login/2fa", {
@@ -38,6 +39,7 @@ export default function Login() {
         return;
       }
 
+      auth.login(result.accessToken, result.sessionId, result.user);
       navigate("/");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Something went wrong");
@@ -48,21 +50,16 @@ export default function Login() {
 
   return (
     <AuthLayout>
-      <AuthHeader title="Welcome back" subtitle="Sign in to continue to your account" />
+      <AuthHeader title="Welcome back" subtitle="Sign in to continue to your party" />
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur">
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href = `${API_URL}/auth/google`;
-          }}
-          className="w-full rounded-lg bg-white mb-4 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-white/20 transition hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
-        >
-          <img src="/assets/google.svg" className="absolute" />
-          <p>Continue with Google</p>
-        </button>
+      <Card padding="lg" tone="glass">
+        <GoogleButton />
 
-        <p className="text-xs text-gray-500 text-center mb-4">OR</p>
+        <div className="my-6 flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" />
+          <span className="text-xs font-medium uppercase tracking-widest text-ink-faint">or</span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <AuthInput
@@ -70,6 +67,7 @@ export default function Login() {
             label="Email"
             type="email"
             placeholder="you@example.com"
+            autoComplete="email"
             onChange={(event) => setEmail(event.target.value)}
           />
 
@@ -78,26 +76,23 @@ export default function Login() {
             label="Password"
             type="password"
             placeholder="••••••••"
+            autoComplete="current-password"
             onChange={(event) => setPassword(event.target.value)}
           />
 
-          {error && (
-            <div className="rounded-lg border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-400">{error}</div>
-          )}
+          {error && <Alert variant="danger">{error}</Alert>}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-900 active:scale-[0.99]"
-          >
+          <Button type="submit" size="lg" fullWidth loading={loading}>
             {loading ? "Signing in..." : "Sign in"}
-          </button>
+          </Button>
         </form>
-        <AuthFooter text="Don't have an account?" linkText="Create one" to="/register" />
-      </div>
 
-      <p className="mt-6 text-center text-xs text-slate-600">By continuing, you agree to our Terms & Privacy Policy.</p>
+        <AuthFooter text="Don't have an account?" linkText="Create one" to="/register" />
+      </Card>
+
+      <p className="mt-6 text-center text-xs text-ink-faint">
+        By continuing, you agree to our Terms &amp; Privacy Policy.
+      </p>
     </AuthLayout>
   );
 }
-

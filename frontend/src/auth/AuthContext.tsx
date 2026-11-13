@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { refresh } from "../api/auth";
 import { createSocket } from "../socket";
 import type { Socket } from "socket.io-client";
@@ -47,6 +47,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(result.user);
         }
       })
+      .catch(() => {
+        // The stored session is no longer valid.
+        localStorage.removeItem("hasSession");
+      })
       .finally(() => {
         setLoading(false);
       });
@@ -72,19 +76,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [accessToken]);
 
-  function login(token: string, newSessionId: string, user: User) {
+  const login = useCallback((token: string, newSessionId: string, nextUser: User) => {
     setAccessToken(token);
     setSessionId(newSessionId);
-    setUser(user);
+    setUser(nextUser);
     localStorage.setItem("hasSession", "true");
-  }
+  }, []);
 
-  function logout() {
+  const logout = useCallback(() => {
     setAccessToken(null);
     setSessionId(null);
     setUser(null);
     localStorage.removeItem("hasSession");
-  }
+  }, []);
 
   return (
     <AuthContext.Provider
@@ -112,4 +116,3 @@ export function useAuth() {
 
   return context;
 }
-
