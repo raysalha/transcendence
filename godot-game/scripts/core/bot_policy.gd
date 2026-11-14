@@ -13,6 +13,47 @@ static func should_buy_star(player: PlayerState) -> bool:
 	return player.coins >= GameSession.STAR_COST
 
 
+static func choose_boo_decision(player: PlayerState, players: Array, rng: GameRNG) -> Dictionary:
+	var difficulty := clampi(player.bot_difficulty, 0, 2)
+	var star_targets: Array = []
+	var coin_targets: Array = []
+	for target in players:
+		if target.player_number == player.player_number:
+			continue
+		if target.stars > 0:
+			star_targets.append(target)
+		if target.coins > 0:
+			coin_targets.append(target)
+
+	if not star_targets.is_empty() and player.coins >= GameSession.BOO_STAR_COST:
+		var star_chance: float = [0.25, 0.55, 0.85][difficulty]
+		if rng.randf() < star_chance:
+			var star_target: PlayerState = _pick_boo_target(star_targets, "stars", difficulty, rng)
+			return {
+				"action": GameProtocol.BOO_STEAL_STAR,
+				"target": star_target.player_number
+			}
+
+	if coin_targets.is_empty():
+		return {}
+	var coin_target: PlayerState = _pick_boo_target(coin_targets, "coins", difficulty, rng)
+	return {
+		"action": GameProtocol.BOO_STEAL_COINS,
+		"target": coin_target.player_number
+	}
+
+
+static func _pick_boo_target(candidates: Array, stat: String, difficulty: int, rng: GameRNG) -> PlayerState:
+	if difficulty <= 0 or (difficulty == 1 and rng.randf() < 0.5):
+		return candidates[rng.randi_range(0, candidates.size() - 1)]
+
+	var best: PlayerState = candidates[0]
+	for target in candidates:
+		if int(target.get(stat)) > int(best.get(stat)):
+			best = target
+	return best
+
+
 static func choose_shop_item(player: PlayerState, rng: GameRNG) -> String:
 	var difficulty := clampi(player.bot_difficulty, 0, 2)
 	# Easy is random/casual, hard buys more often.
@@ -83,6 +124,7 @@ static func _landing_score(space: Dictionary, star_space_id: int, space_id: int)
 
 	match str(space.get("type", "")):
 		"shop": return 20
+		"boo": return 15
 		"blue": return 10
 		"event": return 0
 		"red": return -100

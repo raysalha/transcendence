@@ -29,6 +29,7 @@ const MAX_ITEMS := GameProtocol.MAX_ITEMS
 const MAX_TURNS := GameProtocol.MAX_TURNS
 const ITEM_DEFINITIONS := GameProtocol.ITEM_DEFINITIONS
 const SHOP_ITEMS := GameProtocol.SHOP_ITEMS
+const BOO_STAR_COST := GameProtocol.BOO_STAR_COST
 
 enum Phase { IDLE, AWAITING_ROLL, AWAITING_MOVE, AWAITING_PATH_CHOICE, AWAITING_ENCOUNTER, AWAITING_END_TURN, MINIGAME }
 
@@ -50,6 +51,7 @@ var game_over_state: bool = false
 var game_started: bool = false
 
 var star_space_id: int = 4
+var bank_coins: int = 0
 
 var phase: Phase = Phase.IDLE
 var pending_path_choice: Dictionary = {}
@@ -119,6 +121,11 @@ func start_game(player_configs: Array = []) -> void:
 
 	if board_map.star_allowed.size() > 0:
 		star_space_id = int(board_map.star_allowed[0])
+		for id in board_map.star_allowed:
+			var space = board_map.get_space_by_id(int(id))
+			if space != null and space.get("type") != "bank":
+				star_space_id = int(id)
+				break
 	else:
 		star_space_id = 4
 
@@ -127,6 +134,7 @@ func start_game(player_configs: Array = []) -> void:
 	current_turn = 1
 	game_over_state = false
 	turn_in_progress = false
+	bank_coins = 0
 	phase = Phase.AWAITING_ROLL
 	players_updated.emit()
 	state_changed.emit()
@@ -234,6 +242,12 @@ func _resolve_bot_encounter() -> void:
 			if item != "":
 				request_buy_item(player.player_number, item)
 			request_leave_shop(player.player_number)
+		"boo":
+			var decision := BotPolicy.choose_boo_decision(player, players, rng)
+			if decision.is_empty():
+				request_leave_boo(player.player_number)
+			else:
+				request_boo_steal(player.player_number, str(decision.get("action", "")), int(decision.get("target", -1)))
 		_:
 			_clear_encounter_and_resume(player)
 
@@ -264,6 +278,14 @@ func request_buy_item(player_number: int, item_name: String) -> void:
 
 func request_leave_shop(player_number: int) -> void:
 	EncounterRules.request_leave_shop(self, player_number)
+
+
+func request_boo_steal(player_number: int, action: String, target_player: int) -> void:
+	EncounterRules.request_boo_steal(self, player_number, action, target_player)
+
+
+func request_leave_boo(player_number: int) -> void:
+	EncounterRules.request_leave_boo(self, player_number)
 
 
 func request_use_item(player_number: int, item_name: String) -> void:
@@ -320,6 +342,10 @@ func _advance(player: PlayerState) -> void:
 
 func _apply_landed_space(player: PlayerState) -> String:
 	return EncounterRules._apply_landed_space(self, player)
+
+
+func _apply_bank_pass(player: PlayerState) -> String:
+	return EncounterRules._apply_bank_pass(self, player)
 
 
 func _check_encounter_at(player: PlayerState, space_id: int) -> Dictionary:
@@ -434,6 +460,7 @@ func to_state_dict() -> Dictionary:
 		"gameStarted": game_started,
 		"gameOver": game_over_state,
 		"starSpaceId": star_space_id,
+		"bankCoins": bank_coins,
 		"lastDiceRoll": dice_roll,
 		"lastRollKind": last_roll_kind,
 		"lastRollParts": last_roll_parts.duplicate(),

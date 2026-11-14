@@ -88,6 +88,8 @@ func _connect_actions() -> void:
 		ui.connect("buy_" + item + "_pressed", _on_buy_item_pressed.bind(item))
 
 	ui.leave_shop_pressed.connect(_answer_encounter.bind({"type": "leave_shop"}))
+	ui.boo_steal_pressed.connect(_on_boo_steal_pressed)
+	ui.leave_boo_pressed.connect(_answer_encounter.bind({"type": "leave_boo"}))
 	ui.buy_star_pressed.connect(_answer_encounter.bind({"type": "buy_star"}))
 	ui.leave_star_pressed.connect(_answer_encounter.bind({"type": "leave_star"}))
 
@@ -164,6 +166,10 @@ func _on_buy_item_pressed(item: String) -> void:
 	_answer_encounter({"type": "buy_item", "itemName": item})
 
 
+func _on_boo_steal_pressed(action: String, target_player: int) -> void:
+	_answer_encounter({"type": "boo_steal", "action": action, "targetPlayer": target_player})
+
+
 func _receive_event(event: Dictionary) -> void:
 	if event.get("resync", false):
 		_close_prompts()
@@ -212,6 +218,7 @@ func _answer_encounter(message: Dictionary) -> void:
 
 	ui.hide_shop()
 	ui.hide_star_menu()
+	ui.hide_boo_menu()
 	_send_request(message)
 
 
@@ -270,6 +277,7 @@ func _apply_game_state(event: Dictionary) -> void:
 	game_manager.apply_state(snapshot, local_user_id)
 	game_manager.update_player_positions()
 	board.star_space_id = game_manager.star_space_id
+	board.bank_coins = game_manager.bank_coins
 	board.queue_redraw()
 	ui.update_players(game_manager.players)
 	ui.set_game_turn(game_manager.current_turn, game_manager.max_turns)
@@ -312,6 +320,7 @@ func _sync_prompts() -> void:
 func _show_encounter(player_number: int, encounter: Dictionary) -> void:
 	ui.hide_shop()
 	ui.hide_star_menu()
+	ui.hide_boo_menu()
 	if not game_manager.controls_player(player_number):
 		return
 
@@ -323,12 +332,19 @@ func _show_encounter(player_number: int, encounter: Dictionary) -> void:
 			ui.show_shop(coins, inventory_full)
 		"star":
 			ui.show_star_menu(coins)
+		"boo":
+			ui.show_boo_menu(
+				coins,
+				encounter.get("targets", []),
+				int(encounter.get("star_cost", GameProtocol.BOO_STAR_COST))
+			)
 
 
 func _close_prompts() -> void:
 	game_manager.clear_paths()
 	ui.hide_shop()
 	ui.hide_star_menu()
+	ui.hide_boo_menu()
 
 
 func _on_timeline_drained() -> void:

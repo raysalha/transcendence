@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Pre-roll item effects. Rules mutate only the authoritative session.
+const EncounterRules = preload("res://scripts/core/session_encounters.gd")
 
 
 static func request_use_item(session, player_number: int, item_name: String) -> void:
@@ -25,6 +26,15 @@ static func request_use_item(session, player_number: int, item_name: String) -> 
 		player.pending_dice_mode = "mushroom"
 		player.item_used_this_turn = true
 		session.event_message.emit("%s used Mushroom!" % player.player_name)
+		session.players_updated.emit()
+		return
+
+	if item_name == "move_star":
+		if not EncounterRules.move_star(session):
+			return
+		player.remove_item("move_star")
+		player.item_used_this_turn = true
+		session.event_message.emit("%s moved the STAR!" % player.player_name)
 		session.players_updated.emit()
 		return
 
