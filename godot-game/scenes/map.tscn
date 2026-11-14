@@ -5772,5 +5772,5 @@ tile_map_data = PackedByteArray("AAAcABMAAAAwAB0AAAAaABMAAAAqAB0AAAAYABMAAAAwAB0
 tile_set = SubResource("TileSet_hmce1")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=717348744]
-position = Vector2(-192, 126)
+position = Vector2(591, 140)
 texture = ExtResource("2_e0an3")

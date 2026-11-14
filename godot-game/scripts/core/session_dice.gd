@@ -59,4 +59,4 @@ static func _roll_maximum(session, player: PlayerState) -> int:
 		player.cursed_dice_next_roll = false
 		session._last_roll_was_cursed = true
 		return 3
-	return 6
+	return 10
