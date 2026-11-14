@@ -228,7 +228,12 @@ func _handle_message(client: ServerClient, text: String) -> void:
 				"update_bot":
 					host_result = _room_registry.update_bot(room.id, str(msg.get("botUserId", "")), int(msg.get("botDifficulty", -1)), int(msg.get("characterId", -1)))
 				"set_room_settings":
+					if msg.has("mapId") and not MapCatalog.has_map(str(msg.mapId)):
+						_error(client, "Unknown map")
+						return
 					room.maxTurns = clampi(int(msg.get("maxTurns", room.maxTurns)), 1, 99)
+					if msg.has("mapId"):
+						room.mapId = str(msg.mapId)
 				"start_game":
 					host_result = _room_registry.start_game(room.id)
 			if host_result.has("error"):
@@ -275,6 +280,7 @@ func _attach(client: ServerClient, msg: Dictionary) -> void:
 
 func _start_game(room: Dictionary) -> void:
 	var session := GameSession.new()
+	session.set_map(str(room.get("mapId", MapCatalog.DEFAULT_MAP_ID)))
 	session.max_turns = room.maxTurns
 	session.decision_timeout = 90.0
 	add_child(session)
@@ -309,7 +315,7 @@ func _get_player_number(room: Dictionary, user_id: String) -> int:
 
 
 func _valid_fields(msg: Dictionary) -> bool:
-	for field in ["playerName", "roomId", "botUserId", "itemName", "mode"]:
+	for field in ["playerName", "roomId", "botUserId", "itemName", "mode", "mapId"]:
 		if msg.has(field) and (not msg[field] is String or msg[field].length() > 128):
 			return false
 
