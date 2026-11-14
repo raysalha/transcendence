@@ -31,6 +31,7 @@ func setup_animations():
 	var idle_texture = load("res://assets/characters/%d/Idle_4.png" % character_id)
 	var walk_texture = load("res://assets/characters/%d/Walk_6.png" % character_id)
 	var jump_texture = load("res://assets/characters/%d/Jump_8.png" % character_id)
+	var attack_texture = load("res://assets/characters/%d/Attack2_6.png" % character_id)
 
 	var sprite_frames = SpriteFrames.new()
 
@@ -66,6 +67,17 @@ func setup_animations():
 		frame.region = Rect2(i * 32, 0, 32, 32)
 
 		sprite_frames.add_frame("jump", frame)
+
+	sprite_frames.add_animation("attack")
+	sprite_frames.set_animation_speed("attack", 40.0)
+	sprite_frames.set_animation_loop("attack", false)
+
+	for i in range(6):
+		var frame = AtlasTexture.new()
+		frame.atlas = attack_texture
+		frame.region = Rect2(i * 32, 0, 32, 32)
+
+		sprite_frames.add_frame("attack", frame)
 
 	animated_sprite.sprite_frames = sprite_frames
 
