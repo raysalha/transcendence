@@ -25,7 +25,7 @@ const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
 
 func _ready():
 	NetworkManager.room_state.connect(_on_room_state)
-	NetworkManager.game_starting.connect(_on_game_starting)
+	NetworkManager.turn_order_updated.connect(_on_turn_order_updated)
 	NetworkManager.server_error.connect(_on_server_error)
 	NetworkManager.disconnected.connect(_on_disconnected)
 
@@ -222,10 +222,10 @@ func _on_leave_pressed():
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
-func _on_game_starting(_rid: String):
+func _on_turn_order_updated(_state: Dictionary):
 	get_tree().set_meta("online_mode", true)
 	get_tree().set_meta("map_id", NetworkManager.last_map_id)
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	get_tree().change_scene_to_file("res://scenes/turn_order.tscn")
 
 
 func _on_server_error(msg: String):
@@ -240,8 +240,8 @@ func _on_disconnected():
 func _exit_tree():
 	if NetworkManager.room_state.is_connected(_on_room_state):
 		NetworkManager.room_state.disconnect(_on_room_state)
-	if NetworkManager.game_starting.is_connected(_on_game_starting):
-		NetworkManager.game_starting.disconnect(_on_game_starting)
+	if NetworkManager.turn_order_updated.is_connected(_on_turn_order_updated):
+		NetworkManager.turn_order_updated.disconnect(_on_turn_order_updated)
 	if NetworkManager.server_error.is_connected(_on_server_error):
 		NetworkManager.server_error.disconnect(_on_server_error)
 	if NetworkManager.disconnected.is_connected(_on_disconnected):

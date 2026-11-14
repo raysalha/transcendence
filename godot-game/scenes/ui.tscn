@@ -803,7 +803,7 @@ text = "CHOOSE CUSTOM DICE"
 [node name="HintLabel" type="Label" parent="CustomDicePanel/VBoxContainer" unique_id=938422129]
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Use arrows to select 1-6"
+text = "Use arrows to select 1-10"
 
 [node name="HBoxContainer" type="HBoxContainer" parent="CustomDicePanel/VBoxContainer" unique_id=20724555]
 layout_mode = 2

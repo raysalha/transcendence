@@ -15,7 +15,7 @@ static func request_roll(session, player_number: int, custom_value: int = -1, _m
 	if player == null:
 		return
 
-	if player.pending_dice_mode == "custom" and (custom_value < 1 or custom_value > 6):
+	if player.pending_dice_mode == "custom" and (custom_value < 1 or custom_value > GameProtocol.DICE_MAX):
 		return
 
 	var roll_parts: Array[int] = []
@@ -59,4 +59,4 @@ static func _roll_maximum(session, player: PlayerState) -> int:
 		player.cursed_dice_next_roll = false
 		session._last_roll_was_cursed = true
 		return 3
-	return 10
+	return GameProtocol.DICE_MAX

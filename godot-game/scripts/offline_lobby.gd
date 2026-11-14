@@ -81,7 +81,7 @@ func _on_start_button_pressed():
 	get_tree().set_meta("bot_difficulties", bot_difficulties)
 	get_tree().set_meta("max_turns", int(turns_option.get_item_text(turns_option.selected)))
 	get_tree().set_meta("map_id", MapCatalog.id_for_index(map_option.selected))
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	get_tree().change_scene_to_file("res://scenes/turn_order.tscn")
 
 
 func _on_back_button_pressed():

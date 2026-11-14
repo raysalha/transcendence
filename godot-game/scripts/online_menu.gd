@@ -76,7 +76,10 @@ func _on_online_room(_id: String, _players: Array, _host: String) -> void:
 	_online_action = ""
 	get_tree().set_meta("online_mode", true)
 	get_tree().set_meta("map_id", NetworkManager.last_map_id)
-	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn" if NetworkManager.last_game_started else "res://scenes/online_lobby.tscn")
+	var next_scene := "res://scenes/online_lobby.tscn"
+	if NetworkManager.last_game_started:
+		next_scene = "res://scenes/turn_order.tscn" if NetworkManager.last_turn_order_active else "res://scenes/main.tscn"
+	get_tree().change_scene_to_file.call_deferred(next_scene)
 
 
 func _on_online_failure(message: String) -> void:

@@ -8,6 +8,7 @@ const DEFAULT_PORT := 9999
 const TPS := 30 # FPS but for servers
 const MAX_CLIENTS := 256
 const RECONNECT_GRACE_MS := 60000
+const TURN_ORDER_TIEBREAK_MAX := 20
 
 var _tcp := TCPServer.new()
 var _clients: Array[ServerClient] = []
@@ -17,6 +18,8 @@ var _room_registry := RoomRegistry.new()
 var _user_to_client: Dictionary = {}      # userId -> active ServerClient
 var _room_sessions: Dictionary = {}       # roomId -> GameSession
 var _disconnected_until: Dictionary = {}  # userId -> tick timestamp when grace expires
+var _turn_order_rng := GameRNG.new()
+var _turn_order: Dictionary = {}          # roomId -> roll-off state
 
 
 func _ready() -> void:
@@ -130,10 +133,12 @@ func _leave_room(user_id: String) -> void:
 	if result.get("deleted", false):
 		var session: GameSession = _room_sessions.get(room_id)
 		_room_sessions.erase(room_id)
+		_turn_order.erase(room_id)
 		if session != null:
 			session.queue_free()
 	else:
 		_broadcast_to_room(room_id, _room_registry.get_room_state(room_id))
+		_sync_turn_order_after_leave(room_id)
 
 
 func _broadcast_to_room(room_id: String, payload: Dictionary) -> void:
@@ -197,6 +202,9 @@ func _handle_message(client: ServerClient, text: String) -> void:
 		_error(client, "You are not in a room")
 		return
 
+	if _handle_turn_order_message(client, room, msg):
+		return
+
 	match type:
 		"leave_room":
 			_leave_room(client.user_id)
@@ -239,9 +247,11 @@ func _handle_message(client: ServerClient, text: String) -> void:
 			if host_result.has("error"):
 				_error(client, host_result.error)
 				return
+			if type == "start_game":
+				room.turnOrderActive = true
 			_broadcast_to_room(room.id, _room_registry.get_room_state(room.id))
 			if type == "start_game":
-				_start_game(room)
+				_begin_turn_order(room)
 		_:
 			var session: GameSession = _room_sessions.get(room.id)
 			if session == null:
@@ -275,18 +285,198 @@ func _attach(client: ServerClient, msg: Dictionary) -> void:
 		_set_session_connected(room, user_id, true)
 		_broadcast_to_room(room.id, _room_registry.get_room_state(room.id))
 		if room.gameStarted:
-			_send_state(client, room)
+			var roll_state: Dictionary = _turn_order.get(room.id, {})
+			if not roll_state.is_empty():
+				client.send(_turn_order_payload(room, roll_state))
+			else:
+				_send_state(client, room)
+
+
+func _all_room_players(room: Dictionary) -> Array:
+	var all_players: Array = room.get("players", []) + room.get("bots", [])
+	all_players.sort_custom(func(a, b): return a.playerNumber < b.playerNumber)
+	return all_players
+
+
+func _turn_order_payload(room: Dictionary, state: Dictionary) -> Dictionary:
+	var rolls: Dictionary = state.get("rolls", {})
+	var tiebreaks: Dictionary = state.get("tiebreaks", {})
+	var players: Array = []
+	for player in _all_room_players(room):
+		var key := str(player.get("userId", ""))
+		players.append({
+			"userId": key,
+			"playerNumber": int(player.get("playerNumber", 0)),
+			"playerName": str(player.get("playerName", "Player")),
+			"characterId": int(player.get("characterId", 1)),
+			"isBot": bool(player.get("isBot", false)),
+			"connected": bool(player.get("connected", true)),
+			"roll": int(rolls.get(key, 0)),
+			"tiebreak": int(tiebreaks.get(key, 0)),
+			"hasRolled": rolls.has(key),
+		})
+	return {
+		"type": GameProtocol.EVT_TURN_ORDER_STATE,
+		"roomId": str(room.get("id", "")),
+		"round": int(state.get("round", 1)),
+		"message": str(state.get("message", "")),
+		"players": players,
+	}
+
+
+func _begin_turn_order(room: Dictionary) -> void:
+	var state := {"round": 1, "rolls": {}, "tiebreaks": {}, "message": ""}
+	_turn_order[room.id] = state
+	room.turnOrderActive = true
+	_auto_roll_bots(room, state)
+	_broadcast_to_room(room.id, _turn_order_payload(room, state))
+	_check_turn_order_complete(room)
+
+
+func _auto_roll_bots(room: Dictionary, state: Dictionary) -> void:
+	var rolls: Dictionary = state.rolls
+	var tiebreaks: Dictionary = state.tiebreaks
+	for bot in room.get("bots", []):
+		var key := str(bot.get("userId", ""))
+		if key.is_empty() or rolls.has(key):
+			continue
+		rolls[key] = _turn_order_rng.randi_range(1, GameProtocol.DICE_MAX)
+		tiebreaks[key] = _turn_order_rng.randi_range(1, TURN_ORDER_TIEBREAK_MAX)
+
+
+func _check_turn_order_complete(room: Dictionary) -> void:
+	var state: Dictionary = _turn_order.get(room.id, {})
+	if state.is_empty():
+		return
+
+	var all_players := _all_room_players(room)
+	if all_players.size() != GameProtocol.PLAYER_COUNT:
+		return
+
+	var rolls: Dictionary = state.rolls
+	for player in all_players:
+		if not rolls.has(str(player.get("userId", ""))):
+			return
+
+	# The visible d10 decides the order; a bonus roll breaks any primary ties.
+	var tiebreaks: Dictionary = state.tiebreaks
+	var ordered := all_players.duplicate()
+	ordered.sort_custom(func(a, b):
+		var a_key := str(a.userId)
+		var b_key := str(b.userId)
+		var a_roll := int(rolls[a_key])
+		var b_roll := int(rolls[b_key])
+		if a_roll != b_roll:
+			return a_roll > b_roll
+		var a_tiebreak := int(tiebreaks.get(a_key, 0))
+		var b_tiebreak := int(tiebreaks.get(b_key, 0))
+		if a_tiebreak != b_tiebreak:
+			return a_tiebreak > b_tiebreak
+		return int(a.playerNumber) < int(b.playerNumber)
+	)
+	var order_ids: Array = []
+	var ordered_players: Array = []
+	for player in ordered:
+		var key := str(player.get("userId", ""))
+		order_ids.append(key)
+		ordered_players.append({
+			"userId": key,
+			"playerNumber": int(player.get("playerNumber", 0)),
+			"playerName": str(player.get("playerName", "Player")),
+			"characterId": int(player.get("characterId", 1)),
+			"isBot": bool(player.get("isBot", false)),
+			"roll": int(rolls.get(key, 0)),
+			"tiebreak": int(tiebreaks.get(key, 0)),
+			"hasRolled": true,
+		})
+
+	_room_registry.apply_turn_order(room.id, order_ids)
+	room.turnOrderActive = false
+	_turn_order.erase(room.id)
+	_broadcast_to_room(room.id, {
+		"type": GameProtocol.EVT_TURN_ORDER_COMPLETE,
+		"roomId": str(room.id),
+		"round": int(state.get("round", 1)),
+		"players": ordered_players,
+		"order": order_ids,
+	})
+	_schedule_game_start(room.id)
+
+
+func _schedule_game_start(room_id: String) -> void:
+	# Give clients a moment to show the final order before the first turn begins.
+	await get_tree().create_timer(2.5).timeout
+	if not is_inside_tree():
+		return
+	if _room_sessions.has(room_id):
+		return
+	var room := _room_registry.get_room(room_id)
+	if room.is_empty() or not bool(room.get("gameStarted", false)):
+		return
+	_start_game(room)
+
+
+func _sync_turn_order_after_leave(room_id: String) -> void:
+	var state: Dictionary = _turn_order.get(room_id, {})
+	if state.is_empty():
+		return
+	var room := _room_registry.get_room(room_id)
+	if room.is_empty():
+		_turn_order.erase(room_id)
+		return
+	_auto_roll_bots(room, state)
+	_broadcast_to_room(room_id, _turn_order_payload(room, state))
+	_check_turn_order_complete(room)
+
+
+func _handle_turn_order_message(client: ServerClient, room: Dictionary, msg: Dictionary) -> bool:
+	var type := str(msg.get("type", ""))
+	if type != GameProtocol.REQ_ROLL_TURN_ORDER and type != GameProtocol.REQ_GET_TURN_ORDER:
+		return false
+
+	var state: Dictionary = _turn_order.get(room.id, {})
+	if type == GameProtocol.REQ_GET_TURN_ORDER:
+		if state.is_empty():
+			client.send(_room_registry.get_room_state(room.id))
+		else:
+			client.send(_turn_order_payload(room, state))
+		return true
+
+	if state.is_empty():
+		# Late or duplicate roll frames can arrive just after the order was locked.
+		return true
+
+	var user_id := client.user_id
+	if state.rolls.has(user_id):
+		return true
+
+	var is_current_human := false
+	for player in room.get("players", []):
+		if str(player.get("userId", "")) == user_id:
+			is_current_human = true
+			break
+	if not is_current_human:
+		_error(client, "You are not eligible to roll")
+		return true
+
+	state.rolls[user_id] = _turn_order_rng.randi_range(1, GameProtocol.DICE_MAX)
+	state.tiebreaks[user_id] = _turn_order_rng.randi_range(1, TURN_ORDER_TIEBREAK_MAX)
+	state.message = ""
+	_broadcast_to_room(room.id, _turn_order_payload(room, state))
+	_check_turn_order_complete(room)
+	return true
 
 
 func _start_game(room: Dictionary) -> void:
+	room.turnOrderActive = false
+	_turn_order.erase(room.id)
 	var session := GameSession.new()
 	session.set_map(str(room.get("mapId", MapCatalog.DEFAULT_MAP_ID)))
 	session.max_turns = room.maxTurns
 	session.decision_timeout = 90.0
 	add_child(session)
 	var configs: Array = []
-	var all_players: Array = room.players + room.bots
-	all_players.sort_custom(func(a, b): return a.playerNumber < b.playerNumber)
+	var all_players := _all_room_players(room)
 	for player in all_players:
 		configs.append({
 			"name": player.playerName, "characterId": player.characterId,
@@ -297,7 +487,6 @@ func _start_game(room: Dictionary) -> void:
 	_room_sessions[room.id] = session
 	GameProtocol.connect_session(session, func(event: Dictionary): _broadcast_to_room(room.id, event))
 	session.game_over.connect(_on_session_game_over.bind(session))
-	_broadcast_to_room(room.id, {"type": "game_starting", "roomId": room.id})
 	session.start_game(configs)
 
 

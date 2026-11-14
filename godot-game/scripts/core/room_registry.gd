@@ -14,6 +14,7 @@ func create_room(host_user_id: String) -> Dictionary:
 	var room := {
 		"id": room_id, "hostUserId": host_user_id, "players": [], "bots": [],
 		"maxTurns": 20, "mapId": MapCatalog.DEFAULT_MAP_ID, "gameStarted": false,
+		"turnOrderActive": false,
 	}
 	rooms[room_id] = room
 	return room
@@ -170,6 +171,41 @@ func start_game(room_id: String) -> Dictionary:
 	return room
 
 
+func apply_turn_order(room_id: String, ordered_user_ids: Array) -> bool:
+	var room := get_room(room_id)
+	if room.is_empty() or not room.gameStarted:
+		return false
+
+	var all_players: Array = room.players + room.bots
+	all_players.sort_custom(func(a, b): return a.playerNumber < b.playerNumber)
+	var by_user := {}
+	for player in all_players:
+		by_user[str(player.userId)] = player
+
+	var ordered: Array = []
+	var used := {}
+	for user_id in ordered_user_ids:
+		var key := str(user_id)
+		if used.has(key) or not by_user.has(key):
+			continue
+		ordered.append(by_user[key])
+		used[key] = true
+
+	# Keep any player omitted from the order in a stable trailing seat.
+	for player in all_players:
+		var key := str(player.userId)
+		if used.has(key):
+			continue
+		ordered.append(player)
+		used[key] = true
+
+	for i in range(ordered.size()):
+		ordered[i].playerNumber = i + 1
+
+	room_updated.emit(room_id)
+	return true
+
+
 func leave_room(room_id: String, user_id: String) -> Dictionary:
 	if not rooms.has(room_id):
 		return {"error": "Room not found"}
@@ -231,6 +267,7 @@ func get_room_state(room_id: String) -> Dictionary:
 	return {
 		"type": "room_state", "roomId": room_id, "players": all_players,
 		"hostUserId": room.hostUserId, "gameStarted": room.gameStarted,
+		"turnOrderActive": bool(room.get("turnOrderActive", false)),
 		"maxTurns": room.maxTurns, "mapId": room.get("mapId", MapCatalog.DEFAULT_MAP_ID),
 	}
 

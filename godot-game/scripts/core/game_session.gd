@@ -232,7 +232,7 @@ func _take_bot_action(player: PlayerState) -> void:
 				if phase != Phase.AWAITING_ROLL:
 					return
 			if player.pending_dice_mode == "custom":
-				request_roll(player.player_number, rng.randi_range(1, 6))
+				request_roll(player.player_number, rng.randi_range(1, GameProtocol.DICE_MAX))
 			else:
 				request_roll(player.player_number)
 		Phase.AWAITING_MOVE:
