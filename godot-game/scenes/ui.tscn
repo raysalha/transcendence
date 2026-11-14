@@ -474,9 +474,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -125.0
-offset_top = -225.0
+offset_top = -195.0
 offset_right = 125.0
-offset_bottom = 225.0
+offset_bottom = 195.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -488,9 +488,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -111.5
-offset_top = -156.0
+offset_top = -176.0
 offset_right = 111.5
-offset_bottom = 156.0
+offset_bottom = 176.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -509,6 +509,14 @@ theme_override_constants/icon_max_width = 30
 text = "Mushroom - 5 Coins
 (+3 Dice)"
 icon = ExtResource("4_cgfq5")
+alignment = 0
+
+[node name="BuyMoveStarButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348790]
+layout_mode = 2
+theme_override_constants/icon_max_width = 30
+text = "Move Star - 5 Coins
+(move Star to a random spot)"
+icon = ExtResource("3_yev5y")
 alignment = 0
 
 [node name="BuyCustomDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=210652487]
@@ -599,6 +607,80 @@ text = "YES - 20 Coins"
 layout_mode = 2
 text = "NO"
 
+[node name="BooPanel" type="Panel" parent="." unique_id=1400000001]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -205.0
+offset_right = 160.0
+offset_bottom = 205.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="BooPanel" unique_id=1400000002]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -140.0
+offset_top = -185.0
+offset_right = 140.0
+offset_bottom = 185.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Title" type="Label" parent="BooPanel/VBoxContainer" unique_id=1400000003]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "B O O !"
+
+[node name="CoinsLabel" type="Label" parent="BooPanel/VBoxContainer" unique_id=1400000004]
+layout_mode = 2
+text = "# Coins"
+
+[node name="PromptLabel" type="Label" parent="BooPanel/VBoxContainer" unique_id=1400000005]
+layout_mode = 2
+text = "Choose what to steal:"
+
+[node name="StealCoinsButton" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000006]
+layout_mode = 2
+text = "Steal Coins (Free, 1-15)"
+
+[node name="StealStarButton" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000007]
+layout_mode = 2
+text = "Steal a Star - 50 Coins"
+
+[node name="TargetLabel" type="Label" parent="BooPanel/VBoxContainer" unique_id=1400000008]
+visible = false
+layout_mode = 2
+text = "Choose a player:"
+
+[node name="BooTarget1Button" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000009]
+visible = false
+layout_mode = 2
+
+[node name="BooTarget2Button" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000010]
+visible = false
+layout_mode = 2
+
+[node name="BooTarget3Button" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000011]
+visible = false
+layout_mode = 2
+
+[node name="BooTarget4Button" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000012]
+visible = false
+layout_mode = 2
+
+[node name="BooLeaveButton" type="Button" parent="BooPanel/VBoxContainer" unique_id=1400000013]
+layout_mode = 2
+text = "Leave"
+
 [node name="ItemPanel" type="Panel" parent="." unique_id=54667843]
 visible = false
 anchors_preset = 8
@@ -638,6 +720,13 @@ theme_override_constants/icon_max_width = 30
 text = "Use Mushroom
 (+3 Dice)"
 icon = ExtResource("4_cgfq5")
+
+[node name="MoveStarButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=1779210840]
+layout_mode = 2
+theme_override_constants/icon_max_width = 30
+text = "Use Move Star
+(move Star to a random spot)"
+icon = ExtResource("3_yev5y")
 
 [node name="CustomDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=640466161]
 layout_mode = 2
@@ -744,6 +833,7 @@ text = "Roll selected number"
 [connection signal="pressed" from="ActionButtons/ViewMapButton" to="." method="_on_view_map_button_pressed"]
 [connection signal="pressed" from="GameOverPanel/RestartButton" to="." method="_on_restart_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMoveStarButton" to="." method="_on_buy_move_star_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCustomDiceButton" to="." method="_on_buy_custom_dice_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyDoubleDiceButton" to="." method="_on_buy_double_dice_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCurseDiceButton" to="." method="_on_buy_curse_dice_button_pressed"]
@@ -752,7 +842,11 @@ text = "Roll selected number"
 [connection signal="pressed" from="ShopPanel/VBoxContainer/ShopLeaveButton" to="." method="_on_shop_leave_button_pressed"]
 [connection signal="pressed" from="StarPanel/VBoxContainer/BuyStarButton" to="." method="_on_buy_star_button_pressed"]
 [connection signal="pressed" from="StarPanel/VBoxContainer/StarLeaveButton" to="." method="_on_star_leave_button_pressed"]
+[connection signal="pressed" from="BooPanel/VBoxContainer/StealCoinsButton" to="." method="_on_boo_steal_coins_button_pressed"]
+[connection signal="pressed" from="BooPanel/VBoxContainer/StealStarButton" to="." method="_on_boo_steal_star_button_pressed"]
+[connection signal="pressed" from="BooPanel/VBoxContainer/BooLeaveButton" to="." method="_on_boo_leave_button_pressed"]
 [connection signal="pressed" from="ItemPanel/VBoxContainer/MushroomButton" to="." method="_on_mushroom_button_pressed"]
+[connection signal="pressed" from="ItemPanel/VBoxContainer/MoveStarButton" to="." method="_on_move_star_button_pressed"]
 [connection signal="pressed" from="ItemPanel/VBoxContainer/CustomDiceButton" to="." method="_on_custom_dice_button_pressed"]
 [connection signal="pressed" from="ItemPanel/VBoxContainer/DoubleDiceButton" to="." method="_on_double_dice_button_pressed"]
 [connection signal="pressed" from="ItemPanel/VBoxContainer/CurseDiceButton" to="." method="_on_curse_dice_button_pressed"]

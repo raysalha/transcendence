@@ -11,6 +11,8 @@ const REQ_CHOOSE_PATH := "choose_path"
 const REQ_USE_ITEM := "use_item"
 const REQ_BUY_ITEM := "buy_item"
 const REQ_LEAVE_SHOP := "leave_shop"
+const REQ_BOO_STEAL := "boo_steal"
+const REQ_LEAVE_BOO := "leave_boo"
 const REQ_BUY_STAR := "buy_star"
 const REQ_LEAVE_STAR := "leave_star"
 const REQ_END_TURN := "end_turn"
@@ -43,6 +45,7 @@ const EVT_PONG := "pong"
 # Encounter kinds
 const ENCOUNTER_STAR := "star"
 const ENCOUNTER_SHOP := "shop"
+const ENCOUNTER_BOO := "boo"
 
 # Dice modes
 const DICE_ROLL := "ROLL"
@@ -57,9 +60,18 @@ const STAR_COST := 20
 const MUSHROOM_BONUS := 3
 const MAX_ITEMS := 3
 const MAX_TURNS := 20
+const BANK_PASS_FEE := 5
+
+# Boo space
+const BOO_STAR_COST := 50
+const BOO_COIN_MIN := 1
+const BOO_COIN_MAX := 15
+const BOO_STEAL_COINS := "coins"
+const BOO_STEAL_STAR := "star"
 
 const ITEM_DEFINITIONS := {
 	"mushroom": {"label": "Mushroom", "cost": 5},
+	"move_star": {"label": "Move Star", "cost": 5},
 	"custom_dice": {"label": "Custom Dice", "cost": 8},
 	"double_dice": {"label": "Double Dice", "cost": 12},
 	"curse_dice": {"label": "Curse Dice", "cost": 8},
@@ -67,7 +79,7 @@ const ITEM_DEFINITIONS := {
 	"swap_block": {"label": "Swap Block", "cost": 10},
 }
 
-const SHOP_ITEMS := ["mushroom", "custom_dice", "double_dice", "curse_dice", "gold_pipe", "swap_block"]
+const SHOP_ITEMS := ["mushroom", "move_star", "custom_dice", "double_dice", "curse_dice", "gold_pipe", "swap_block"]
 
 
 # Both hosts copy at emission so queued local events cannot alias session data.
@@ -96,6 +108,8 @@ static func dispatch_request(session: GameSession, player_number: int, message: 
 		"use_item": session.request_use_item(player_number, str(message.get("itemName", "")))
 		"buy_item": session.request_buy_item(player_number, str(message.get("itemName", "")))
 		"leave_shop": session.request_leave_shop(player_number)
+		"boo_steal": session.request_boo_steal(player_number, str(message.get("action", "")), int(message.get("targetPlayer", -1)))
+		"leave_boo": session.request_leave_boo(player_number)
 		"buy_star": session.request_buy_star(player_number)
 		"leave_star": session.request_leave_star(player_number)
 		"end_turn": session.request_end_turn(player_number)

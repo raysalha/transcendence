@@ -44,6 +44,7 @@ static func _advance(session, player: PlayerState) -> void:
 		player.space_id = next_space
 		session._steps_moved_count += 1
 		session._steps_visited.append(next_space)
+		_apply_bank_pass(session, player, next_space)
 
 		# Check for encounter while passing/landing on space
 		var encounter = session._check_encounter_at(player, next_space)
@@ -52,6 +53,21 @@ static func _advance(session, player: PlayerState) -> void:
 			return
 
 	_finish_movement(session, player)
+
+
+static func _apply_bank_pass(session, player: PlayerState, space_id: int) -> void:
+	# Only passing through the bank charges the fee. Landing collects it later
+	# when the movement finishes and _apply_landed_space runs.
+	if session._steps_moved_count >= session._last_roll_value:
+		return
+	if session.board_map.get_space_next(space_id).is_empty():
+		return
+	var space = session.board_map.get_space_by_id(space_id)
+	if space == null or space.get("type") != "bank":
+		return
+	var message: String = session._apply_bank_pass(player)
+	if message != "":
+		session.event_message.emit(message)
 
 
 static func _emit_movement(session, player: PlayerState, finished: bool) -> void:
@@ -103,6 +119,7 @@ static func request_choose_path(session, player_number: int, space_id: int) -> v
 	player.space_id = space_id
 	session._steps_moved_count += 1
 	session._steps_visited.append(space_id)
+	_apply_bank_pass(session, player, space_id)
 
 	# Check for encounter
 	var encounter = session._check_encounter_at(player, space_id)

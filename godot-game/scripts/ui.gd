@@ -3,6 +3,7 @@ extends CanvasLayer
 signal dice_pressed
 signal restart_pressed
 signal buy_mushroom_pressed
+signal buy_move_star_pressed
 signal buy_custom_dice_pressed
 signal buy_double_dice_pressed
 signal buy_curse_dice_pressed
@@ -11,8 +12,11 @@ signal buy_swap_block_pressed
 signal leave_shop_pressed
 signal buy_star_pressed
 signal leave_star_pressed
+signal boo_steal_pressed(action: String, target_player: int)
+signal leave_boo_pressed
 signal use_item_pressed
 signal use_mushroom_pressed
+signal use_move_star_pressed
 signal use_custom_dice_pressed
 signal use_double_dice_pressed
 signal use_curse_dice_pressed
@@ -24,6 +28,7 @@ signal custom_dice_confirmed(value: int)
 
 const ITEM_ICONS := {
 	"mushroom": preload("res://assets/iconpack/mushroom.png"),
+	"move_star": preload("res://assets/iconpack/star.png"),
 	"custom_dice": preload("res://assets/iconpack/custom_dice.png"),
 	"double_dice": preload("res://assets/iconpack/double_dice.png"),
 	"curse_dice": preload("res://assets/iconpack/curse_dice.png"),
@@ -33,10 +38,16 @@ const ITEM_ICONS := {
 
 var custom_dice_value := 1
 var current_player_number := 1
+var boo_selected_action := ""
+var boo_targets: Array = []
+var boo_coins := 0
 
 
 func _ready():
 	_set_mouse_passthrough($PlayersPanel)
+	for i in range(4):
+		var button = $BooPanel/VBoxContainer.get_node("BooTarget" + str(i + 1) + "Button")
+		button.pressed.connect(_on_boo_target_button_pressed.bind(i))
 
 
 func _set_mouse_passthrough(node: Node):
@@ -262,8 +273,90 @@ func hide_star_menu():
 	$StarPanel.visible = false
 
 
+func show_boo_menu(coins: int, targets: Array, star_cost: int):
+	$BooPanel.visible = true
+	boo_selected_action = ""
+	boo_targets = targets
+	boo_coins = coins
+	$BooPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins)
+	$BooPanel/VBoxContainer/StealCoinsButton.disabled = false
+	$BooPanel/VBoxContainer/StealStarButton.disabled = coins < star_cost
+	$BooPanel/VBoxContainer/StealStarButton.text = "Steal a Star - %d Coins" % star_cost
+	_update_boo_targets()
+
+
+func hide_boo_menu():
+	$BooPanel.visible = false
+	boo_selected_action = ""
+	boo_targets = []
+
+
+func _update_boo_targets():
+	var target_label = $BooPanel/VBoxContainer/TargetLabel
+	var choosing_target := not boo_selected_action.is_empty()
+	target_label.visible = choosing_target
+	target_label.text = (
+		"Choose who to steal coins from:"
+		if boo_selected_action == GameProtocol.BOO_STEAL_COINS
+		else "Choose who to steal a star from:"
+	)
+
+	for i in range(4):
+		var button = $BooPanel/VBoxContainer.get_node("BooTarget" + str(i + 1) + "Button")
+		if i >= boo_targets.size():
+			button.visible = false
+			continue
+
+		var target: Dictionary = boo_targets[i]
+		button.visible = choosing_target
+		button.text = "%s - %d coins / %d stars" % [
+			str(target.get("playerName", "Player %d" % (i + 1))),
+			int(target.get("coins", 0)),
+			int(target.get("stars", 0)),
+		]
+
+		var eligible := false
+		if boo_selected_action == GameProtocol.BOO_STEAL_COINS:
+			eligible = int(target.get("coins", 0)) > 0
+		elif boo_selected_action == GameProtocol.BOO_STEAL_STAR:
+			eligible = int(target.get("stars", 0)) > 0
+		button.disabled = not eligible
+
+
+func _on_boo_steal_coins_button_pressed():
+	boo_selected_action = GameProtocol.BOO_STEAL_COINS
+	_update_boo_targets()
+
+
+func _on_boo_steal_star_button_pressed():
+	if boo_coins < GameProtocol.BOO_STAR_COST:
+		return
+	boo_selected_action = GameProtocol.BOO_STEAL_STAR
+	_update_boo_targets()
+
+
+func _on_boo_target_button_pressed(target_index: int):
+	if boo_selected_action.is_empty():
+		return
+	if target_index < 0 or target_index >= boo_targets.size():
+		return
+	var target: Dictionary = boo_targets[target_index]
+	var target_player := int(target.get("playerNumber", -1))
+	if target_player < 1:
+		return
+	boo_steal_pressed.emit(boo_selected_action, target_player)
+
+
+func _on_boo_leave_button_pressed():
+	leave_boo_pressed.emit()
+
+
 func _on_buy_mushroom_button_pressed():
 	buy_mushroom_pressed.emit()
+
+
+func _on_buy_move_star_button_pressed():
+	buy_move_star_pressed.emit()
 
 
 func _on_buy_custom_dice_button_pressed():
@@ -302,6 +395,7 @@ func show_item_menu(items: Array):
 	var panel = $ItemPanel
 	var container = panel.get_node("VBoxContainer")
 	var mushroom_button = container.get_node("MushroomButton")
+	var move_star_button = container.get_node("MoveStarButton")
 	var custom_dice_button = container.get_node("CustomDiceButton")
 	var double_dice_button = container.get_node("DoubleDiceButton")
 	var curse_dice_button = container.get_node("CurseDiceButton")
@@ -312,6 +406,8 @@ func show_item_menu(items: Array):
 
 	mushroom_button.visible = items.has("mushroom")
 	mushroom_button.disabled = not items.has("mushroom")
+	move_star_button.visible = items.has("move_star")
+	move_star_button.disabled = not items.has("move_star")
 	custom_dice_button.visible = items.has("custom_dice")
 	custom_dice_button.disabled = not items.has("custom_dice")
 	double_dice_button.visible = items.has("double_dice")
@@ -334,6 +430,10 @@ func _on_use_item_button_pressed():
 
 func _on_mushroom_button_pressed():
 	use_mushroom_pressed.emit()
+
+
+func _on_move_star_button_pressed():
+	use_move_star_pressed.emit()
 
 
 func _on_custom_dice_button_pressed():

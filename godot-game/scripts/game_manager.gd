@@ -18,6 +18,7 @@ var current_turn := 1
 var max_turns := 20
 var dice_roll := 0
 var star_space_id := 4
+var bank_coins := 0
 var online_mode := false
 var online_local_player_number := 0
 var game_over_state := false
@@ -95,6 +96,7 @@ func apply_state(snapshot: Dictionary, local_user_id: String = "") -> void:
 	current_turn = int(state.get("currentTurn", 1))
 	max_turns = int(state.get("maxTurns", max_turns))
 	star_space_id = int(state.get("starSpaceId", star_space_id))
+	bank_coins = int(state.get("bankCoins", bank_coins))
 	game_over_state = bool(state.get("gameOver", false))
 
 

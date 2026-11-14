@@ -8,6 +8,7 @@ const STAR_SIZE := 60.0
 var spaces: Array = []
 var star_allowed: Array[int] = []
 var star_space_id := -1
+var bank_coins := 0
 
 
 func _ready():
@@ -81,6 +82,26 @@ func _draw():
 		draw_circle(pos, 35.0, Color.WHITE, false, 10.0)
 		draw_circle(pos, 35.0, color)
 
+		if str(space["type"]) == "bank":
+			draw_string(
+				ThemeDB.fallback_font,
+				pos + Vector2(-35.0, -2.0),
+				"BANK",
+				HORIZONTAL_ALIGNMENT_CENTER,
+				70.0,
+				11,
+				Color(0.15, 0.1, 0.0)
+			)
+			draw_string(
+				ThemeDB.fallback_font,
+				pos + Vector2(-35.0, 16.0),
+				str(bank_coins),
+				HORIZONTAL_ALIGNMENT_CENTER,
+				70.0,
+				14,
+				Color(0.15, 0.1, 0.0)
+			)
+
 	if star_space_id != -1:
 		var star_space = get_space_by_id(star_space_id)
 
@@ -106,6 +127,12 @@ func get_space_color(type: String) -> Color:
 
 		"shop":
 			return Color(0.9, 0.7, 0.2)
+
+		"boo":
+			return Color(0.65, 0.35, 0.95)
+
+		"bank":
+			return Color(1.0, 0.92, 0.1)
 
 		_:
 			return Color.GRAY
