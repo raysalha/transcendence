@@ -64,7 +64,8 @@ func _ready():
 			})
 	
 		var max_turns := int(get_tree().get_meta("max_turns", 20))
-		local_transport.setup(configs, max_turns)
+		var map_id := str(get_tree().get_meta("map_id", MapCatalog.DEFAULT_MAP_ID))
+		local_transport.setup(configs, max_turns, map_id)
 
 
 func _process(delta: float):
@@ -275,6 +276,11 @@ func _play_event(event: Dictionary) -> void:
 
 func _apply_game_state(event: Dictionary) -> void:
 	var snapshot: Dictionary = event.get("state", {})
+	var state_map_id := str(snapshot.get("mapId", ""))
+	if not state_map_id.is_empty():
+		board.set_map(state_map_id)
+	get_tree().set_meta("map_id", board.map_id)
+
 	var local_user_id: String = NetworkManager.user_id if online_mode else ""
 	game_manager.apply_state(snapshot, local_user_id)
 	game_manager.update_player_positions()
@@ -458,6 +464,10 @@ func _on_dice_pressed():
 
 
 func _on_restart_pressed():
+	_on_exit_to_main_menu()
+
+
+func _on_exit_to_main_menu():
 	if online_mode:
 		NetworkManager.leave_room()
 	get_tree().set_meta("online_mode", false)

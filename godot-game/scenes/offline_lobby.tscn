@@ -239,6 +239,17 @@ popup/item_5/id = 5
 [node name="ETALabel" type="Label" parent="VBoxContainer/Turns" unique_id=1996452166]
 layout_mode = 2
 
+[node name="Map" type="HBoxContainer" parent="VBoxContainer" unique_id=1126955026]
+layout_mode = 2
+alignment = 1
+
+[node name="MapLabel" type="Label" parent="VBoxContainer/Map" unique_id=1578073304]
+layout_mode = 2
+text = "Map:"
+
+[node name="MapOption" type="OptionButton" parent="VBoxContainer/Map" unique_id=1728424550]
+layout_mode = 2
+
 [node name="Buttons" type="HBoxContainer" parent="VBoxContainer" unique_id=648955005]
 layout_mode = 2
 alignment = 1

@@ -83,10 +83,13 @@ router.get("/google/callback", async (req, res) => {
       });
 
       if (user) {
-        // Link Google to existing account
+        // Link Google to existing account. Keep a custom avatar if one exists.
         user = await prisma.user.update({
           where: { id: user.id },
-          data: { googleId: data.id },
+          data: {
+            googleId: data.id,
+            ...(user.avatarUrl ? {} : { avatarUrl: data.picture ?? null }),
+          },
         });
       } else {
         // Create new account
@@ -96,6 +99,7 @@ router.get("/google/callback", async (req, res) => {
             email: data.email,
             googleId: data.id,
             username: username,
+            avatarUrl: data.picture ?? null,
           },
         });
       }

@@ -5,11 +5,13 @@ import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import { createServer } from "node:http";
 import authRouter from "./routes/auth.js";
+import avatarRouter from "./routes/avatar.js";
 import friendsRouter from "./routes/friends.js";
 import gameResultsRouter from "./routes/game-results.js";
 import messagesRouter from "./routes/messages.js";
 import statsRouter from "./routes/stats.js";
 import usersRouter from "./routes/users.js";
+import { UPLOAD_DIR } from "./config/uploads.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
 import { prisma } from "./prisma.js";
 import { registerGameSocket } from "./game/game-socket.js";
@@ -35,6 +37,8 @@ app.use(cors(cors_settings));
 app.use(express.json({ limit: "512kb" }));
 app.use(cookieParser());
 
+app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", immutable: true }));
+
 app.get("/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -55,6 +59,7 @@ app.use(messagesRouter);
 app.use(friendsRouter);
 app.use(statsRouter);
 app.use(usersRouter);
+app.use(avatarRouter);
 
 // Socket.IO authentication
 io.use((socket, next) => {

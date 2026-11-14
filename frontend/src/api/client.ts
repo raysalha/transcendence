@@ -1,27 +1,31 @@
-const API_URL = import.meta.env.VITE_BACKEND_URL;
+const API_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
 
 export async function apiFetch(path: string, options: RequestInit = {}) {
   return request(path, options);
 }
 
 export function apiFetchAuth<T = unknown>(path: string, token: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+
   return request(path, {
     ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...options.headers,
-    },
+    headers,
   }) as Promise<T>;
 }
 
 async function request(path: string, options: RequestInit = {}) {
+  const headers = new Headers(options.headers);
+
+  // Let the browser set the multipart boundary for FormData uploads.
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    headers,
   });
 
   if (response.status === 204) return null;

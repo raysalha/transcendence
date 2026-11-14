@@ -1,0 +1,85 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" uid="uid://d1duvs6xk7mhu" path="res://scripts/pause_menu.gd" id="1_pause"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.97, 0.95, 0.83, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.03, 0.12, 0.18, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0.03, 0.12, 0.18, 0.4)
+shadow_size = 8
+shadow_offset = Vector2(0, 5)
+
+[node name="PauseMenu" type="CanvasLayer"]
+visible = false
+layer = 100
+script = ExtResource("1_pause")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.08, 0.12, 0.72)
+
+[node name="CenterContainer" type="CenterContainer" parent="Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Backdrop/CenterContainer"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Backdrop/CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Backdrop/CenterContainer/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Backdrop/CenterContainer/Panel/Margin/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_font_sizes/font_size = 40
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Backdrop/CenterContainer/Panel/Margin/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.3, 0.32, 1)
+theme_override_font_sizes/font_size = 18
+text = "The game is still running."
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Backdrop/CenterContainer/Panel/Margin/VBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Continue"
+
+[node name="ExitButton" type="Button" parent="Backdrop/CenterContainer/Panel/Margin/VBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.12, 0.12, 1)
+theme_override_font_sizes/font_size = 22
+text = "Exit"
+
+[connection signal="pressed" from="Backdrop/CenterContainer/Panel/Margin/VBoxContainer/ResumeButton" to="." method="_on_resume_button_pressed"]
+[connection signal="pressed" from="Backdrop/CenterContainer/Panel/Margin/VBoxContainer/ExitButton" to="." method="_on_exit_button_pressed"]

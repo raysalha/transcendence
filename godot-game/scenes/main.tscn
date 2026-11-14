@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://c3grd3ymo3l4k" path="res://scripts/main.gd" id="1_sugp2"]
 [ext_resource type="PackedScene" uid="uid://bt6jlyt4ypi6x" path="res://scenes/board.tscn" id="3_jyhfs"]
 [ext_resource type="PackedScene" uid="uid://bkvsr4yeilf2j" path="res://scenes/ui.tscn" id="3_sugp2"]
+[ext_resource type="PackedScene" path="res://scenes/pause_menu.tscn" id="4_pause"]
 
 [node name="Main" type="Node2D" unique_id=1057798565]
 script = ExtResource("1_sugp2")
@@ -14,5 +15,8 @@ position_smoothing_enabled = true
 
 [node name="UI" parent="." unique_id=150300144 instance=ExtResource("3_sugp2")]
 
+[node name="PauseMenu" parent="." instance=ExtResource("4_pause")]
+
 [connection signal="dice_pressed" from="UI" to="." method="_on_dice_pressed"]
 [connection signal="restart_pressed" from="UI" to="." method="_on_restart_pressed"]
+[connection signal="exit_requested" from="PauseMenu" to="." method="_on_exit_to_main_menu"]

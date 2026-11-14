@@ -8,6 +8,7 @@ interface User {
   email: string;
   displayName?: string | null;
   username?: string;
+  avatarUrl?: string | null;
   hasPassword?: boolean;
   hasGoogle?: boolean;
 }
@@ -21,6 +22,7 @@ interface AuthContextType {
 
   login: (accessToken: string, sessionId: string, user: User) => void;
   logout: () => void;
+  updateUser: (patch: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -90,6 +92,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("hasSession");
   }, []);
 
+  const updateUser = useCallback((patch: Partial<User>) => {
+    setUser((current) => (current ? { ...current, ...patch } : current));
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -100,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         socket,
         login,
         logout,
+        updateUser,
       }}
     >
       {children}

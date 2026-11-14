@@ -34,6 +34,7 @@ const BOO_STAR_COST := GameProtocol.BOO_STAR_COST
 enum Phase { IDLE, AWAITING_ROLL, AWAITING_MOVE, AWAITING_PATH_CHOICE, AWAITING_ENCOUNTER, AWAITING_END_TURN, MINIGAME }
 
 var board_map: BoardMap
+var map_id: String = MapCatalog.DEFAULT_MAP_ID
 var rng: GameRNG
 
 var players: Array[PlayerState] = []
@@ -96,7 +97,7 @@ const MINIGAME_ROTATION := ["leaf_leap", "coin_scramble", "button_mash"]
 
 func _init() -> void:
 	board_map = BoardMap.new()
-	board_map.load_from_file()
+	set_map(MapCatalog.DEFAULT_MAP_ID)
 	rng = GameRNG.new()
 
 	players.clear()
@@ -109,6 +110,16 @@ func _init() -> void:
 		p.coins = 10
 		p.stars = 0
 		players.append(p)
+
+
+func set_map(value: String) -> bool:
+	var definition := MapCatalog.get_definition(value)
+	if definition.is_empty():
+		return false
+	if not board_map.load_from_file(str(definition.json_path)):
+		return false
+	map_id = str(definition.id)
+	return true
 
 
 func start_game(player_configs: Array = []) -> void:
@@ -538,6 +549,7 @@ func to_state_dict() -> Dictionary:
 		"currentPlayer": current_player,
 		"currentTurn": current_turn,
 		"maxTurns": max_turns,
+		"mapId": map_id,
 		"turnInProgress": turn_in_progress,
 		"gameStarted": game_started,
 		"gameOver": game_over_state,

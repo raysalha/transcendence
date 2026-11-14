@@ -36,12 +36,14 @@ extends Control
 ]
 
 @onready var turns_option = $VBoxContainer/Turns/TurnsOption
+@onready var map_option = $VBoxContainer/Map/MapOption
 
 
 func _ready():
 	get_tree().set_meta("online_mode", false)
 	turns_option.select(3)
 	_on_turns_option_item_selected(3)
+	_populate_maps()
 
 	player_options[0].select(0)
 	for i in range(1, 4):
@@ -78,11 +80,19 @@ func _on_start_button_pressed():
 	get_tree().set_meta("character_ids", character_ids)
 	get_tree().set_meta("bot_difficulties", bot_difficulties)
 	get_tree().set_meta("max_turns", int(turns_option.get_item_text(turns_option.selected)))
+	get_tree().set_meta("map_id", MapCatalog.id_for_index(map_option.selected))
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func _on_back_button_pressed():
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+func _populate_maps() -> void:
+	map_option.clear()
+	for definition in MapCatalog.maps():
+		map_option.add_item(str(definition.label))
+	map_option.select(MapCatalog.default_index())
 
 
 func _update_difficulty_control(player_index: int):

@@ -5,6 +5,7 @@ const BOARD_OFFSET := Vector2(200, 150)
 const STAR_TEXTURE = preload("res://assets/iconpack/star.png")
 const STAR_SIZE := 60.0
 
+var map_id: String = MapCatalog.DEFAULT_MAP_ID
 var spaces: Array = []
 var star_allowed: Array[int] = []
 var star_space_id := -1
@@ -12,16 +13,38 @@ var bank_coins := 0
 
 
 func _ready():
-	load_map("res://maps/map1.json")
+	var requested_map := str(get_tree().get_meta("map_id", MapCatalog.DEFAULT_MAP_ID))
+	if not set_map(requested_map):
+		set_map(MapCatalog.DEFAULT_MAP_ID)
+
+
+func set_map(value: String) -> bool:
+	if value == map_id and not spaces.is_empty():
+		return true
+
+	var definition := MapCatalog.get_definition(value)
+	if definition.is_empty():
+		push_error("Unknown map: " + value)
+		return false
+
+	if not load_map(str(definition.json_path)):
+		return false
+
+	map_id = str(definition.id)
+	for node_name in ["Map0", "Map1"]:
+		var map_node := get_node_or_null(node_name)
+		if map_node != null:
+			map_node.visible = node_name == str(definition.scene_node)
 	queue_redraw()
+	return true
 
 
-func load_map(path: String):
+func load_map(path: String) -> bool:
 	var file = FileAccess.open(path, FileAccess.READ)
 
 	if file == null:
 		push_error("Could not open map: " + path)
-		return
+		return false
 
 	var json_text = file.get_as_text()
 	file.close()
@@ -31,17 +54,17 @@ func load_map(path: String):
 
 	if error != OK:
 		push_error("Could not parse map JSON: " + json.get_error_message())
-		return
+		return false
 
 	var map_data = json.data
 
 	if not map_data is Dictionary:
 		push_error("Map JSON root must be an object")
-		return
+		return false
 
 	if not map_data.has("spaces"):
 		push_error("Map JSON is missing 'spaces'")
-		return
+		return false
 
 	spaces = map_data["spaces"]
 
@@ -53,13 +76,7 @@ func load_map(path: String):
 	else:
 		push_error("Map JSON is missing 'star_allowed'")
 
-	star_allowed.clear()
-
-	if map_data.has("star_allowed"):
-		for id in map_data["star_allowed"]:
-			star_allowed.append(int(id))
-	else:
-		push_error("Map JSON is missing 'star_allowed'")
+	return true
 
 
 func _draw():

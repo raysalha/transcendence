@@ -23,6 +23,7 @@ interface UserResult {
   id: string;
   username: string;
   displayName: string | null;
+  avatarUrl: string | null;
 }
 
 export default function Chat() {
@@ -214,7 +215,7 @@ export default function Chat() {
                         : "text-ink-soft hover:bg-white/5 hover:text-ink",
                     )}
                   >
-                    <Avatar name={friend.displayName || friend.username} size="sm" />
+                    <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="sm" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{friend.displayName || friend.username}</p>
                       <p className="truncate text-xs text-ink-faint">@{friend.username}</p>
@@ -230,7 +231,7 @@ export default function Chat() {
           <header className="flex items-center gap-3 border-b border-line px-5 py-4">
             {otherUser ? (
               <>
-                <Avatar name={otherUser.displayName || otherUser.username} size="sm" />
+                <Avatar name={otherUser.displayName || otherUser.username} src={otherUser.avatarUrl} size="sm" />
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold text-ink">
                     {otherUser.displayName || otherUser.username}
@@ -265,9 +266,18 @@ export default function Chat() {
             ) : (
               messages.map((message) => {
                 const isMine = message.senderId === user?.id;
+                const senderName = isMine
+                  ? user?.displayName || user?.username || "You"
+                  : otherUser?.displayName || otherUser?.username || "?";
+                const senderAvatar = isMine ? user?.avatarUrl : otherUser?.avatarUrl;
 
                 return (
-                  <div key={message.id} className={cn("flex", isMine ? "justify-end" : "justify-start")}>
+                  <div
+                    key={message.id}
+                    className={cn("flex items-end gap-2", isMine ? "justify-end" : "justify-start")}
+                  >
+                    {!isMine && <Avatar name={senderName} src={senderAvatar} size="sm" />}
+
                     <div
                       className={cn(
                         "max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-lg shadow-black/10",
@@ -286,6 +296,8 @@ export default function Chat() {
                         {new Date(message.createdAt).toLocaleTimeString()}
                       </p>
                     </div>
+
+                    {isMine && <Avatar name={senderName} src={senderAvatar} size="sm" />}
                   </div>
                 );
               })

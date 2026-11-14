@@ -13,7 +13,7 @@ func create_room(host_user_id: String) -> Dictionary:
 	var room_id := _generate_room_id()
 	var room := {
 		"id": room_id, "hostUserId": host_user_id, "players": [], "bots": [],
-		"maxTurns": 20, "gameStarted": false,
+		"maxTurns": 20, "mapId": MapCatalog.DEFAULT_MAP_ID, "gameStarted": false,
 	}
 	rooms[room_id] = room
 	return room
@@ -231,7 +231,7 @@ func get_room_state(room_id: String) -> Dictionary:
 	return {
 		"type": "room_state", "roomId": room_id, "players": all_players,
 		"hostUserId": room.hostUserId, "gameStarted": room.gameStarted,
-		"maxTurns": room.maxTurns,
+		"maxTurns": room.maxTurns, "mapId": room.get("mapId", MapCatalog.DEFAULT_MAP_ID),
 	}
 
 

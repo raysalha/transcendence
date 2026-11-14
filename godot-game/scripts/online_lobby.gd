@@ -3,6 +3,7 @@ extends Control
 @onready var room_code_label = $VBoxContainer/RoomInfo/RoomCodeLabel
 @onready var host_label = $VBoxContainer/RoomInfo/HostLabel
 @onready var turns_option = $VBoxContainer/Settings/TurnsOption
+@onready var map_option = $VBoxContainer/Settings/MapOption
 @onready var start_button = $VBoxContainer/Controls/StartButton
 @onready var leave_button = $VBoxContainer/Controls/LeaveButton
 @onready var status_label = $VBoxContainer/StatusLabel
@@ -33,19 +34,31 @@ func _ready():
 		turns_option.add_item(str(turns))
 	turns_option.item_selected.connect(_on_turns_selected)
 	_on_turns_option_item_selected(3)
+	_populate_maps()
 
 	room_id = NetworkManager.room_id
 	if room_code_label:
 		room_code_label.text = "Room Code: " + str(room_id)
 	_select_turns(NetworkManager.last_max_turns)
+	_select_map(NetworkManager.last_map_id)
 	if NetworkManager.has_room_state:
 		_on_room_state(NetworkManager.last_room_id, NetworkManager.last_room_players, NetworkManager.last_host_user_id)
 	_update_ui()
 
 
+func _populate_maps() -> void:
+	map_option.clear()
+	for definition in MapCatalog.maps():
+		map_option.add_item(str(definition.label))
+
+
 func _select_turns(value: int) -> void:
 	var index := TURN_OPTIONS.find(value)
 	turns_option.select(index if index >= 0 else 3)
+
+
+func _select_map(map_id: String) -> void:
+	map_option.select(MapCatalog.index_for_id(map_id))
 
 
 func _on_turns_selected(index: int):
@@ -55,6 +68,13 @@ func _on_turns_selected(index: int):
 		NetworkManager.set_room_settings({"maxTurns": TURN_OPTIONS[index]})
 
 
+func _on_map_selected(index: int) -> void:
+	if _updating_ui:
+		return
+	if is_host:
+		NetworkManager.set_room_settings({"mapId": MapCatalog.id_for_index(index)})
+
+
 func _on_room_state(rid: String, plist: Array, h_uid: String):
 	room_id = rid
 	players = plist
@@ -62,7 +82,9 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 	is_host = (host_user_id == NetworkManager.user_id)
 	_updating_ui = true
 	turns_option.disabled = not is_host
+	map_option.disabled = not is_host
 	_select_turns(NetworkManager.last_max_turns)
+	_select_map(NetworkManager.last_map_id)
 	_updating_ui = false
 	if room_code_label:
 		room_code_label.text = "Room Code: " + str(room_id)
@@ -202,6 +224,7 @@ func _on_leave_pressed():
 
 func _on_game_starting(_rid: String):
 	get_tree().set_meta("online_mode", true)
+	get_tree().set_meta("map_id", NetworkManager.last_map_id)
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 

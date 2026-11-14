@@ -18,6 +18,7 @@ var last_room_players: Array = []
 var last_host_user_id := ""
 var has_room_state := false
 var last_max_turns := 20
+var last_map_id := MapCatalog.DEFAULT_MAP_ID
 var last_game_started := false
 var _connection_generation := 0
 var _server_url := ""
@@ -188,6 +189,8 @@ func _handle_packet(raw_message: String):
 			last_host_user_id = str(message.get("hostUserId", ""))
 			has_room_state = true
 			last_max_turns = int(message.get("maxTurns", 20))
+			var incoming_map := str(message.get("mapId", MapCatalog.DEFAULT_MAP_ID))
+			last_map_id = incoming_map if MapCatalog.has_map(incoming_map) else MapCatalog.DEFAULT_MAP_ID
 			last_game_started = bool(message.get("gameStarted", false))
 			room_state.emit(room_id, last_room_players, last_host_user_id)
 		"game_starting":
@@ -199,6 +202,7 @@ func _handle_packet(raw_message: String):
 			last_room_players = []
 			last_host_user_id = ""
 			has_room_state = false
+			last_map_id = MapCatalog.DEFAULT_MAP_ID
 			last_game_started = false
 			left_room.emit()
 		"error": server_error.emit(str(message.get("message", "Unknown server error")))

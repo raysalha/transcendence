@@ -5,8 +5,9 @@ signal event_received(event: Dictionary)
 var session: GameSession
 
 
-func setup(configs: Array, max_turns: int = 20) -> void:
+func setup(configs: Array, max_turns: int = 20, map_id: String = MapCatalog.DEFAULT_MAP_ID) -> void:
 	session = GameSession.new()
+	session.set_map(map_id)
 	session.max_turns = clampi(max_turns, 1, 99)
 	GameProtocol.connect_session(session, func(event): event_received.emit(event))
 	session.start_game(configs)

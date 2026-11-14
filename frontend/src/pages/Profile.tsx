@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { deleteMyAccount, updateMyProfile } from "../api/users";
+import { deleteAvatar, deleteMyAccount, updateMyProfile, uploadAvatar } from "../api/users";
 import { logout as apiLogout } from "../api/auth";
 import { apiFetchAuth } from "../api/client";
 import {
@@ -27,6 +27,7 @@ interface ProfileUser {
   id: string;
   username: string;
   displayName: string | null;
+  avatarUrl: string | null;
   isOnline: boolean;
 }
 
@@ -68,13 +69,18 @@ function StatTile({ label, value, hint }: { label: string; value: string | numbe
 export default function Profile() {
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
-  const { accessToken, loading: authLoading, logout } = useAuth();
+  const { accessToken, loading: authLoading, logout, updateUser } = useAuth();
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const [avatarNotice, setAvatarNotice] = useState("");
 
   const [editingProfile, setEditingProfile] = useState(false);
   const [editUsername, setEditUsername] = useState("");
@@ -106,13 +112,21 @@ export default function Profile() {
       const data = await apiFetchAuth<ProfileData>(path, accessToken);
 
       setProfile(data);
+
+      if (data.relationship.isOwnProfile) {
+        updateUser({
+          username: data.username,
+          displayName: data.displayName,
+          avatarUrl: data.avatarUrl,
+        });
+      }
     } catch (err) {
       setProfile(null);
       setError(err instanceof Error ? err.message : "Failed to load profile");
     } finally {
       setLoading(false);
     }
-  }, [accessToken, username]);
+  }, [accessToken, username, updateUser]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -238,6 +252,11 @@ export default function Profile() {
 
       setNotice("Profile updated.");
       setEditingProfile(false);
+      updateUser({
+        username: updated.username,
+        displayName: updated.displayName,
+        avatarUrl: updated.avatarUrl,
+      });
 
       if (updated.username !== profile.username) {
         navigate(`/profile/${encodeURIComponent(updated.username)}`);
@@ -249,6 +268,62 @@ export default function Profile() {
       setError(err instanceof Error ? err.message : "Failed to update profile");
     } finally {
       setEditSaving(false);
+    }
+  }
+
+  async function handleAvatarSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    // Allow choosing the same file again later.
+    event.target.value = "";
+
+    if (!file || !accessToken) return;
+
+    setAvatarError("");
+    setAvatarNotice("");
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setAvatarError("Use a JPG, PNG, or WebP image.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("Image must be 5 MB or smaller.");
+      return;
+    }
+
+    setAvatarBusy(true);
+
+    try {
+      const result = await uploadAvatar(file, accessToken);
+
+      setProfile((current) => (current ? { ...current, avatarUrl: result.avatarUrl } : current));
+      updateUser({ avatarUrl: result.avatarUrl });
+      setAvatarNotice("Profile picture updated.");
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : "Failed to upload profile picture");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleAvatarRemove() {
+    if (!accessToken) return;
+
+    setAvatarBusy(true);
+    setAvatarError("");
+    setAvatarNotice("");
+
+    try {
+      const result = await deleteAvatar(accessToken);
+
+      setProfile((current) => (current ? { ...current, avatarUrl: result.avatarUrl } : current));
+      updateUser({ avatarUrl: null });
+      setAvatarNotice("Profile picture removed.");
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : "Failed to remove profile picture");
+    } finally {
+      setAvatarBusy(false);
     }
   }
 
@@ -348,6 +423,8 @@ export default function Profile() {
                   setEditingProfile(true);
                   setError("");
                   setNotice("");
+                  setAvatarError("");
+                  setAvatarNotice("");
                 }}
               >
                 Edit profile
@@ -383,7 +460,7 @@ export default function Profile() {
 
       <Card padding="lg">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <Avatar name={displayName} size="xl" />
+          <Avatar name={displayName} src={profile.avatarUrl} size="xl" />
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -685,7 +762,7 @@ export default function Profile() {
                 to={`/profile/${encodeURIComponent(friend.username)}`}
                 className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-4 transition hover:border-brand-500/40 hover:bg-surface-raised"
               >
-                <Avatar name={friend.displayName || friend.username} size="md" />
+                <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="md" />
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{friend.displayName || friend.username}</p>
                   <p className="truncate text-sm text-ink-muted">@{friend.username}</p>
@@ -722,7 +799,11 @@ export default function Profile() {
       <Modal
         open={editingProfile}
         onClose={() => {
-          if (!editSaving) setEditingProfile(false);
+          if (!editSaving) {
+            setEditingProfile(false);
+            setAvatarError("");
+            setAvatarNotice("");
+          }
         }}
         title="Edit profile"
         description="Choose how other players see you around the party."
@@ -730,23 +811,71 @@ export default function Profile() {
           <>
             <Button
               variant="secondary"
-              disabled={editSaving}
+              disabled={editSaving || avatarBusy}
               onClick={() => {
                 setEditingProfile(false);
                 setEditUsername(profile.username);
                 setEditDisplayName(profile.displayName ?? "");
                 setError("");
+                setAvatarError("");
+                setAvatarNotice("");
               }}
             >
               Cancel
             </Button>
-            <Button onClick={() => void saveProfile()} loading={editSaving}>
+            <Button onClick={() => void saveProfile()} loading={editSaving} disabled={avatarBusy}>
               {editSaving ? "Saving..." : "Save changes"}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
+          <div className="flex flex-col gap-4 rounded-xl border border-line bg-canvas-soft p-4 sm:flex-row sm:items-center">
+            <Avatar name={displayName} src={profile.avatarUrl} size="lg" />
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <p className="text-sm font-medium text-ink">Profile picture</p>
+                <p className="text-xs text-ink-muted">JPG, PNG, or WebP up to 5 MB. Picture changes save immediately.</p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={avatarBusy}
+                  onClick={() => avatarInputRef.current?.click()}
+                >
+                  {profile.avatarUrl ? "Change picture" : "Upload picture"}
+                </Button>
+
+                {profile.avatarUrl && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    disabled={avatarBusy}
+                    onClick={() => void handleAvatarRemove()}
+                  >
+                    Remove
+                  </Button>
+                )}
+
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(event) => void handleAvatarSelected(event)}
+                />
+              </div>
+
+              {avatarError && <p className="text-xs text-red-400">{avatarError}</p>}
+              {avatarNotice && <p className="text-xs text-emerald-300">{avatarNotice}</p>}
+            </div>
+          </div>
+
           <Input
             id="edit-username"
             label="Username"
