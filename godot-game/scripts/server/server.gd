@@ -287,10 +287,45 @@ func _start_game(room: Dictionary) -> void:
 			"isBot": player.isBot, "botDifficulty": player.get("botDifficulty", 1),
 			"userId": player.userId,
 		})
+	session.room_id = room.id
 	_room_sessions[room.id] = session
 	GameProtocol.connect_session(session, func(event: Dictionary): _broadcast_to_room(room.id, event))
+	session.game_over.connect(_on_session_game_over.bind(session))
 	_broadcast_to_room(room.id, {"type": "game_starting", "roomId": room.id})
 	session.start_game(configs)
+
+
+func _on_session_game_over(_players: Array, session: GameSession) -> void:
+	_report_match_result(session.get_match_result())
+
+
+func _report_match_result(payload: Dictionary) -> void:
+	var backend_url := OS.get_environment("BACKEND_URL").strip_edges()
+	var secret := OS.get_environment("GAME_RESULTS_SECRET").strip_edges()
+
+	if backend_url.is_empty() or secret.is_empty():
+		push_warning("Skipping match report: BACKEND_URL and GAME_RESULTS_SECRET must be set")
+		return
+
+	var http := HTTPRequest.new()
+	http.timeout = 10.0
+	add_child(http)
+	http.request_completed.connect(func(_result, response_code, _headers, _body):
+		if response_code < 200 or response_code >= 300:
+			push_error("Match report rejected with HTTP %d" % response_code)
+		http.queue_free()
+	)
+
+	var error := http.request(
+		backend_url.trim_suffix("/") + "/internal/game-results",
+		["Content-Type: application/json", "X-Game-Server-Secret: " + secret],
+		HTTPClient.METHOD_POST,
+		JSON.stringify(payload)
+	)
+
+	if error != OK:
+		push_error("Could not send match report: %s" % error_string(error))
+		http.queue_free()
 
 
 func _send_state(client: ServerClient, room: Dictionary) -> void:

@@ -14,6 +14,7 @@ import Login2FA from "./pages/Login2FA";
 import Chat from "./pages/Chat";
 import Friends from "./pages/Friends";
 import Profile from "./pages/Profile";
+import Leaderboard from "./pages/Leaderboard";
 import Game from "./pages/Game";
 import NotFound from "./pages/NotFound";
 
@@ -24,6 +25,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/game" element={<Game />} />
+          <Route path="/leaderboards" element={<Leaderboard />} />
           <Route path="/login" element={<Login />} />
           <Route path="/login/2fa" element={<Login2FA />} />
           <Route path="/register" element={<Register />} />

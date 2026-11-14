@@ -50,6 +50,10 @@ services:
     build:
       context: ./godot-game
 
+    environment:
+      BACKEND_URL: http://backend:3000
+      GAME_RESULTS_SECRET: ${GAME_RESULTS_SECRET}
+
     restart: unless-stopped
 
     networks:

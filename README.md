@@ -1,37 +1,21 @@
 # TODO
 ### account/social
 - pfp
-
+2
 ### gaming
 - pause menu
 - add guest accounts
 - controller support
-- offline/PWA
 - achievements
 - game history
 
 ### board
-- more maps
-- more minigames & bot ai
-- boo (steal star)
-- chain chop (move star)
-- bank
+- setting maps
 - roll for player order
 
 ## mini-games
-### 4 player
-- button masher
-- race
 - dodge enemies
-- russian roulette
-- hot potato
-- draw the line
-### 2v2
 - pong
-### 1v3
-- pacman
-- one kill all
-- all kill one
 
 
 # Points
@@ -40,6 +24,7 @@
 - **Minor**: Prisma ORM **+1pts**
 - **Minor**: Google OAuth2 **+1pts**
 - **Minor**: TOTP 2FA **+1pts**
+- **Minor**: reusable components **+1pts**
 - **Major**: Web-based game **+2pts**
 - **Major**: Remote players **+2pts**
 - **Major**: 3+ players **+2pts**

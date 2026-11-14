@@ -50,6 +50,14 @@ var turn_in_progress: bool = false
 var game_over_state: bool = false
 var game_started: bool = false
 
+# Match reporting. The dedicated server sends this once at game over.
+var game_id: String = ""
+var room_id: String = ""
+var started_at: float = 0.0
+var ended_at: float = 0.0
+var _minigame_results: Array = []
+var _minigame_round: int = 0
+
 var star_space_id: int = 4
 var bank_coins: int = 0
 
@@ -106,6 +114,11 @@ func _init() -> void:
 func start_game(player_configs: Array = []) -> void:
 	if game_started:
 		return
+	game_id = "%d-%d" % [int(Time.get_unix_time_from_system() * 1000.0), rng.randi_range(100000, 999999)]
+	started_at = Time.get_unix_time_from_system()
+	ended_at = 0.0
+	_minigame_results = []
+	_minigame_round = 0
 	if player_configs.size() == PLAYER_COUNT:
 		for i in range(PLAYER_COUNT):
 			var cfg = player_configs[i]
@@ -371,6 +384,7 @@ func start_minigame(name: String = "") -> bool:
 	if not instance is MinigameSession:
 		return false
 
+	_minigame_round += 1
 	minigame_active = true
 	phase = Phase.MINIGAME
 	current_minigame_id = name
@@ -410,6 +424,7 @@ func request_minigame_input(player_number: int, input: Dictionary) -> void:
 func _on_minigame_finished(results: Array) -> void:
 	if not minigame_active:
 		return
+	_record_minigame_results(results)
 	for result in results:
 		var index := int(result.get("player_number", 0)) - 1
 		if index >= 0 and index < players.size():
@@ -428,10 +443,74 @@ func _on_minigame_finished(results: Array) -> void:
 	state_changed.emit()
 
 
+func _record_minigame_results(results: Array) -> void:
+	var ranked: Array = []
+	for result in results:
+		ranked.append(result.duplicate())
+
+	# Minigame sessions return ranked results, but rank defensively here so the
+	# report is correct even if a future session forgets to sort.
+	ranked.sort_custom(func(a, b):
+		var score_a := int(a.get("score", a.get("coins", 0)))
+		var score_b := int(b.get("score", b.get("coins", 0)))
+		if score_a == score_b:
+			return int(a.get("player_number", 0)) < int(b.get("player_number", 0))
+		return score_a > score_b
+	)
+
+	for i in range(ranked.size()):
+		var result: Dictionary = ranked[i]
+		var player_number := int(result.get("player_number", 0))
+		var index := player_number - 1
+		var user_id := ""
+		var player_name := str(result.get("player_name", ""))
+		if index >= 0 and index < players.size():
+			user_id = players[index].user_id
+			if player_name.is_empty():
+				player_name = players[index].player_name
+		_minigame_results.append({
+			"minigameId": current_minigame_id,
+			"roundNumber": _minigame_round,
+			"playerNumber": player_number,
+			"userId": user_id,
+			"playerName": player_name,
+			"score": int(result.get("score", result.get("coins", 0))),
+			"placement": i + 1,
+			"coinsEarned": maxi(0, int(result.get("coins", 0))),
+		})
+
+
+func get_match_result() -> Dictionary:
+	var player_entries: Array = []
+	for p in players:
+		player_entries.append({
+			"userId": p.user_id,
+			"playerNumber": p.player_number,
+			"playerName": p.player_name,
+			"characterId": p.character_id,
+			"isBot": p.is_bot,
+			"stars": p.stars,
+			"coins": p.coins,
+		})
+
+	return {
+		"gameId": game_id,
+		"roomId": room_id,
+		"maxTurns": max_turns,
+		"totalTurns": clampi(current_turn, 1, max_turns),
+		"durationSeconds": maxi(0, int(round(ended_at - started_at))),
+		"startedAtUnix": started_at,
+		"endedAtUnix": ended_at,
+		"players": player_entries,
+		"minigameResults": _minigame_results.duplicate(true),
+	}
+
+
 func _finish_game() -> void:
 	game_over_state = true
 	turn_in_progress = false
 	phase = Phase.IDLE
+	ended_at = Time.get_unix_time_from_system()
 	var result: Array = []
 	for p in players:
 		result.append(p.to_dict())

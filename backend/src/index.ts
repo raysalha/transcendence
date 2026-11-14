@@ -6,7 +6,9 @@ import { Server } from "socket.io";
 import { createServer } from "node:http";
 import authRouter from "./routes/auth.js";
 import friendsRouter from "./routes/friends.js";
+import gameResultsRouter from "./routes/game-results.js";
 import messagesRouter from "./routes/messages.js";
+import statsRouter from "./routes/stats.js";
 import usersRouter from "./routes/users.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
 import { prisma } from "./prisma.js";
@@ -30,7 +32,7 @@ const cors_settings = {
 const io = new Server(server, { cors: cors_settings });
 
 app.use(cors(cors_settings));
-app.use(express.json());
+app.use(express.json({ limit: "512kb" }));
 app.use(cookieParser());
 
 app.get("/health", async (_req, res) => {
@@ -48,8 +50,10 @@ app.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use(gameResultsRouter);
 app.use(messagesRouter);
 app.use(friendsRouter);
+app.use(statsRouter);
 app.use(usersRouter);
 
 // Socket.IO authentication

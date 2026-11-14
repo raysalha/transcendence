@@ -27,6 +27,10 @@ model User {
   sentFriendRequests     FriendRequest[] @relation("SentFriendRequests")
   receivedFriendRequests FriendRequest[] @relation("ReceivedFriendRequests")
 
+  gameMatchPlayers  GameMatchPlayer[]
+  minigameResults   MinigameResult[]
+  achievements      UserAchievement[]
+
   @@map("users")
 }
 
@@ -83,4 +87,82 @@ enum FriendRequestStatus {
   PENDING
   ACCEPTED
   DECLINED
+}
+
+model GameMatch {
+  id              String   @id @default(uuid())
+  gameId          String   @unique
+  roomId          String
+  maxTurns        Int
+  totalTurns      Int
+  durationSeconds Int      @default(0)
+  startedAt       DateTime?
+  endedAt         DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  players         GameMatchPlayer[]
+  minigameResults MinigameResult[]
+
+  @@index([endedAt])
+  @@map("game_matches")
+}
+
+model GameMatchPlayer {
+  id           String   @id @default(uuid())
+  matchId      String
+  userId       String
+  playerNumber Int
+  playerName   String
+  characterId  Int
+  placement    Int
+  stars        Int
+  coins        Int
+  isWinner     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  match GameMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@unique([matchId, playerNumber])
+  @@index([userId, createdAt])
+  @@index([userId, placement])
+  @@map("game_match_players")
+}
+
+model MinigameResult {
+  id           String   @id @default(uuid())
+  matchId      String
+  gameId       String
+  minigameId   String
+  roundNumber  Int
+  userId       String
+  playerNumber Int
+  playerName   String
+  score        Int
+  placement    Int
+  coinsEarned  Int
+  createdAt    DateTime @default(now())
+
+  match GameMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, minigameId, roundNumber, userId])
+  @@index([minigameId, score])
+  @@index([userId, createdAt])
+  @@index([userId, minigameId, score])
+  @@map("minigame_results")
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([unlockedAt])
+  @@map("user_achievements")
 }

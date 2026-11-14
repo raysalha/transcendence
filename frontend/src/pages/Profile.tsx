@@ -4,6 +4,12 @@ import { useAuth } from "../auth/AuthContext";
 import { deleteMyAccount, updateMyProfile } from "../api/users";
 import { logout as apiLogout } from "../api/auth";
 import { apiFetchAuth } from "../api/client";
+import {
+  fetchPlayerHistory,
+  fetchPlayerStats,
+  type PlayerHistory,
+  type PlayerStats,
+} from "../api/stats";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
@@ -14,6 +20,8 @@ import Input from "../components/ui/Input";
 import Modal from "../components/ui/Modal";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
+import { cn } from "../lib/cn";
+import { formatDate, minigameIcon, minigameName, minigameScoreUnit } from "../lib/minigames";
 
 interface ProfileUser {
   id: string;
@@ -31,6 +39,30 @@ interface ProfileData extends ProfileUser {
     outgoingRequestPending: boolean;
     incomingRequestPending: boolean;
   };
+}
+
+const MEDALS = ["🥇", "🥈", "🥉"];
+
+function placementLabel(placement: number): string {
+  return MEDALS[placement - 1] ?? `#${placement}`;
+}
+
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+
+  const minutes = Math.floor(seconds / 60);
+  const remainder = Math.round(seconds % 60);
+  return minutes > 0 ? `${minutes}m ${remainder}s` : `${remainder}s`;
+}
+
+function StatTile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-canvas-soft p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">{label}</p>
+      <p className="mt-1 font-display text-2xl font-black text-ink">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>}
+    </div>
+  );
 }
 
 export default function Profile() {
@@ -56,6 +88,11 @@ export default function Profile() {
 
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeBusy, setRemoveBusy] = useState(false);
+
+  const [stats, setStats] = useState<PlayerStats | null>(null);
+  const [history, setHistory] = useState<PlayerHistory | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState("");
 
   const loadProfile = useCallback(async () => {
     if (!accessToken) return;
@@ -94,6 +131,44 @@ export default function Profile() {
       setEditDisplayName(profile.displayName ?? "");
     }
   }, [profile]);
+
+  const profileUsername = profile?.username;
+
+  useEffect(() => {
+    if (!accessToken || !profileUsername) {
+      setStats(null);
+      setHistory(null);
+      setStatsError("");
+      return;
+    }
+
+    let active = true;
+    setStatsLoading(true);
+    setStatsError("");
+
+    Promise.all([
+      fetchPlayerStats(profileUsername, accessToken),
+      fetchPlayerHistory(profileUsername, accessToken),
+    ])
+      .then(([statsResult, historyResult]) => {
+        if (!active) return;
+        setStats(statsResult);
+        setHistory(historyResult);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setStats(null);
+        setHistory(null);
+        setStatsError(err instanceof Error ? err.message : "Failed to load game stats");
+      })
+      .finally(() => {
+        if (active) setStatsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, profileUsername]);
 
   async function addFriend() {
     if (!accessToken || !profile) return;
@@ -330,6 +405,256 @@ export default function Profile() {
             </p>
           </div>
         </div>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          title="Game stats"
+          description="Online play only — bots and offline practice are not recorded."
+          action={
+            <ButtonLink to="/leaderboards" variant="secondary" size="sm">
+              Leaderboards
+            </ButtonLink>
+          }
+        />
+
+        {statsLoading ? (
+          <LoadingState label="Loading game stats..." className="py-10" />
+        ) : statsError ? (
+          <Alert variant="danger" className="mt-5">
+            {statsError}
+          </Alert>
+        ) : stats ? (
+          <>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <StatTile label="Matches" value={stats.overall.matchesPlayed} />
+              <StatTile label="Wins" value={stats.overall.wins} />
+              <StatTile
+                label="Win rate"
+                value={`${Math.round(stats.overall.winRate * 100)}%`}
+              />
+              <StatTile
+                label="Best finish"
+                value={
+                  stats.overall.bestPlacement === null
+                    ? "—"
+                    : placementLabel(stats.overall.bestPlacement)
+                }
+              />
+              <StatTile
+                label="Avg. finish"
+                value={
+                  stats.overall.averagePlacement === null
+                    ? "—"
+                    : `#${stats.overall.averagePlacement}`
+                }
+              />
+              <StatTile label="Stars earned" value={stats.overall.totalStars} />
+              <StatTile label="Coins earned" value={stats.overall.totalCoins} />
+              <StatTile label="Minigames" value={stats.overall.minigamesPlayed} />
+              <StatTile label="Minigame wins" value={stats.overall.minigameWins} />
+              <StatTile
+                label="Achievements"
+                value={`${stats.overall.achievementsUnlocked}/${stats.overall.achievementsTotal}`}
+              />
+            </div>
+
+            <div className="mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-ink">Minigames</h3>
+                <p className="text-xs text-ink-muted">Tap a minigame to see its leaderboard.</p>
+              </div>
+
+              <div className="mt-3 grid gap-3 md:grid-cols-3">
+                {stats.minigames.map((minigame) => (
+                  <Link
+                    key={minigame.id}
+                    to={`/leaderboards?game=${encodeURIComponent(minigame.id)}`}
+                    className="rounded-xl border border-line bg-canvas-soft p-4 transition hover:border-brand-500/40 hover:bg-surface-raised"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-2xl" aria-hidden="true">
+                        {minigame.icon}
+                      </span>
+                      <Badge variant="neutral">
+                        {minigame.played} {minigame.played === 1 ? "game" : "games"}
+                      </Badge>
+                    </div>
+
+                    <p className="mt-3 font-semibold text-ink">{minigame.name}</p>
+                    <p className="text-xs text-ink-muted">
+                      {minigame.scoreLabel}:{" "}
+                      <span className="font-semibold text-ink">
+                        {minigame.bestScore ?? "—"} {minigame.scoreUnit}
+                      </span>
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-ink-muted">
+                      <span>{minigame.wins} wins</span>
+                      <span aria-hidden="true">·</span>
+                      <span>avg {minigame.averageScore ?? "—"}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{minigame.coinsEarned} coins</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-ink">Achievements</h3>
+                <Badge variant="brand">
+                  {stats.overall.achievementsUnlocked} of {stats.overall.achievementsTotal} unlocked
+                </Badge>
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {stats.achievements.map((achievement) => (
+                  <div
+                    key={achievement.id}
+                    className={cn(
+                      "rounded-xl border p-4 transition",
+                      achievement.unlocked
+                        ? "border-gold/30 bg-gold/5"
+                        : "border-line bg-canvas-soft opacity-60",
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xl",
+                          achievement.unlocked
+                            ? "border-gold/30 bg-gold/10"
+                            : "border-line bg-surface-raised grayscale",
+                        )}
+                      >
+                        {achievement.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink">{achievement.title}</p>
+                        <p className="mt-0.5 text-xs text-ink-muted">{achievement.description}</p>
+                        <p className="mt-1 text-[11px] uppercase tracking-wide text-ink-faint">
+                          {achievement.unlocked
+                            ? `Unlocked ${formatDate(achievement.unlockedAt)}`
+                            : "Locked"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : null}
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          title="Recent matches"
+          description="Your latest online board games."
+        />
+
+        {statsLoading ? (
+          <LoadingState label="Loading matches..." className="py-10" />
+        ) : !history || history.matches.length === 0 ? (
+          <EmptyState
+            className="mt-5 py-8"
+            icon="🎲"
+            title="No matches yet"
+            description="Finish an online match and it will show up here."
+            action={isOwnProfile ? <ButtonLink to="/game">Play a match</ButtonLink> : undefined}
+          />
+        ) : (
+          <div className="mt-5 space-y-3">
+            {history.matches.map((match) => (
+              <div key={match.id} className="rounded-xl border border-line bg-canvas-soft p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={match.isWinner ? "gold" : "neutral"}>
+                      {placementLabel(match.placement)}
+                    </Badge>
+                    <span className="text-sm text-ink-muted">{formatDate(match.endedAt)}</span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant="neutral">⭐ {match.stars}</Badge>
+                    <Badge variant="neutral">🪙 {match.coins}</Badge>
+                    <Badge variant="neutral">{match.totalTurns} turns</Badge>
+                    <Badge variant="neutral">{formatDuration(match.durationSeconds)}</Badge>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+                  {match.players.map((player) => (
+                    <span
+                      key={`${match.id}-${player.userId}-${player.placement}`}
+                      className={cn(player.userId === profile.id && "font-semibold text-ink")}
+                    >
+                      #{player.placement} {player.playerName} · ⭐{player.stars} 🪙{player.coins}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          title="Recent minigames"
+          description="Individual online minigame results behind the leaderboards."
+        />
+
+        {statsLoading ? (
+          <LoadingState label="Loading minigames..." className="py-10" />
+        ) : !history || history.minigames.length === 0 ? (
+          <EmptyState
+            className="mt-5 py-8"
+            icon="🎮"
+            title="No minigame results yet"
+            description="Minigame scores are recorded when you play them in an online match."
+            action={isOwnProfile ? <ButtonLink to="/game">Play a match</ButtonLink> : undefined}
+          />
+        ) : (
+          <div className="mt-5 space-y-2">
+            {history.minigames.map((result) => (
+              <div
+                key={result.id}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-canvas-soft p-3 sm:p-4"
+              >
+                <span className="text-2xl" aria-hidden="true">
+                  {minigameIcon(result.minigameId)}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-ink">
+                    {minigameName(result.minigameId)}
+                  </p>
+                  <p className="truncate text-xs text-ink-muted">
+                    Minigame {result.roundNumber} · {formatDate(result.playedAt)}
+                  </p>
+                </div>
+
+                <Badge variant={result.placement === 1 ? "gold" : "neutral"}>
+                  {placementLabel(result.placement)}
+                </Badge>
+
+                <div className="shrink-0 text-right">
+                  <p className="font-display text-lg font-black text-ink">
+                    {result.score}{" "}
+                    <span className="text-xs font-medium text-ink-muted">
+                      {minigameScoreUnit(result.minigameId)}
+                    </span>
+                  </p>
+                  <p className="text-xs text-ink-muted">+{result.coinsEarned} coins</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card className="mt-6">

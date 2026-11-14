@@ -10,6 +10,7 @@ import Button, { ButtonLink } from "./ui/Button";
 const NAV_ITEMS = [
   { to: "/", label: "Home", end: true, requiresAuth: false },
   { to: "/game", label: "Play", requiresAuth: false },
+  { to: "/leaderboards", label: "Leaderboards", requiresAuth: true },
   { to: "/friends", label: "Friends", requiresAuth: true },
   { to: "/chat", label: "Messages", requiresAuth: true },
   { to: "/settings", label: "Settings", requiresAuth: true },
