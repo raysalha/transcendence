@@ -1,0 +1,264 @@
+[gd_scene format=3 uid="uid://c2offline001"]
+
+[ext_resource type="Script" uid="uid://k4f3hq4owqml" path="res://scripts/offline_lobby.gd" id="1_offline"]
+
+[node name="OfflineLobby" type="Control" unique_id=988225077]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_offline")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1253004448]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -430.0
+offset_top = -220.0
+offset_right = 430.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 20
+
+[node name="LocalLabel" type="Label" parent="VBoxContainer" unique_id=1947646728]
+layout_mode = 2
+text = "Local Game Setup"
+horizontal_alignment = 1
+
+[node name="Players" type="HBoxContainer" parent="VBoxContainer" unique_id=3840140]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Player1" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=404445180]
+layout_mode = 2
+
+[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Player1" unique_id=1834396661]
+layout_mode = 2
+item_count = 4
+popup/item_0/text = "Character 1"
+popup/item_0/id = 0
+popup/item_1/text = "Character 2"
+popup/item_1/id = 1
+popup/item_2/text = "Character 3"
+popup/item_2/id = 2
+popup/item_3/text = "Character 4"
+popup/item_3/id = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player1" unique_id=202392589]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LineEdit" type="LineEdit" parent="VBoxContainer/Players/Player1" unique_id=1724207011]
+layout_mode = 2
+placeholder_text = "Player 1"
+
+[node name="OptionButton" type="OptionButton" parent="VBoxContainer/Players/Player1" unique_id=335713960]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Player1" unique_id=698483623]
+layout_mode = 2
+item_count = 3
+popup/item_0/text = "Easy CPU"
+popup/item_0/id = 0
+popup/item_1/text = "Normal CPU"
+popup/item_1/id = 1
+popup/item_2/text = "Hard CPU"
+popup/item_2/id = 2
+
+[node name="Player2" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=291916972]
+layout_mode = 2
+
+[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Player2" unique_id=782706774]
+layout_mode = 2
+item_count = 4
+popup/item_0/text = "Character 1"
+popup/item_0/id = 0
+popup/item_1/text = "Character 2"
+popup/item_1/id = 1
+popup/item_2/text = "Character 3"
+popup/item_2/id = 2
+popup/item_3/text = "Character 4"
+popup/item_3/id = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player2" unique_id=1895468811]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LineEdit" type="LineEdit" parent="VBoxContainer/Players/Player2" unique_id=873095134]
+layout_mode = 2
+placeholder_text = "Player 2"
+
+[node name="OptionButton" type="OptionButton" parent="VBoxContainer/Players/Player2" unique_id=1569327174]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Player2" unique_id=790345619]
+layout_mode = 2
+item_count = 3
+popup/item_0/text = "Easy CPU"
+popup/item_0/id = 0
+popup/item_1/text = "Normal CPU"
+popup/item_1/id = 1
+popup/item_2/text = "Hard CPU"
+popup/item_2/id = 2
+
+[node name="Player3" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=1765569996]
+layout_mode = 2
+
+[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Player3" unique_id=2080056439]
+layout_mode = 2
+item_count = 4
+popup/item_0/text = "Character 1"
+popup/item_0/id = 0
+popup/item_1/text = "Character 2"
+popup/item_1/id = 1
+popup/item_2/text = "Character 3"
+popup/item_2/id = 2
+popup/item_3/text = "Character 4"
+popup/item_3/id = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player3" unique_id=744321131]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LineEdit" type="LineEdit" parent="VBoxContainer/Players/Player3" unique_id=982236113]
+layout_mode = 2
+placeholder_text = "Player 3"
+
+[node name="OptionButton" type="OptionButton" parent="VBoxContainer/Players/Player3" unique_id=228143061]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Player3" unique_id=676934125]
+layout_mode = 2
+item_count = 3
+popup/item_0/text = "Easy CPU"
+popup/item_0/id = 0
+popup/item_1/text = "Normal CPU"
+popup/item_1/id = 1
+popup/item_2/text = "Hard CPU"
+popup/item_2/id = 2
+
+[node name="Player4" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=914289968]
+layout_mode = 2
+
+[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Player4" unique_id=1677625619]
+layout_mode = 2
+item_count = 4
+popup/item_0/text = "Character 1"
+popup/item_0/id = 0
+popup/item_1/text = "Character 2"
+popup/item_1/id = 1
+popup/item_2/text = "Character 3"
+popup/item_2/id = 2
+popup/item_3/text = "Character 4"
+popup/item_3/id = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player4" unique_id=1753887602]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LineEdit" type="LineEdit" parent="VBoxContainer/Players/Player4" unique_id=732347897]
+layout_mode = 2
+placeholder_text = "Player 4"
+
+[node name="OptionButton" type="OptionButton" parent="VBoxContainer/Players/Player4" unique_id=1558379206]
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Player"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Player4" unique_id=148681887]
+layout_mode = 2
+item_count = 3
+popup/item_0/text = "Easy CPU"
+popup/item_0/id = 0
+popup/item_1/text = "Normal CPU"
+popup/item_1/id = 1
+popup/item_2/text = "Hard CPU"
+popup/item_2/id = 2
+
+[node name="Turns" type="HBoxContainer" parent="VBoxContainer" unique_id=575318273]
+layout_mode = 2
+alignment = 1
+
+[node name="TurnsLabel" type="Label" parent="VBoxContainer/Turns" unique_id=1866336624]
+layout_mode = 2
+text = "Turns:"
+
+[node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Turns" unique_id=43454644]
+layout_mode = 2
+item_count = 6
+popup/item_0/text = "5"
+popup/item_0/id = 0
+popup/item_1/text = "10"
+popup/item_1/id = 1
+popup/item_2/text = "15"
+popup/item_2/id = 2
+popup/item_3/text = "20"
+popup/item_3/id = 3
+popup/item_4/text = "25"
+popup/item_4/id = 4
+popup/item_5/text = "30"
+popup/item_5/id = 5
+
+[node name="ETALabel" type="Label" parent="VBoxContainer/Turns" unique_id=1996452166]
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="VBoxContainer" unique_id=648955005]
+layout_mode = 2
+alignment = 1
+
+[node name="StartButton" type="Button" parent="VBoxContainer/Buttons" unique_id=36123400]
+layout_mode = 2
+text = "Start Local Game"
+
+[node name="BackButton" type="Button" parent="VBoxContainer/Buttons" unique_id=1528913371]
+layout_mode = 2
+text = "Back"
+
+[connection signal="item_selected" from="VBoxContainer/Players/Player1/CharacterOption" to="." method="_on_character_selected_1"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player1/OptionButton" to="." method="_on_player_type_selected_1"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player2/CharacterOption" to="." method="_on_character_selected_2"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player2/OptionButton" to="." method="_on_player_type_selected_2"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player3/CharacterOption" to="." method="_on_character_selected_3"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player3/OptionButton" to="." method="_on_player_type_selected_3"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player4/CharacterOption" to="." method="_on_character_selected_4"]
+[connection signal="item_selected" from="VBoxContainer/Players/Player4/OptionButton" to="." method="_on_player_type_selected_4"]
+[connection signal="item_selected" from="VBoxContainer/Turns/TurnsOption" to="." method="_on_turns_option_item_selected"]
+[connection signal="pressed" from="VBoxContainer/Buttons/StartButton" to="." method="_on_start_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/Buttons/BackButton" to="." method="_on_back_button_pressed"]

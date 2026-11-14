@@ -5,7 +5,7 @@ extends Node
 # - Web export -> client main scene
 # - Dedicated-server export -> game server
 
-const MAIN_SCENE := "res://scenes/setup.tscn"
+const MAIN_SCENE := "res://scenes/main_menu.tscn"
 const SERVER_SCENE := "res://scenes/server.tscn"
 
 

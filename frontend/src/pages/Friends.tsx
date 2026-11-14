@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-
-const API_URL = import.meta.env.VITE_BACKEND_URL;
+import { apiFetchAuth } from "../api/client";
+import Alert from "../components/ui/Alert";
+import Avatar from "../components/ui/Avatar";
+import Badge from "../components/ui/Badge";
+import Button, { ButtonLink } from "../components/ui/Button";
+import { Card, CardHeader } from "../components/ui/Card";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import Input from "../components/ui/Input";
+import { PageContainer, PageHeader } from "../components/ui/Page";
+import { EmptyState, LoadingState } from "../components/ui/States";
 
 interface UserResult {
   id: string;
@@ -18,25 +26,6 @@ interface FriendRequest {
   receiver?: UserResult;
 }
 
-async function apiRequest<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(data?.error ?? "Request failed");
-  }
-
-  return data as T;
-}
-
 export default function Friends() {
   const { accessToken } = useAuth();
 
@@ -46,22 +35,29 @@ export default function Friends() {
   const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
   const [friends, setFriends] = useState<UserResult[]>([]);
 
+  const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const [removing, setRemoving] = useState<UserResult | null>(null);
+  const [removingBusy, setRemovingBusy] = useState(false);
+
   const loadLists = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setInitialLoading(false);
+      return;
+    }
 
     setLoading(true);
     setError("");
 
     try {
       const [incomingData, outgoingData, friendsData] = await Promise.all([
-        apiRequest<FriendRequest[]>("/friends/requests/incoming", accessToken),
-        apiRequest<FriendRequest[]>("/friends/requests/outgoing", accessToken),
-        apiRequest<UserResult[]>("/friends", accessToken),
+        apiFetchAuth<FriendRequest[]>("/friends/requests/incoming", accessToken),
+        apiFetchAuth<FriendRequest[]>("/friends/requests/outgoing", accessToken),
+        apiFetchAuth<UserResult[]>("/friends", accessToken),
       ]);
 
       setIncoming(incomingData);
@@ -71,6 +67,7 @@ export default function Friends() {
       setError(err instanceof Error ? err.message : "Failed to load friends");
     } finally {
       setLoading(false);
+      setInitialLoading(false);
     }
   }, [accessToken]);
 
@@ -92,9 +89,9 @@ export default function Friends() {
     setSearchResults([]);
 
     try {
-      const results = await apiRequest<UserResult[]>(
+      const results = await apiFetchAuth<UserResult[]>(
         `/users/search?username=${encodeURIComponent(search.trim())}`,
-        accessToken
+        accessToken,
       );
 
       setSearchResults(results);
@@ -116,7 +113,7 @@ export default function Friends() {
     setNotice("");
 
     try {
-      await apiRequest<FriendRequest>(`/friends/requests/${encodeURIComponent(userId)}`, accessToken, {
+      await apiFetchAuth<FriendRequest>(`/friends/requests/${encodeURIComponent(userId)}`, accessToken, {
         method: "POST",
       });
 
@@ -134,9 +131,11 @@ export default function Friends() {
     setNotice("");
 
     try {
-      await apiRequest<FriendRequest>(`/friends/requests/${encodeURIComponent(requestId)}/${action}`, accessToken, {
-        method: "PATCH",
-      });
+      await apiFetchAuth<FriendRequest>(
+        `/friends/requests/${encodeURIComponent(requestId)}/${action}`,
+        accessToken,
+        { method: "PATCH" },
+      );
 
       setNotice(action === "accept" ? "Friend request accepted." : "Friend request declined.");
 
@@ -146,25 +145,26 @@ export default function Friends() {
     }
   }
 
-  async function removeFriend(friend: UserResult) {
-    if (!accessToken) return;
+  async function confirmRemoveFriend() {
+    if (!accessToken || !removing) return;
 
-    const name = friend.displayName || friend.username;
-
-    if (!window.confirm(`Are you sure you want to remove ${name} as a friend?`)) {
-      return;
-    }
-
+    setRemovingBusy(true);
     setError("");
     setNotice("");
 
     try {
-      await apiRequest<null>(`/friends/${encodeURIComponent(friend.id)}`, accessToken, { method: "DELETE" });
+      await apiFetchAuth<null>(`/friends/${encodeURIComponent(removing.id)}`, accessToken, {
+        method: "DELETE",
+      });
 
-      setNotice(`${name} was removed from your friends.`);
+      setNotice(`${removing.displayName || removing.username} was removed from your friends.`);
+      setRemoving(null);
       await loadLists();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to remove friend");
+      setRemoving(null);
+    } finally {
+      setRemovingBusy(false);
     }
   }
 
@@ -186,197 +186,279 @@ export default function Friends() {
 
   if (!accessToken) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
-        <p>Please log in to manage your friends.</p>
-      </main>
+      <PageContainer>
+        <EmptyState
+          icon="🔒"
+          title="Sign in to manage your friends"
+          description="Your friends list, requests, and search results live here once you are signed in."
+          action={<ButtonLink to="/login">Sign in</ButtonLink>}
+        />
+      </PageContainer>
     );
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 p-6 text-white sm:p-8">
-      <div className="mx-auto max-w-5xl space-y-8">
-        <header>
-          <h1 className="text-3xl font-bold">Friends</h1>
-          <p className="mt-2 text-slate-400">Find people, manage requests, and see your friends.</p>
-        </header>
+    <PageContainer>
+      <PageHeader
+        eyebrow="Social"
+        title="Friends"
+        description="Find people, manage requests, and keep your party list ready."
+      />
 
-        {error && <div className="rounded-lg border border-red-800 bg-red-950/40 p-3 text-red-300">{error}</div>}
-
-        {notice && (
-          <div className="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3 text-emerald-300">{notice}</div>
-        )}
-
-        {/* Search users */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-4 text-xl font-semibold">Find users</h2>
-
-          <form onSubmit={searchUsers} className="flex flex-col gap-3 sm:flex-row">
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by username"
-              minLength={2}
-              className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 outline-none focus:border-blue-500"
-            />
-
-            <button
-              type="submit"
-              disabled={searching || search.trim().length < 2}
-              className="rounded-lg bg-blue-600 px-5 py-3 font-semibold hover:bg-blue-500 disabled:opacity-50"
-            >
-              {searching ? "Searching..." : "Search"}
-            </button>
-          </form>
-
-          <div className="mt-4 space-y-3">
-            {searchResults.map((result) => {
-              const status = getRelationshipStatus(result.id);
-
-              return (
-                <div
-                  key={result.id}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <p className="font-medium">{result.displayName || result.username}</p>
-                    <p className="text-sm text-slate-400">@{result.username}</p>
-                  </div>
-
-                  {status === "Friends" ? (
-                    <span className="text-sm text-emerald-400">Friends</span>
-                  ) : status === "Request sent" ? (
-                    <span className="text-sm text-slate-400">Request sent</span>
-                  ) : status === "Request received" ? (
-                    <button
-                      onClick={() => {
-                        const request = incoming.find((item) => item.senderId === result.id);
-
-                        if (request) {
-                          void respondToRequest(request.id, "accept");
-                        }
-                      }}
-                      className="rounded-lg bg-emerald-600 px-4 py-2 font-medium hover:bg-emerald-500"
-                    >
-                      Accept request
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => void sendRequest(result.id)}
-                      className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500"
-                    >
-                      Add friend
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Incoming requests */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-4 text-xl font-semibold">Incoming requests ({incoming.length})</h2>
-
-          {incoming.length === 0 ? (
-            <p className="text-slate-400">No pending incoming requests.</p>
-          ) : (
-            <div className="space-y-3">
-              {incoming.map((request) => (
-                <div
-                  key={request.id}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <p className="font-medium">
-                      {request.sender?.displayName || request.sender?.username || request.senderId}
-                    </p>
-                    {request.sender?.username && <p className="text-sm text-slate-400">@{request.sender.username}</p>}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => void respondToRequest(request.id, "accept")}
-                      className="rounded-lg bg-emerald-600 px-4 py-2 font-medium hover:bg-emerald-500"
-                    >
-                      Accept
-                    </button>
-
-                    <button
-                      onClick={() => void respondToRequest(request.id, "decline")}
-                      className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600"
-                    >
-                      Decline
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Outgoing requests */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-4 text-xl font-semibold">Sent requests ({outgoing.length})</h2>
-
-          {outgoing.length === 0 ? (
-            <p className="text-slate-400">No pending outgoing requests.</p>
-          ) : (
-            <div className="space-y-3">
-              {outgoing.map((request) => (
-                <div key={request.id} className="rounded-xl border border-slate-800 p-4">
-                  <p className="font-medium">
-                    {request.receiver?.displayName || request.receiver?.username || request.receiverId}
-                  </p>
-                  {request.receiver?.username && <p className="text-sm text-slate-400">@{request.receiver.username}</p>}
-                  <p className="mt-1 text-sm text-amber-400">Pending</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Friends list */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-semibold">My friends ({friends.length})</h2>
-
-            <button
-              onClick={() => void loadLists()}
-              disabled={loading}
-              className="rounded-lg bg-slate-800 px-3 py-2 text-sm hover:bg-slate-700 disabled:opacity-50"
-            >
-              {loading ? "Refreshing..." : "Refresh"}
-            </button>
-          </div>
-
-          {friends.length === 0 ? (
-            <p className="text-slate-400">No friends yet. Search for someone to get started.</p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {friends.map((friend) => (
-                <div
-                  key={friend.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 p-4"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium">{friend.displayName || friend.username}</p>
-                    <p className="text-sm text-slate-400">@{friend.username}</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => void removeFriend(friend)}
-                    className="shrink-0 rounded-lg bg-red-900/60 px-3 py-2 text-sm font-medium text-red-300 hover:bg-red-800"
-                  >
-                    Remove friend
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+      <div className="mb-5 space-y-3">
+        {error && <Alert variant="danger">{error}</Alert>}
+        {notice && <Alert variant="success">{notice}</Alert>}
       </div>
-    </main>
+
+      {initialLoading ? (
+        <Card>
+          <LoadingState label="Loading your friends..." />
+        </Card>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+          <div className="space-y-6">
+            <Card>
+              <CardHeader
+                title="Find players"
+                description="Search by username and send a friend request."
+              />
+
+              <form onSubmit={searchUsers} className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <Input
+                  id="friend-search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search by username"
+                  aria-label="Search by username"
+                />
+
+                <Button
+                  type="submit"
+                  loading={searching}
+                  disabled={searching || search.trim().length < 2}
+                  className="sm:self-stretch"
+                >
+                  {searching ? "Searching..." : "Search"}
+                </Button>
+              </form>
+
+              {searchResults.length > 0 && (
+                <div className="mt-5 space-y-3">
+                  {searchResults.map((result) => {
+                    const status = getRelationshipStatus(result.id);
+
+                    return (
+                      <div
+                        key={result.id}
+                        className="flex flex-col gap-3 rounded-xl border border-line bg-canvas-soft p-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar name={result.displayName || result.username} size="md" />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-ink">
+                              {result.displayName || result.username}
+                            </p>
+                            <p className="truncate text-sm text-ink-muted">@{result.username}</p>
+                          </div>
+                        </div>
+
+                        {status === "Friends" ? (
+                          <Badge variant="success" dot>
+                            Friends
+                          </Badge>
+                        ) : status === "Request sent" ? (
+                          <Badge variant="warning" dot>
+                            Request sent
+                          </Badge>
+                        ) : status === "Request received" ? (
+                          <Button
+                            variant="success"
+                            size="sm"
+                            onClick={() => {
+                              const request = incoming.find((item) => item.senderId === result.id);
+
+                              if (request) {
+                                void respondToRequest(request.id, "accept");
+                              }
+                            }}
+                          >
+                            Accept request
+                          </Button>
+                        ) : (
+                          <Button size="sm" onClick={() => void sendRequest(result.id)}>
+                            Add friend
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+
+            <Card>
+              <CardHeader
+                title="Incoming requests"
+                description="Players who want to join your party."
+                action={<Badge variant={incoming.length > 0 ? "gold" : "neutral"}>{incoming.length}</Badge>}
+              />
+
+              {incoming.length === 0 ? (
+                <EmptyState
+                  className="mt-5 py-8"
+                  icon="✦"
+                  title="No pending requests"
+                  description="Friend requests you receive will appear here."
+                />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {incoming.map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex flex-col gap-3 rounded-xl border border-line bg-canvas-soft p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar
+                          name={request.sender?.displayName || request.sender?.username || "?"}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-ink">
+                            {request.sender?.displayName || request.sender?.username || request.senderId}
+                          </p>
+                          {request.sender?.username && (
+                            <p className="truncate text-sm text-ink-muted">@{request.sender.username}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <Button variant="success" size="sm" onClick={() => void respondToRequest(request.id, "accept")}>
+                          Accept
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void respondToRequest(request.id, "decline")}
+                        >
+                          Decline
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card>
+              <CardHeader
+                title="Sent requests"
+                description="Requests waiting for a response."
+                action={<Badge variant={outgoing.length > 0 ? "warning" : "neutral"}>{outgoing.length}</Badge>}
+              />
+
+              {outgoing.length === 0 ? (
+                <p className="mt-5 text-sm text-ink-muted">No pending outgoing requests.</p>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {outgoing.map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-4"
+                    >
+                      <Avatar
+                        name={request.receiver?.displayName || request.receiver?.username || "?"}
+                        size="md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-ink">
+                          {request.receiver?.displayName || request.receiver?.username || request.receiverId}
+                        </p>
+                        {request.receiver?.username && (
+                          <p className="truncate text-sm text-ink-muted">@{request.receiver.username}</p>
+                        )}
+                      </div>
+                      <Badge variant="warning">Pending</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          <div className="space-y-6">
+            <Card>
+              <CardHeader
+                title="My friends"
+                description="Your current party roster."
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => void loadLists()} loading={loading}>
+                    {loading ? "Refreshing..." : "Refresh"}
+                  </Button>
+                }
+              />
+
+              {friends.length === 0 ? (
+                <EmptyState
+                  className="mt-5 py-8"
+                  icon="♥"
+                  title="No friends yet"
+                  description="Search for a player above and send your first request."
+                />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {friends.map((friend) => (
+                    <div
+                      key={friend.id}
+                      className="rounded-xl border border-line bg-canvas-soft p-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar name={friend.displayName || friend.username} size="md" />
+
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-ink">
+                            {friend.displayName || friend.username}
+                          </p>
+                          <p className="truncate text-sm text-ink-muted">@{friend.username}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <ButtonLink
+                          to={`/chat?username=${encodeURIComponent(friend.username)}`}
+                          variant="secondary"
+                          size="sm"
+                        >
+                          Message
+                        </ButtonLink>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setRemoving(friend)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove friend?"
+        description={`Remove ${removing?.displayName || removing?.username || "this player"} from your friends list? You can always send a new request later.`}
+        confirmLabel="Remove friend"
+        loading={removingBusy}
+        onConfirm={() => void confirmRemoveFriend()}
+        onClose={() => {
+          if (!removingBusy) setRemoving(null);
+        }}
+      />
+    </PageContainer>
   );
 }
-

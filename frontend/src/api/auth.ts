@@ -71,12 +71,13 @@ export async function setup2FA(accessToken: string) {
   });
 }
 
-export async function disable2FA(accessToken: string) {
+export async function disable2FA(accessToken: string, password?: string) {
   return apiFetch("/auth/2fa/disable", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+    body: JSON.stringify({ password }),
   });
 }
 
@@ -124,4 +125,3 @@ export async function login2FA(challengeId: string, token: string) {
     }),
   });
 }
-

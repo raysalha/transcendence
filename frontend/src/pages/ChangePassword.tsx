@@ -2,6 +2,11 @@ import { useState } from "react";
 import { changePassword, logout } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router-dom";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import { Card, CardHeader } from "../components/ui/Card";
+import Input from "../components/ui/Input";
+import { PageContainer, PageHeader } from "../components/ui/Page";
 
 export default function ChangePassword() {
   const auth = useAuth();
@@ -36,7 +41,7 @@ export default function ChangePassword() {
       const result = await changePassword(
         isGoogleOnly ? undefined : currentPassword,
         newPassword,
-        auth.accessToken ?? ""
+        auth.accessToken ?? "",
       );
 
       setCurrentPassword("");
@@ -46,118 +51,84 @@ export default function ChangePassword() {
       await logout();
       auth.logout();
       navigate("/login");
-    } catch (error: any) {
-      setError(error.message);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not update your password");
     }
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="mx-auto max-w-lg px-6 py-12">
-        {/* Header */}
-        <div className="mb-8">
-          <button
-            onClick={() => navigate("/settings")}
-            className="mb-5 text-sm text-zinc-400 transition hover:text-zinc-100"
-          >
-            ← Back to settings
-          </button>
+    <PageContainer width="4xl">
+      <PageHeader
+        backTo="/settings"
+        backLabel="Back to settings"
+        eyebrow="Security"
+        title={isGoogleOnly ? "Set a password" : "Change password"}
+        description={
+          isGoogleOnly
+            ? "Set a password so you can also sign in with your email."
+            : "Update your password to keep your account secure."
+        }
+      />
 
-          <h1 className="text-3xl font-bold tracking-tight">{isGoogleOnly ? "Set password" : "Change password"}</h1>
-
-          <p className="mt-2 text-zinc-400">
-            {isGoogleOnly
-              ? "Set a password so you can also sign in using your email."
-              : "Update your password to keep your account secure."}
-          </p>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-xl">
-          <div className="space-y-5">
+      <div className="grid gap-6 lg:grid-cols-[1fr_18rem] lg:items-start">
+        <Card padding="lg">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {!isGoogleOnly && (
-              <div>
-                <label htmlFor="currentPassword" className="mb-2 block text-sm font-medium text-zinc-200">
-                  Current password
-                </label>
-
-                <input
-                  id="currentPassword"
-                  type="password"
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                  placeholder="Enter your current password"
-                  autoComplete="current-password"
-                />
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="newPassword" className="mb-2 block text-sm font-medium text-zinc-200">
-                New password
-              </label>
-
-              <input
-                id="newPassword"
+              <Input
+                id="currentPassword"
+                label="Current password"
                 type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                placeholder="Enter your current password"
+                autoComplete="current-password"
               />
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-zinc-200">
-                Confirm new password
-              </label>
-
-              <input
-                id="confirmPassword"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                placeholder="Repeat your new password"
-                autoComplete="new-password"
-              />
-            </div>
-
-            {/* Messages */}
-            {error && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-                {error}
-              </div>
             )}
 
-            {success && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
-                {success}
-              </div>
-            )}
+            <Input
+              id="newPassword"
+              label="New password"
+              type="password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+            />
 
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 active:bg-indigo-700"
-            >
+            <Input
+              id="confirmPassword"
+              label="Confirm new password"
+              type="password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Repeat your new password"
+              autoComplete="new-password"
+            />
+
+            {error && <Alert variant="danger">{error}</Alert>}
+            {success && <Alert variant="success">{success}</Alert>}
+
+            <Button type="submit" size="lg" fullWidth>
               {isGoogleOnly ? "Set password" : "Change password"}
-            </button>
-          </div>
-        </form>
+            </Button>
+          </form>
+        </Card>
 
-        {/* Password requirements */}
-        <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-5">
-          <p className="text-sm font-medium text-zinc-300">Password requirements</p>
-
-          <ul className="mt-3 space-y-2 text-sm text-zinc-500">
-            <li>• At least 8 characters</li>
-            <li>• Use a password you don't use elsewhere</li>
+        <Card>
+          <CardHeader title="Password tips" description="A strong password keeps your party safe." />
+          <ul className="mt-4 space-y-3 text-sm text-ink-muted">
+            <li className="flex gap-2">
+              <span className="text-emerald-400">✓</span> At least 8 characters
+            </li>
+            <li className="flex gap-2">
+              <span className="text-emerald-400">✓</span> Use a password you don't use elsewhere
+            </li>
+            <li className="flex gap-2">
+              <span className="text-emerald-400">✓</span> Consider enabling two-factor authentication
+            </li>
           </ul>
-        </div>
+        </Card>
       </div>
-    </div>
+    </PageContainer>
   );
 }
-

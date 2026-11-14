@@ -429,57 +429,41 @@ offset_bottom = 11.5
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="GameOverPanel" type="Panel" parent="." unique_id=224536688]
+[node name="GameOverPanel" type="ColorRect" parent="." unique_id=224536688]
 visible = false
-offset_right = 1152.0
-offset_bottom = 648.0
-
-[node name="CenterContainer" type="CenterContainer" parent="GameOverPanel" unique_id=1597096740]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
+z_index = 100
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+color = Color(0.03, 0.08, 0.12, 0.72)
 
-[node name="Panel" type="Panel" parent="GameOverPanel/CenterContainer" unique_id=335594112]
-layout_mode = 2
-
-[node name="VBoxContainer" type="VBoxContainer" parent="GameOverPanel/CenterContainer/Panel" unique_id=1339831470]
+[node name="ResultsLabel" type="Label" parent="GameOverPanel" unique_id=1928018054]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -116.5
-offset_top = -89.5
-offset_right = 116.5
-offset_bottom = 89.5
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
-
-[node name="TitleLabel" type="Label" parent="GameOverPanel/CenterContainer/Panel/VBoxContainer" unique_id=2103267289]
-layout_mode = 2
-size_flags_horizontal = 4
+mouse_filter = 2
 text = "GAME OVER!"
 
-[node name="ResultsLabel" type="Label" parent="GameOverPanel/CenterContainer/Panel/VBoxContainer" unique_id=1928018054]
-layout_mode = 2
-text = "1. Player #    Stars: #    Coins: #
-2. Player #    Stars: #    Coins: #
-3. Player #    Stars: #    Coins: #
-4. Player #    Stars: #    Coins: #"
-
-[node name="RestartButton" type="Button" parent="GameOverPanel/CenterContainer/Panel/VBoxContainer" unique_id=1749803512]
-layout_mode = 2
+[node name="RestartButton" type="Button" parent="GameOverPanel" unique_id=1749803512]
+z_index = 101
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -112.0
+offset_right = 120.0
+offset_bottom = -64.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 22
 text = "MAIN MENU"
 
 [node name="ShopPanel" type="Panel" parent="." unique_id=1200594741]
@@ -705,9 +689,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -125.0
-offset_top = -175.0
+offset_top = -150.0
 offset_right = 125.0
-offset_bottom = 175.0
+offset_bottom = 150.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -847,7 +831,7 @@ text = "Roll selected number"
 [connection signal="pressed" from="ActionButtons/DiceButton" to="." method="_on_dice_button_pressed"]
 [connection signal="pressed" from="ActionButtons/UseItemButton" to="." method="_on_use_item_button_pressed"]
 [connection signal="pressed" from="ActionButtons/ViewMapButton" to="." method="_on_view_map_button_pressed"]
-[connection signal="pressed" from="GameOverPanel/CenterContainer/Panel/VBoxContainer/RestartButton" to="." method="_on_restart_button_pressed"]
+[connection signal="pressed" from="GameOverPanel/RestartButton" to="." method="_on_restart_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMoveStarButton" to="." method="_on_buy_move_star_button_pressed"]
 [connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCustomDiceButton" to="." method="_on_buy_custom_dice_button_pressed"]

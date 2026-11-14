@@ -1,4 +1,5 @@
 import { Router } from "express";
+import bcrypt from "bcrypt";
 import { prisma } from "../../prisma.js";
 import { AuthenticatedRequest, requireAuth } from "../../middleware/auth.js";
 import { verify, generateSecret, generateURI } from "otplib";
@@ -8,128 +9,131 @@ const APP_NAME = "42 Party";
 
 const router = Router();
 
-router.post(
-  "/2fa/isenabled",
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const user = await prisma.user.findUnique({
-      where: { id: req.userId },
-      select: {
-        twoFactorEnabled: true,
-      },
-    });
+router.post("/2fa/isenabled", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: {
+      twoFactorEnabled: true,
+    },
+  });
 
-    if (!user) {
-      res.sendStatus(404);
+  if (!user) {
+    res.sendStatus(404);
+    return;
+  }
+
+  res.json({ isEnabled: user.twoFactorEnabled });
+});
+
+router.post("/2fa/disable", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: {
+      twoFactorEnabled: true,
+      passwordHash: true,
+    },
+  });
+
+  if (!user) {
+    res.sendStatus(404);
+    return;
+  }
+
+  if (!user.twoFactorEnabled) {
+    res.status(400).json({
+      error: "2FA is already disabled",
+    });
+    return;
+  }
+
+  // Accounts with a password must confirm it before 2FA can be removed.
+  // Google-only accounts have no password to verify.
+  if (user.passwordHash) {
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+    if (!password) {
+      res.status(400).json({ error: "Password is required to disable 2FA" });
       return;
     }
 
-    res.json({ isEnabled: user.twoFactorEnabled });
-  },
-);
+    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
 
-router.post(
-  "/2fa/disable",
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const user = await prisma.user.findUnique({
-      where: { id: req.userId },
-      select: {
-        twoFactorEnabled: true,
-      },
-    });
-
-    if (!user) {
-      res.sendStatus(404);
+    if (!passwordMatches) {
+      res.status(401).json({ error: "Incorrect password" });
       return;
     }
+  }
 
-    if (!user.twoFactorEnabled) {
-      res.status(400).json({
-        error: "2FA is already disbled",
-      });
-      return;
-    }
+  await prisma.user.update({
+    where: { id: req.userId },
+    data: {
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
+    },
+  });
 
-    await prisma.user.update({
-      where: { id: req.userId },
-      data: {
-        twoFactorEnabled: false,
-        twoFactorSecret: null,
-      },
+  res.json({ success: true });
+});
+
+router.post("/2fa/setup", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: {
+      email: true,
+      twoFactorEnabled: true,
+    },
+  });
+
+  if (!user) {
+    res.sendStatus(404);
+    return;
+  }
+
+  if (user.twoFactorEnabled) {
+    res.status(400).json({
+      error: "2FA is already enabled",
     });
+    return;
+  }
 
-    res.json({ success: true });
-  },
-);
+  const secret = generateSecret();
 
-router.post(
-  "/2fa/setup",
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const user = await prisma.user.findUnique({
-      where: { id: req.userId },
-      select: {
-        email: true,
-        twoFactorEnabled: true,
-      },
+  const otpAuthUrl = generateURI({
+    issuer: APP_NAME,
+    label: user.email,
+    secret,
+  });
+
+  const qrCode = await QRCode.toDataURL(otpAuthUrl);
+
+  res.json({ secret, qrCode });
+});
+
+router.post("/2fa/verify", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const { token, secret } = req.body;
+
+  const result = await verify({
+    token,
+    secret,
+    epochTolerance: [5, 0],
+  });
+
+  if (!result.valid) {
+    res.status(400).json({
+      error: "Invalid 2FA code",
     });
+    return;
+  }
 
-    if (!user) {
-      res.sendStatus(404);
-      return;
-    }
+  await prisma.user.update({
+    where: { id: req.userId },
+    data: {
+      twoFactorEnabled: true,
+      twoFactorSecret: secret,
+    },
+  });
 
-    if (user.twoFactorEnabled) {
-      res.status(400).json({
-        error: "2FA is already enabled",
-      });
-      return;
-    }
-
-    const secret = generateSecret();
-
-    const otpAuthUrl = generateURI({
-      issuer: APP_NAME,
-      label: user.email,
-      secret,
-    });
-
-    const qrCode = await QRCode.toDataURL(otpAuthUrl);
-
-    res.json({ secret, qrCode });
-  },
-);
-
-router.post(
-  "/2fa/verify",
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const { token, secret } = req.body;
-
-    const result = await verify({
-      token,
-      secret,
-      epochTolerance: [5, 0],
-    });
-
-    if (!result.valid) {
-      res.status(400).json({
-        error: "Invalid 2FA code",
-      });
-      return;
-    }
-
-    await prisma.user.update({
-      where: { id: req.userId },
-      data: {
-        twoFactorEnabled: true,
-        twoFactorSecret: secret,
-      },
-    });
-
-    res.json({ success: true });
-  },
-);
+  res.json({ success: true });
+});
 
 export default router;

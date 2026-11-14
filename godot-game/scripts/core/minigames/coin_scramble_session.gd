@@ -8,8 +8,11 @@ const ARENA_SIZE := Vector2(800, 600)
 const ARENA_CENTER := Vector2(576, 324)
 const PLAYER_RADIUS := 16.0
 const PLAYER_SPEED := 200.0
+const PLAYER_MIN_DISTANCE := PLAYER_RADIUS * 2.0
+const COLLISION_PASSES := 3
+const COIN_PICKUP_RADIUS_SQUARED := 900.0
 const FIXED_STEP := 1.0 / 60.0
-const STATE_INTERVAL := 0.1
+const STATE_INTERVAL := 1.0 / 30.0
 const INPUT_TIMEOUT := 0.5
 const BOT_DIRECTION_CHANGE: Array[float] = [0.35, 0.55, 0.0]
 
@@ -53,6 +56,7 @@ func start(player_configs: Array, random_source: GameRNG = null) -> void:
 			"id": i,
 			"player_number": i + 1,
 			"name": cfg.get("name", "Player %d" % (i + 1)),
+			"characterId": clampi(int(cfg.get("characterId", i + 1)), 1, 4),
 			"isBot": bool(cfg.get("isBot", i >= 2)),
 			"botDifficulty": difficulty,
 			"x": pos.x,
@@ -147,19 +151,62 @@ func _step(delta: float) -> void:
 				p["vx"] = 0.0
 				p["vy"] = 0.0
 
-		var minimum := ARENA_CENTER - ARENA_SIZE / 2.0 + Vector2.ONE * PLAYER_RADIUS
-		var maximum := ARENA_CENTER + ARENA_SIZE / 2.0 - Vector2.ONE * PLAYER_RADIUS
-		p["x"] = clampf(float(p["x"]) + float(p["vx"]) * delta, minimum.x, maximum.x)
-		p["y"] = clampf(float(p["y"]) + float(p["vy"]) * delta, minimum.y, maximum.y)
-		for coin_index in range(coins.size() - 1, -1, -1):
-			var c: Dictionary = coins[coin_index]
-			if Vector2(float(c["x"]) - float(p["x"]), float(c["y"]) - float(p["y"])).length_squared() < 900.0:
-				p["coins"] = int(p["coins"]) + 1
-				coins.remove_at(coin_index)
+		p["x"] = float(p["x"]) + float(p["vx"]) * delta
+		p["y"] = float(p["y"]) + float(p["vy"]) * delta
+		_clamp_player_to_arena(p)
+
+	_resolve_player_collisions()
+	_collect_coins()
 
 	if time_left <= 0.0000001:
 		time_left = 0.0
 		_end_game()
+
+
+func _clamp_player_to_arena(p: Dictionary) -> void:
+	var minimum := ARENA_CENTER - ARENA_SIZE / 2.0 + Vector2.ONE * PLAYER_RADIUS
+	var maximum := ARENA_CENTER + ARENA_SIZE / 2.0 - Vector2.ONE * PLAYER_RADIUS
+	p["x"] = clampf(float(p["x"]), minimum.x, maximum.x)
+	p["y"] = clampf(float(p["y"]), minimum.y, maximum.y)
+
+
+func _resolve_player_collisions() -> void:
+	for _pass in range(COLLISION_PASSES):
+		for i in range(players.size()):
+			for j in range(i + 1, players.size()):
+				var a: Dictionary = players[i]
+				var b: Dictionary = players[j]
+				var offset := Vector2(float(b["x"]) - float(a["x"]), float(b["y"]) - float(a["y"]))
+				var distance_squared := offset.length_squared()
+				if distance_squared >= PLAYER_MIN_DISTANCE * PLAYER_MIN_DISTANCE:
+					continue
+
+				var distance := sqrt(distance_squared)
+				var normal: Vector2
+				if distance > 0.0001:
+					normal = offset / distance
+				else:
+					var spread := float(i * players.size() + j)
+					var angle := TAU * spread / float(players.size() * players.size())
+					normal = Vector2.RIGHT.rotated(angle)
+
+				var push := normal * ((PLAYER_MIN_DISTANCE - distance) * 0.5)
+				a["x"] = float(a["x"]) - push.x
+				a["y"] = float(a["y"]) - push.y
+				b["x"] = float(b["x"]) + push.x
+				b["y"] = float(b["y"]) + push.y
+				_clamp_player_to_arena(a)
+				_clamp_player_to_arena(b)
+
+
+func _collect_coins() -> void:
+	for p in players:
+		for coin_index in range(coins.size() - 1, -1, -1):
+			var c: Dictionary = coins[coin_index]
+			var offset := Vector2(float(c["x"]) - float(p["x"]), float(c["y"]) - float(p["y"]))
+			if offset.length_squared() < COIN_PICKUP_RADIUS_SQUARED:
+				p["coins"] = int(p["coins"]) + 1
+				coins.remove_at(coin_index)
 
 
 func _bot_direction(index: int, p: Dictionary, delta: float) -> Vector2:
@@ -202,7 +249,11 @@ func _end_game() -> void:
 	game_over = true
 	var results: Array = []
 	for p in players:
-		results.append({"player_number": int(p["player_number"]), "coins": int(p["coins"])})
+		results.append({
+			"player_number": int(p["player_number"]),
+			"player_name": str(p["name"]),
+			"coins": int(p["coins"]),
+		})
 	results.sort_custom(func(a, b): return int(a["coins"]) > int(b["coins"]))
 	# The final frame precedes results so clients cannot reopen a completed game.
 	state_updated.emit(to_state_dict())

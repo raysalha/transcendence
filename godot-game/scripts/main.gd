@@ -9,7 +9,6 @@ var minigame_name := ""
 var _request_pending := false
 var _last_turn := -1
 var _map_view := false
-var _saved_camera_position := Vector2.ZERO
 var _saved_camera_zoom := Vector2.ONE
 
 @onready var board = $Board
@@ -106,15 +105,17 @@ func _enter_map_view() -> void:
 	if bounds.size == Vector2.ZERO:
 		return
 
-	_saved_camera_position = camera.position
 	_saved_camera_zoom = camera.zoom
 	_map_view = true
 	game_manager.set_camera_focus_enabled(false)
 
 	var viewport_size: Vector2 = get_viewport_rect().size
-	var padding := Vector2(180, 180)
-	var fitted_size = bounds.size + padding
-	var fit_zoom: float = min(viewport_size.x / fitted_size.x, viewport_size.y / fitted_size.y)
+	var ui_margin := Vector2(220, 72)
+	var available_size := (viewport_size - ui_margin * 2.0).max(Vector2.ONE)
+	var fitted_size = bounds.size + Vector2(180, 180)
+	var horizontal_zoom: float = available_size.x / fitted_size.x
+	var vertical_zoom: float = available_size.y / fitted_size.y
+	var fit_zoom: float = min(horizontal_zoom, vertical_zoom)
 	camera.position = bounds.position + bounds.size / 2.0
 	camera.zoom = Vector2(fit_zoom, fit_zoom).clamp(Vector2.ONE * 0.05, Vector2.ONE)
 	camera.reset_smoothing()
@@ -125,7 +126,8 @@ func _enter_map_view() -> void:
 func _exit_map_view() -> void:
 	_map_view = false
 	game_manager.set_camera_focus_enabled(true)
-	camera.position = _saved_camera_position
+	var player = game_manager.players[game_manager.current_player]
+	camera.position = player.position
 	camera.zoom = _saved_camera_zoom
 	camera.reset_smoothing()
 	ui.set_view_map_active(false)
@@ -267,7 +269,7 @@ func _play_event(event: Dictionary) -> void:
 		"minigame_finished":
 			if is_instance_valid(minigame):
 				minigame.show_results(event.get("results", []))
-				await get_tree().create_timer(2.0).timeout
+				await get_tree().create_timer(MinigameUI.RESULTS_DURATION).timeout
 			_hide_minigame()
 
 
@@ -440,7 +442,7 @@ func _on_online_error(message: String) -> void:
 func _on_connection_failed(message: String) -> void:
 	get_tree().set_meta("online_error", message)
 	get_tree().set_meta("online_mode", false)
-	get_tree().change_scene_to_file.call_deferred("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file.call_deferred("res://scenes/main_menu.tscn")
 
 
 func _on_online_disconnected() -> void:
@@ -459,4 +461,4 @@ func _on_restart_pressed():
 	if online_mode:
 		NetworkManager.leave_room()
 	get_tree().set_meta("online_mode", false)
-	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

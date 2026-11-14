@@ -155,6 +155,9 @@ text = "Turns:"
 [node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Settings" unique_id=1617737317]
 layout_mode = 2
 
+[node name="ETALabel" type="Label" parent="VBoxContainer/Settings" unique_id=1511947336]
+layout_mode = 2
+
 [node name="Controls" type="HBoxContainer" parent="VBoxContainer" unique_id=2140513723]
 layout_mode = 2
 alignment = 1
@@ -172,5 +175,6 @@ layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[connection signal="item_selected" from="VBoxContainer/Settings/TurnsOption" to="." method="_on_turns_option_item_selected"]
 [connection signal="pressed" from="VBoxContainer/Controls/StartButton" to="." method="_on_start_game_pressed"]
 [connection signal="pressed" from="VBoxContainer/Controls/LeaveButton" to="." method="_on_leave_pressed"]

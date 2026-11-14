@@ -3,8 +3,17 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { deleteMyAccount, updateMyProfile } from "../api/users";
 import { logout as apiLogout } from "../api/auth";
-
-const API_URL = import.meta.env.VITE_BACKEND_URL;
+import { apiFetchAuth } from "../api/client";
+import Alert from "../components/ui/Alert";
+import Avatar from "../components/ui/Avatar";
+import Badge from "../components/ui/Badge";
+import Button, { ButtonLink } from "../components/ui/Button";
+import { Card, CardHeader } from "../components/ui/Card";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import Input from "../components/ui/Input";
+import Modal from "../components/ui/Modal";
+import { PageContainer, PageHeader } from "../components/ui/Page";
+import { EmptyState, LoadingState } from "../components/ui/States";
 
 interface ProfileUser {
   id: string;
@@ -22,41 +31,6 @@ interface ProfileData extends ProfileUser {
     outgoingRequestPending: boolean;
     incomingRequestPending: boolean;
   };
-}
-
-async function apiRequest<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-  if (response.status === 204) {
-    return null as T;
-  }
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(data?.error ?? "Request failed");
-  }
-
-  return data as T;
-}
-
-function Avatar({ username, size = "large" }: { username: string; size?: "small" | "large" }) {
-  const dimensions = size === "large" ? "h-24 w-24 text-4xl" : "h-12 w-12 text-xl";
-
-  return (
-    <div
-      className={`${dimensions} flex shrink-0 items-center justify-center rounded-full bg-blue-600 font-bold text-white`}
-    >
-      {username.charAt(0).toUpperCase()}
-    </div>
-  );
 }
 
 export default function Profile() {
@@ -80,6 +54,9 @@ export default function Profile() {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteSaving, setDeleteSaving] = useState(false);
 
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeBusy, setRemoveBusy] = useState(false);
+
   const loadProfile = useCallback(async () => {
     if (!accessToken) return;
 
@@ -89,7 +66,7 @@ export default function Profile() {
     try {
       const path = username ? `/users/${encodeURIComponent(username)}/profile` : "/users/me/profile";
 
-      const data = await apiRequest<ProfileData>(path, accessToken);
+      const data = await apiFetchAuth<ProfileData>(path, accessToken);
 
       setProfile(data);
     } catch (err) {
@@ -126,7 +103,9 @@ export default function Profile() {
     setNotice("");
 
     try {
-      await apiRequest(`/friends/requests/${encodeURIComponent(profile.id)}`, accessToken, { method: "POST" });
+      await apiFetchAuth(`/friends/requests/${encodeURIComponent(profile.id)}`, accessToken, {
+        method: "POST",
+      });
 
       setNotice("Friend request sent.");
       await loadProfile();
@@ -140,25 +119,21 @@ export default function Profile() {
   async function removeFriend() {
     if (!accessToken || !profile) return;
 
-    const name = profile.displayName || profile.username;
-
-    if (!window.confirm(`Remove ${name} from your friends?`)) {
-      return;
-    }
-
-    setBusy(true);
+    setRemoveBusy(true);
     setError("");
     setNotice("");
 
     try {
-      await apiRequest(`/friends/${encodeURIComponent(profile.id)}`, accessToken, { method: "DELETE" });
+      await apiFetchAuth(`/friends/${encodeURIComponent(profile.id)}`, accessToken, { method: "DELETE" });
 
-      setNotice(`${name} was removed from your friends.`);
+      setNotice(`${profile.displayName || profile.username} was removed from your friends.`);
+      setConfirmRemove(false);
       await loadProfile();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to remove friend");
+      setConfirmRemove(false);
     } finally {
-      setBusy(false);
+      setRemoveBusy(false);
     }
   }
 
@@ -244,271 +219,287 @@ export default function Profile() {
   }
 
   if (authLoading || loading) {
-    return <main className="min-h-screen bg-slate-950 p-8 text-white">Loading profile...</main>;
+    return (
+      <PageContainer>
+        <LoadingState label="Loading profile..." />
+      </PageContainer>
+    );
   }
 
   if (!accessToken) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
-        Please{" "}
-        <Link className="text-blue-400" to="/login">
-          log in
-        </Link>{" "}
-        to view profiles.
-      </main>
+      <PageContainer>
+        <EmptyState
+          icon="🔒"
+          title="Sign in to view profiles"
+          description="You need an account to see player profiles, friends, and social actions."
+          action={<ButtonLink to="/login">Sign in</ButtonLink>}
+        />
+      </PageContainer>
     );
   }
 
   if (!profile) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
-        <p className="text-red-400">{error || "Profile not found."}</p>
-        <button onClick={() => navigate(-1)} className="mt-4 rounded-lg bg-slate-800 px-4 py-2">
-          Go back
-        </button>
-      </main>
+      <PageContainer>
+        <EmptyState
+          icon="!"
+          title="Profile not found"
+          description={error || "This player may have changed their username or deleted their account."}
+          action={<Button variant="secondary" onClick={() => navigate(-1)}>Go back</Button>}
+        />
+      </PageContainer>
     );
   }
 
   const isOwnProfile = profile.relationship.isOwnProfile;
+  const displayName = profile.displayName || profile.username;
 
   return (
-    <main className="min-h-screen bg-slate-950 p-6 text-white sm:p-8">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <button onClick={() => navigate(-1)} className="text-sm text-slate-400 hover:text-white">
-          ← Go back
-        </button>
-
-        {error && <div className="rounded-lg border border-red-800 bg-red-950/40 p-3 text-red-300">{error}</div>}
-
-        {notice && (
-          <div className="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3 text-emerald-300">{notice}</div>
-        )}
-
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
-          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-            <Avatar username={profile.username} />
-
-            <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-bold">{profile.displayName || profile.username}</h1>
-              <p className="mt-1 text-slate-400">@{profile.username}</p>
-
-              <div className="mt-2 flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full ${profile.isOnline ? "bg-green-500" : "bg-slate-500"}`} />
-                <span className={`text-sm ${profile.isOnline ? "text-green-400" : "text-slate-400"}`}>
-                  {profile.isOnline ? "Online" : "Offline"}
-                </span>
-              </div>
-
-              {isOwnProfile && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <p className="mb-2 w-full text-sm text-blue-400">Your profile</p>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/friends")}
-                    className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500"
-                  >
-                    Manage Friends
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingProfile(true);
-                      setError("");
-                      setNotice("");
-                    }}
-                    className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600"
-                  >
-                    Edit Profile
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {!isOwnProfile && (
-              <div className="flex flex-wrap gap-2">
-                {profile.relationship.areFriends ? (
-                  <>
-                    <button
-                      onClick={() => navigate(`/chat?username=${encodeURIComponent(profile.username)}`)}
-                      className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500"
-                    >
-                      Message
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => void removeFriend()}
-                      className="rounded-lg bg-red-900/60 px-4 py-2 font-medium text-red-300 hover:bg-red-800 disabled:opacity-50"
-                    >
-                      Remove friend
-                    </button>
-                  </>
-                ) : profile.relationship.outgoingRequestPending ? (
-                  <span className="rounded-lg bg-slate-800 px-4 py-2 text-slate-300">Request sent</span>
-                ) : profile.relationship.incomingRequestPending ? (
-                  <Link to="/friends" className="rounded-lg bg-emerald-600 px-4 py-2 font-medium hover:bg-emerald-500">
-                    Respond to request
-                  </Link>
-                ) : (
-                  <button
-                    disabled={busy}
-                    onClick={() => void addFriend()}
-                    className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500 disabled:opacity-50"
-                  >
-                    {busy ? "Please wait..." : "Add friend"}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-          <h2 className="mb-4 text-xl font-semibold">Friends ({profile.friends.length})</h2>
-
-          {profile.friends.length === 0 ? (
-            <p className="text-slate-400">
-              {isOwnProfile ? "You don't have any friends yet." : "This user doesn't have any friends yet."}
-            </p>
+    <PageContainer>
+      <PageHeader
+        onBack={() => navigate(-1)}
+        eyebrow={isOwnProfile ? "Your profile" : "Player profile"}
+        title={displayName}
+        description={`@${profile.username}`}
+        actions={
+          isOwnProfile ? (
+            <>
+              <ButtonLink to="/friends" variant="secondary">
+                Manage friends
+              </ButtonLink>
+              <Button
+                onClick={() => {
+                  setEditingProfile(true);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                Edit profile
+              </Button>
+            </>
+          ) : profile.relationship.areFriends ? (
+            <>
+              <ButtonLink to={`/chat?username=${encodeURIComponent(profile.username)}`}>Message</ButtonLink>
+              <Button variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy}>
+                Remove friend
+              </Button>
+            </>
+          ) : profile.relationship.outgoingRequestPending ? (
+            <Badge variant="warning" dot>
+              Request sent
+            </Badge>
+          ) : profile.relationship.incomingRequestPending ? (
+            <ButtonLink to="/friends" variant="success">
+              Respond to request
+            </ButtonLink>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {profile.friends.map((friend) => (
-                <Link
-                  key={friend.id}
-                  to={`/profile/${encodeURIComponent(friend.username)}`}
-                  className="flex items-center gap-3 rounded-xl border border-slate-800 p-4 hover:bg-slate-800"
-                >
-                  <Avatar username={friend.username} size="small" />
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{friend.displayName || friend.username}</p>
-                    <p className="truncate text-sm text-slate-400">@{friend.username}</p>
+            <Button onClick={() => void addFriend()} loading={busy}>
+              {busy ? "Please wait..." : "Add friend"}
+            </Button>
+          )
+        }
+      />
 
-                    <div className="mt-1 flex items-center gap-2">
-                      <span className={`h-2 w-2 rounded-full ${friend.isOnline ? "bg-green-500" : "bg-slate-500"}`} />
-                      <span className={`text-xs ${friend.isOnline ? "text-green-400" : "text-slate-400"}`}>
-                        {friend.isOnline ? "Online" : "Offline"}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {isOwnProfile && editingProfile && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="mb-4 text-xl font-semibold">Edit Profile</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1 block text-sm text-slate-400">Username</label>
-                <input
-                  value={editUsername}
-                  onChange={(e) => setEditUsername(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm text-slate-400">Display Name</label>
-                <input
-                  value={editDisplayName}
-                  onChange={(e) => setEditDisplayName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                  placeholder="Optional"
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  disabled={editSaving}
-                  onClick={() => void saveProfile()}
-                  className="rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500 disabled:opacity-50"
-                >
-                  {editSaving ? "Saving..." : "Save"}
-                </button>
-                <button
-                  disabled={editSaving}
-                  onClick={() => {
-                    setEditingProfile(false);
-                    setEditUsername(profile.username);
-                    setEditDisplayName(profile.displayName ?? "");
-                    setError("");
-                  }}
-                  className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {isOwnProfile && (
-          <section className="rounded-2xl border border-red-900/60 bg-red-950/20 p-6">
-            <h2 className="mb-2 text-xl font-semibold text-red-400">Danger Zone</h2>
-            <p className="mb-4 text-sm text-red-300/80">
-              Deleting your account is permanent. Your profile, friends, messages, and sessions will be removed.
-            </p>
-            <button
-              onClick={() => {
-                setShowDeleteModal(true);
-                setDeleteUsername("");
-                setDeletePassword("");
-                setError("");
-                setNotice("");
-              }}
-              className="rounded-lg bg-red-900/70 px-4 py-2 font-medium text-red-200 hover:bg-red-800"
-            >
-              Delete Account
-            </button>
-          </section>
-        )}
+      <div className="mb-5 space-y-3">
+        {error && <Alert variant="danger">{error}</Alert>}
+        {notice && <Alert variant="success">{notice}</Alert>}
       </div>
 
-      {showDeleteModal && profile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-red-900/70 bg-slate-950 p-6 shadow-2xl">
-            <h3 className="mb-2 text-xl font-semibold text-red-400">Delete Account</h3>
-            <p className="mb-4 text-sm text-slate-300">
-              This action cannot be undone. Type your username{" "}
-              <span className="font-semibold text-white">@{profile.username}</span> to confirm.
-            </p>
-            <div className="space-y-3">
-              <input
-                value={deleteUsername}
-                onChange={(e) => setDeleteUsername(e.target.value)}
-                placeholder="Enter your username"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white"
-              />
-              {profile.hasPassword && (
-                <input
-                  type="password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white"
-                />
-              )}
-              <div className="flex flex-wrap gap-2">
-                <button
-                  disabled={deleteSaving}
-                  onClick={() => void deleteAccount()}
-                  className="rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-600 disabled:opacity-50"
-                >
-                  {deleteSaving ? "Deleting..." : "Confirm Delete"}
-                </button>
-                <button
-                  disabled={deleteSaving}
-                  onClick={() => setShowDeleteModal(false)}
-                  className="rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-              </div>
+      <Card padding="lg">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <Avatar name={displayName} size="xl" />
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={profile.isOnline ? "success" : "neutral"} dot>
+                {profile.isOnline ? "Online" : "Offline"}
+              </Badge>
+
+              <Badge variant="neutral">
+                {profile.friends.length} {profile.friends.length === 1 ? "friend" : "friends"}
+              </Badge>
+
+              {isOwnProfile && <Badge variant="brand">This is you</Badge>}
             </div>
+
+            <p className="mt-3 max-w-xl text-sm text-ink-muted">
+              {isOwnProfile
+                ? "This is how other players see you. Keep your display name and username fresh before your next match."
+                : `Say hello to ${displayName} and invite them to your next online party.`}
+            </p>
           </div>
         </div>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          title={`Friends (${profile.friends.length})`}
+          description={
+            isOwnProfile ? "Players you have added to your party." : "Players in this person's party."
+          }
+        />
+
+        {profile.friends.length === 0 ? (
+          <EmptyState
+            className="mt-5 py-8"
+            icon="♥"
+            title="No friends yet"
+            description={
+              isOwnProfile
+                ? "Search for players on the Friends page to build your party."
+                : "This player hasn't added any friends yet."
+            }
+            action={isOwnProfile ? <ButtonLink to="/friends" variant="secondary">Find friends</ButtonLink> : undefined}
+          />
+        ) : (
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {profile.friends.map((friend) => (
+              <Link
+                key={friend.id}
+                to={`/profile/${encodeURIComponent(friend.username)}`}
+                className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-4 transition hover:border-brand-500/40 hover:bg-surface-raised"
+              >
+                <Avatar name={friend.displayName || friend.username} size="md" />
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-ink">{friend.displayName || friend.username}</p>
+                  <p className="truncate text-sm text-ink-muted">@{friend.username}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {isOwnProfile && (
+        <Card className="mt-6" padding="lg" tone="danger">
+          <h2 className="text-lg font-semibold text-red-300">Danger zone</h2>
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+            Deleting your account is permanent. Your profile, friends, messages, and sessions will be removed.
+          </p>
+
+          <Button
+            variant="danger"
+            className="mt-5"
+            onClick={() => {
+              setShowDeleteModal(true);
+              setDeleteUsername("");
+              setDeletePassword("");
+              setError("");
+              setNotice("");
+            }}
+          >
+            Delete account
+          </Button>
+        </Card>
       )}
-    </main>
+
+      <Modal
+        open={editingProfile}
+        onClose={() => {
+          if (!editSaving) setEditingProfile(false);
+        }}
+        title="Edit profile"
+        description="Choose how other players see you around the party."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={editSaving}
+              onClick={() => {
+                setEditingProfile(false);
+                setEditUsername(profile.username);
+                setEditDisplayName(profile.displayName ?? "");
+                setError("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button onClick={() => void saveProfile()} loading={editSaving}>
+              {editSaving ? "Saving..." : "Save changes"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Input
+            id="edit-username"
+            label="Username"
+            value={editUsername}
+            onChange={(event) => setEditUsername(event.target.value)}
+            hint="Lowercase letters, numbers, and underscores only."
+          />
+          <Input
+            id="edit-display-name"
+            label="Display name"
+            value={editDisplayName}
+            onChange={(event) => setEditDisplayName(event.target.value)}
+            placeholder="Optional"
+          />
+          {error && <Alert variant="danger">{error}</Alert>}
+        </div>
+      </Modal>
+
+      <Modal
+        open={showDeleteModal}
+        onClose={() => {
+          if (!deleteSaving) setShowDeleteModal(false);
+        }}
+        danger
+        title="Delete account"
+        description={
+          <>
+            This action cannot be undone. Type your username{" "}
+            <span className="font-semibold text-ink">@{profile.username}</span> to confirm.
+          </>
+        }
+        footer={
+          <>
+            <Button variant="secondary" disabled={deleteSaving} onClick={() => setShowDeleteModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={() => void deleteAccount()} loading={deleteSaving}>
+              {deleteSaving ? "Deleting..." : "Delete account"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Input
+            id="delete-username"
+            label="Username"
+            value={deleteUsername}
+            onChange={(event) => setDeleteUsername(event.target.value)}
+            placeholder="Enter your username"
+          />
+
+          {profile.hasPassword && (
+            <Input
+              id="delete-password"
+              label="Password"
+              type="password"
+              value={deletePassword}
+              onChange={(event) => setDeletePassword(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+            />
+          )}
+
+          {error && <Alert variant="danger">{error}</Alert>}
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={confirmRemove}
+        title="Remove friend?"
+        description={`Remove ${displayName} from your friends list? You can always send a new request later.`}
+        confirmLabel="Remove friend"
+        loading={removeBusy}
+        onConfirm={() => void removeFriend()}
+        onClose={() => {
+          if (!removeBusy) setConfirmRemove(false);
+        }}
+      />
+    </PageContainer>
   );
 }
-

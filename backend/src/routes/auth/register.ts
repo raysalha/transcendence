@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "../../prisma.js";
-import { registerSchema } from "../../schemas/auth.js";
+import { formatZodError, registerSchema } from "../../schemas/auth.js";
 
 const router = Router();
 
@@ -11,7 +11,7 @@ router.post("/register", async (req, res) => {
 
     if (!result.success) {
       res.status(400).json({
-        error: "Invalid input",
+        error: formatZodError(result.error),
         details: result.error.issues,
       });
       return;

@@ -129,21 +129,12 @@ func apply_state(snapshot: Dictionary) -> void:
 
 
 func show_results(results: Array) -> void:
+	state["phase"] = "finished"
 	timer_label.text = ""
 	player_label.text = "Game Over"
 	score_label.text = ""
 	_clear_button_highlight()
-
-	var lines: PackedStringArray = ["LEADERBOARD", ""]
-	var rank := 1
-	for result in results:
-		var player_number := int(result.get("player_number", 0))
-		var name := str(result.get("player_name", _player_name(player_number)))
-		var score := int(result.get("score", 0))
-		var coins := int(result.get("coins", 0))
-		lines.append("%d. %s  -  %d points  (+%d coins)" % [rank, name, score, coins])
-		rank += 1
-	leaderboard.text = "\n".join(lines)
+	MinigameUI.show_results(self, "Button Mash", results)
 
 
 func _input(event: InputEvent) -> void:

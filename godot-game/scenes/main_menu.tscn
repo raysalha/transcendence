@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://c2mainmenu01"]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -140.0
+offset_right = 160.0
+offset_bottom = 140.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+text = "42 PARTY"
+horizontal_alignment = 1
+
+[node name="LocalButton" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+text = "Local Game"
+
+[node name="OnlineButton" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+text = "Host / Join Online"
+
+[node name="MinigamesButton" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+text = "Minigames (Test)"
+
+[connection signal="pressed" from="VBoxContainer/LocalButton" to="." method="_on_local_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/OnlineButton" to="." method="_on_online_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/MinigamesButton" to="." method="_on_minigames_button_pressed"]

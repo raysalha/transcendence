@@ -8,12 +8,11 @@ interface AuthFooterProps {
 
 export default function AuthFooter({ text, linkText, to }: AuthFooterProps) {
   return (
-    <p className="mt-6 text-center text-sm text-slate-500">
+    <p className="mt-6 text-center text-sm text-ink-muted">
       {text}{" "}
-      <Link to={to} className="font-medium text-blue-400 hover:text-blue-300">
+      <Link to={to} className="font-semibold text-brand-300 transition hover:text-brand-200">
         {linkText}
       </Link>
     </p>
   );
 }
-

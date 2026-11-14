@@ -32,6 +32,7 @@ func _ready():
 	for turns in TURN_OPTIONS:
 		turns_option.add_item(str(turns))
 	turns_option.item_selected.connect(_on_turns_selected)
+	_on_turns_option_item_selected(3)
 
 	room_id = NetworkManager.room_id
 	if room_code_label:
@@ -196,7 +197,7 @@ func _on_start_game_pressed():
 func _on_leave_pressed():
 	NetworkManager.leave_room()
 	get_tree().set_meta("online_mode", false)
-	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _on_game_starting(_rid: String):
@@ -210,7 +211,7 @@ func _on_server_error(msg: String):
 
 
 func _on_disconnected():
-	get_tree().change_scene_to_file("res://scenes/setup.tscn")
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _exit_tree():
@@ -222,3 +223,19 @@ func _exit_tree():
 		NetworkManager.server_error.disconnect(_on_server_error)
 	if NetworkManager.disconnected.is_connected(_on_disconnected):
 		NetworkManager.disconnected.disconnect(_on_disconnected)
+
+
+func _on_turns_option_item_selected(index: int) -> void:
+	match index:
+		0:
+			$VBoxContainer/Settings/ETALabel.text = "15 min."
+		1:
+			$VBoxContainer/Settings/ETALabel.text = "30 min."
+		2:
+			$VBoxContainer/Settings/ETALabel.text = "45 min."
+		3:
+			$VBoxContainer/Settings/ETALabel.text = "60 min."
+		4:
+			$VBoxContainer/Settings/ETALabel.text = "75 min."
+		5:
+			$VBoxContainer/Settings/ETALabel.text = "90 min."
