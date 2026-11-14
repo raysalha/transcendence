@@ -45,6 +45,9 @@ router.post("/register", async (req, res) => {
       select: {
         id: true,
         email: true,
+        username: true,
+        displayName: true,
+        avatarUrl: true,
         createdAt: true,
       },
     });

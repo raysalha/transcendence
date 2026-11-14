@@ -88,6 +88,9 @@ router.post("/login", async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
       },
@@ -188,6 +191,9 @@ router.post("/login/2fa", async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
       },

@@ -15,6 +15,7 @@ interface UserResult {
   id: string;
   username: string;
   displayName: string | null;
+  avatarUrl: string | null;
 }
 
 interface FriendRequest {
@@ -253,7 +254,7 @@ export default function Friends() {
                         className="flex flex-col gap-3 rounded-xl border border-line bg-canvas-soft p-4 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <Avatar name={result.displayName || result.username} size="md" />
+                          <Avatar name={result.displayName || result.username} src={result.avatarUrl} size="md" />
                           <div className="min-w-0">
                             <p className="truncate font-medium text-ink">
                               {result.displayName || result.username}
@@ -320,6 +321,7 @@ export default function Friends() {
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar
                           name={request.sender?.displayName || request.sender?.username || "?"}
+                          src={request.sender?.avatarUrl}
                           size="md"
                         />
                         <div className="min-w-0">
@@ -368,6 +370,7 @@ export default function Friends() {
                     >
                       <Avatar
                         name={request.receiver?.displayName || request.receiver?.username || "?"}
+                        src={request.receiver?.avatarUrl}
                         size="md"
                       />
                       <div className="min-w-0 flex-1">
@@ -413,7 +416,7 @@ export default function Friends() {
                       className="rounded-xl border border-line bg-canvas-soft p-4"
                     >
                       <div className="flex items-center gap-3">
-                        <Avatar name={friend.displayName || friend.username} size="md" />
+                        <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="md" />
 
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-medium text-ink">

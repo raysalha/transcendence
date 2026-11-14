@@ -5,6 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 import { isUserOnline } from "../presence.js";
 import { deleteAccountSchema, updateProfileSchema } from "../schemas/auth.js";
 import { forceDisconnectUser } from "../utils/cleanup.js";
+import { deleteLocalAvatar } from "../utils/avatars.js";
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
         id: true,
         username: true,
         displayName: true,
+        avatarUrl: true,
         passwordHash: true,
         sentFriendRequests: {
           where: { status: "ACCEPTED" },
@@ -32,6 +34,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
                 id: true,
                 username: true,
                 displayName: true,
+                avatarUrl: true,
               },
             },
           },
@@ -44,6 +47,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
                 id: true,
                 username: true,
                 displayName: true,
+                avatarUrl: true,
               },
             },
           },
@@ -65,6 +69,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
       id: user.id,
       username: user.username,
       displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
       hasPassword: user.passwordHash !== null,
       isOnline: isUserOnline(user.id),
       friends: friends.map((friend) => ({
@@ -100,6 +105,7 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
         id: true,
         username: true,
         displayName: true,
+        avatarUrl: true,
         sentFriendRequests: {
           where: { status: "ACCEPTED" },
           select: {
@@ -108,6 +114,7 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
                 id: true,
                 username: true,
                 displayName: true,
+                avatarUrl: true,
               },
             },
           },
@@ -120,6 +127,7 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
                 id: true,
                 username: true,
                 displayName: true,
+                avatarUrl: true,
               },
             },
           },
@@ -166,6 +174,7 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
       id: user.id,
       username: user.username,
       displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
       isOnline: isUserOnline(user.id),
       friends: friends.map((friend) => ({
         ...friend,
@@ -187,6 +196,7 @@ router.get("/users/:username", requireAuth, async (req: AuthenticatedRequest, re
         id: true,
         username: true,
         displayName: true,
+        avatarUrl: true,
       },
     });
 
@@ -269,6 +279,7 @@ router.patch("/users/me", requireAuth, async (req: AuthenticatedRequest, res) =>
         id: true,
         username: true,
         displayName: true,
+        avatarUrl: true,
       },
     });
 
@@ -302,6 +313,7 @@ router.delete("/users/me", requireAuth, async (req: AuthenticatedRequest, res) =
       select: {
         id: true,
         username: true,
+        avatarUrl: true,
         passwordHash: true,
       },
     });
@@ -357,6 +369,8 @@ router.delete("/users/me", requireAuth, async (req: AuthenticatedRequest, res) =
         where: { id: user.id },
       });
     });
+
+    await deleteLocalAvatar(user.avatarUrl);
 
     res.clearCookie("refreshToken");
     res.sendStatus(204);

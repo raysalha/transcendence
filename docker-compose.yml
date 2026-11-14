@@ -20,6 +20,7 @@ services:
     volumes:
       - ./backend:/backend
       - /backend/node_modules
+      - avatar_uploads:/backend/uploads
 
     restart: unless-stopped
 
@@ -76,6 +77,7 @@ services:
 
 volumes:
   postgres_data:
+  avatar_uploads:
 
 networks:
   game_internal:

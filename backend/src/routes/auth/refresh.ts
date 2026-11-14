@@ -39,6 +39,9 @@ router.post("/refresh", async (req, res) => {
       select: {
         id: true,
         email: true,
+        username: true,
+        displayName: true,
+        avatarUrl: true,
         passwordHash: true,
         googleId: true,
       },
@@ -56,6 +59,9 @@ router.post("/refresh", async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
       },

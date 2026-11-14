@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { assetUrl } from "../../lib/assets";
 import { cn } from "../../lib/cn";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
@@ -30,25 +32,47 @@ function paletteFor(name: string) {
 
 interface AvatarProps {
   name: string;
+  src?: string | null;
   size?: AvatarSize;
   className?: string;
 }
 
-export default function Avatar({ name, size = "md", className }: AvatarProps) {
+export default function Avatar({ name, src, size = "md", className }: AvatarProps) {
+  const [failed, setFailed] = useState(false);
   const initial = (name.trim().charAt(0) || "?").toUpperCase();
+  const resolved = assetUrl(src);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-flex items-center justify-center rounded-full font-bold shadow-lg shadow-black/20 ring-1 ring-white/10",
-          sizes[size],
-          paletteFor(name),
-        )}
-      >
-        {initial}
-      </span>
+      {resolved && !failed ? (
+        <img
+          src={resolved}
+          alt={name}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className={cn(
+            "rounded-full object-cover shadow-lg shadow-black/20 ring-1 ring-white/10",
+            sizes[size],
+          )}
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "inline-flex items-center justify-center rounded-full font-bold shadow-lg shadow-black/20 ring-1 ring-white/10",
+            sizes[size],
+            paletteFor(name),
+          )}
+        >
+          {initial}
+        </span>
+      )}
     </span>
   );
 }

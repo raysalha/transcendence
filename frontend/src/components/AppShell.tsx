@@ -56,6 +56,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const isAuthRoute = AUTH_ROUTES.includes(location.pathname);
+  const userLabel = user ? user.displayName || user.username || user.email : "";
 
   useEffect(() => {
     setMenuOpen(false);
@@ -91,8 +92,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
                       to="/profile"
                       className="flex items-center gap-2 rounded-full border border-line bg-surface/70 py-1.5 pl-1.5 pr-3 transition hover:border-brand-500/40 hover:bg-surface-raised"
                     >
-                      <Avatar name={user.email} size="sm" />
-                      <span className="max-w-[10rem] truncate text-sm text-ink-soft">{user.email}</span>
+                      <Avatar name={userLabel} src={user.avatarUrl} size="sm" />
+                      <span className="max-w-[10rem] truncate text-sm text-ink-soft">{userLabel}</span>
                     </NavLink>
 
                     <Button variant="ghost" size="sm" onClick={handleLogout}>
@@ -140,7 +141,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   {user ? (
                     <>
                       <ButtonLink to="/profile" variant="secondary" size="md" fullWidth>
-                        {user.email}
+                        {userLabel}
                       </ButtonLink>
                       <Button variant="ghost" size="md" fullWidth onClick={handleLogout}>
                         Log out
