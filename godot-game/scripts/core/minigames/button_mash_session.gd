@@ -1,33 +1,37 @@
 class_name ButtonMashSession extends MinigameSession
 
-# Original button-mash rules: players take turns, each gets a short ready
-# countdown and then five seconds to press the highlighted button. Scores live
-# here; clients only draw snapshots.
+# Server-authoritative Pokey Pummel-style minigame. Every player mashes at the
+# same time; the first to WIN_PRESSES punches wins. Each target is a stack of
+# BLOCK_COUNT segments, and every PRESSES_PER_BLOCK punches knocks one off.
 
-const BUTTONS := ["triangle", "circle", "cross", "square"]
-const READY_DURATION := 1.0
-const TURN_DURATION := 5.0
-const STATE_INTERVAL := 0.1
 const PLAYER_COUNT := 4
+const READY_DURATION := 3.0
+const WIN_PRESSES := 100
+const BLOCK_COUNT := 10
+const PRESSES_PER_BLOCK := WIN_PRESSES / BLOCK_COUNT
+const STATE_INTERVAL := 0.05
+# Cap presses well above human mashing speed but low enough to reject macros
+# that would otherwise win in a single frame.
+const MIN_PRESS_INTERVAL := 0.04
 
 # Rank rewards: 1st, 2nd, 3rd, 4th.
 const COIN_REWARDS := [10, 6, 3, 0]
 
-const BOT_INTERVALS := [0.55, 0.38, 0.24]
-const BOT_ACCURACY := [0.55, 0.75, 0.92]
+# Bot cadence and hit chance. Higher difficulties punch faster and miss less.
+const BOT_INTERVALS := [0.20, 0.14, 0.10]
+const BOT_ACCURACY := [0.65, 0.82, 0.95]
 
 var phase := "ready" # "ready" | "playing" | "finished"
-var current_player := 0
-var time_left := 0.0
-var scores = [0, 0, 0, 0]
-var sequences: Array = []
-var sequence_indexes = [0, 0, 0, 0]
+var time_left := READY_DURATION
+var presses = [0, 0, 0, 0]
 var automated = [false, false, false, false]
 var difficulties = [1, 1, 1, 1]
 var player_infos: Array = []
+var winner := -1
 
 var _rng: GameRNG
-var _bot_timer := 0.0
+var _bot_timers = [0.0, 0.0, 0.0, 0.0]
+var _press_cooldowns = [0.0, 0.0, 0.0, 0.0]
 var _state_timer := 0.0
 var _finished := false
 
@@ -35,26 +39,25 @@ var _finished := false
 func start(player_configs: Array, rng: GameRNG = null) -> void:
 	_rng = rng if rng else GameRNG.new()
 	_finished = false
-	current_player = 0
+	winner = -1
 	phase = "ready"
 	time_left = READY_DURATION
-	scores = [0, 0, 0, 0]
-	sequence_indexes = [0, 0, 0, 0]
+	presses = [0, 0, 0, 0]
 	automated = [false, false, false, false]
 	difficulties = [1, 1, 1, 1]
-	sequences = []
 	player_infos = []
-	_bot_timer = 0.0
+	_bot_timers = [0.0, 0.0, 0.0, 0.0]
+	_press_cooldowns = [0.0, 0.0, 0.0, 0.0]
 	_state_timer = 0.0
 
 	for i in range(PLAYER_COUNT):
 		var cfg: Dictionary = player_configs[i] if i < player_configs.size() else {}
-		sequences.append(BUTTONS.duplicate())
 		automated[i] = bool(cfg.get("isBot", false))
 		difficulties[i] = clampi(int(cfg.get("botDifficulty", 1)), 0, 2)
 		player_infos.append({
 			"playerNumber": i + 1,
 			"playerName": str(cfg.get("name", "Player %d" % (i + 1))),
+			"characterId": clampi(int(cfg.get("characterId", i + 1)), 1, 4),
 			"isBot": automated[i],
 		})
 
@@ -63,23 +66,24 @@ func tick(delta: float) -> void:
 	if _finished or not is_finite(delta) or delta <= 0.0:
 		return
 
-	# Cap a long frame so a paused server cannot skip a whole turn.
+	# Cap a long frame so a paused server cannot skip the ready countdown.
 	delta = minf(delta, 0.25)
 
-	if phase == "ready":
-		time_left -= delta
-		if time_left <= 0.0:
-			_start_playing()
-	elif phase == "playing":
-		time_left -= delta
-		if time_left <= 0.0:
-			time_left = 0.0
-			_end_turn()
-		elif automated[current_player]:
-			_tick_bot(delta)
+	for i in range(PLAYER_COUNT):
+		if _press_cooldowns[i] > 0.0:
+			_press_cooldowns[i] = maxf(0.0, _press_cooldowns[i] - delta)
 
-	if _finished:
-		return
+	if phase == "ready":
+		time_left = maxf(0.0, time_left - delta)
+		if time_left <= 0.0:
+			phase = "playing"
+			_state_timer = 0.0
+			_emit_state()
+			return
+	elif phase == "playing":
+		_tick_bots(delta)
+		if _finished:
+			return
 
 	_state_timer += delta
 	if _state_timer >= STATE_INTERVAL:
@@ -92,76 +96,82 @@ func apply_input(player_index: int, input: Dictionary) -> void:
 		return
 	if player_index < 0 or player_index >= PLAYER_COUNT:
 		return
-	if player_index != current_player:
-		return
 	if automated[player_index]:
 		return
+	if input.has("button") and str(input.get("button", "")) != "space":
+		return
 
-	_press(player_index, str(input.get("button", "")))
+	_press(player_index)
 
 
 func set_player_automated(player_index: int, is_automated: bool) -> void:
 	if player_index < 0 or player_index >= PLAYER_COUNT:
 		return
 	automated[player_index] = is_automated
-	player_infos[player_index]["isBot"] = is_automated
-	if player_index == current_player:
-		_bot_timer = 0.0
+	if player_index < player_infos.size():
+		player_infos[player_index]["isBot"] = is_automated
+	_bot_timers[player_index] = 0.0
 
 
 func to_state_dict() -> Dictionary:
-	var sequence: Array = []
-	var sequence_index := 0
-	if current_player >= 0 and current_player < sequences.size():
-		sequence = sequences[current_player].duplicate()
-		sequence_index = int(sequence_indexes[current_player])
+	var blocks: Array = []
+	for i in range(PLAYER_COUNT):
+		blocks.append(_blocks_left(i))
 
 	return {
 		"phase": phase,
-		"currentPlayer": current_player,
 		"timeLeft": maxf(time_left, 0.0),
-		"sequence": sequence,
-		"sequenceIndex": sequence_index,
-		"scores": scores.duplicate(),
+		"winner": winner,
+		"scores": presses.duplicate(),
+		"blocks": blocks,
+		"blockCount": BLOCK_COUNT,
+		"pressesToWin": WIN_PRESSES,
 		"players": player_infos.duplicate(true),
 	}
 
 
-func _press(player_index: int, button: String) -> void:
-	if not BUTTONS.has(button):
+func _press(player_index: int) -> void:
+	if _finished or phase != "playing":
 		return
-	var sequence: Array = sequences[player_index]
-	if button != str(sequence[sequence_indexes[player_index]]):
-		return
-
-	scores[player_index] = int(scores[player_index]) + 1
-	sequence_indexes[player_index] = (int(sequence_indexes[player_index]) + 1) % sequence.size()
-	_emit_state()
-
-
-func _start_playing() -> void:
-	phase = "playing"
-	time_left = TURN_DURATION
-	_bot_timer = 0.0
-	_emit_state()
-
-
-func _end_turn() -> void:
-	if current_player + 1 < PLAYER_COUNT:
-		current_player += 1
-		phase = "ready"
-		time_left = READY_DURATION
-		_bot_timer = 0.0
-		_emit_state()
+	if _press_cooldowns[player_index] > 0.0:
 		return
 
-	_finish()
+	_press_cooldowns[player_index] = MIN_PRESS_INTERVAL
+	presses[player_index] = int(presses[player_index]) + 1
+
+	if int(presses[player_index]) >= WIN_PRESSES:
+		_finish(player_index)
 
 
-func _finish() -> void:
+func _tick_bots(delta: float) -> void:
+	for i in range(PLAYER_COUNT):
+		if not automated[i]:
+			continue
+
+		var difficulty: int = clampi(int(difficulties[i]), 0, 2)
+		_bot_timers[i] += delta
+		if _bot_timers[i] < float(BOT_INTERVALS[difficulty]):
+			continue
+
+		_bot_timers[i] = 0.0
+		if _rng.randf() > float(BOT_ACCURACY[difficulty]):
+			continue
+
+		_press(i)
+		if _finished:
+			return
+
+
+func _blocks_left(player_index: int) -> int:
+	var completed := int(floor(float(presses[player_index]) / float(PRESSES_PER_BLOCK)))
+	return clampi(BLOCK_COUNT - completed, 0, BLOCK_COUNT)
+
+
+func _finish(winner_index: int) -> void:
 	if _finished:
 		return
 	_finished = true
+	winner = winner_index
 	phase = "finished"
 	time_left = 0.0
 
@@ -170,7 +180,7 @@ func _finish() -> void:
 		ranking.append({
 			"player_number": i + 1,
 			"player_name": str(player_infos[i].get("playerName", "Player %d" % (i + 1))),
-			"score": int(scores[i]),
+			"score": int(presses[i]),
 		})
 	ranking.sort_custom(func(a, b):
 		if int(a["score"]) == int(b["score"]):
@@ -191,20 +201,6 @@ func _finish() -> void:
 	# Final frame precedes results, matching CoinScrambleSession.
 	state_updated.emit(to_state_dict())
 	finished.emit(results)
-
-
-func _tick_bot(delta: float) -> void:
-	_bot_timer += delta
-	var difficulty: int = clampi(int(difficulties[current_player]), 0, 2)
-	if _bot_timer < float(BOT_INTERVALS[difficulty]):
-		return
-
-	_bot_timer = 0.0
-	if _rng.randf() > float(BOT_ACCURACY[difficulty]):
-		return
-
-	var sequence: Array = sequences[current_player]
-	_press(current_player, str(sequence[sequence_indexes[current_player]]))
 
 
 func _emit_state() -> void:

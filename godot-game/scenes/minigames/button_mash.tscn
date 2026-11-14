@@ -1,40 +1,186 @@
-[gd_scene format=3 uid="uid://bq051k1nkuesp"]
+[gd_scene load_steps=3 format=3 uid="uid://bq051k1nkuesp"]
 
 [ext_resource type="Script" uid="uid://bviw5lvtm4poe" path="res://scripts/minigames/button_mash.gd" id="1_wtq5c"]
 
-[node name="Button_Mash" type="Node2D" unique_id=395884195]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_space"]
+bg_color = Color(0.97, 0.95, 0.83, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.03, 0.12, 0.18, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0.03, 0.12, 0.18, 0.35)
+shadow_size = 6
+shadow_offset = Vector2(0, 4)
+
+[node name="ButtonMash" type="Node2D"]
 script = ExtResource("1_wtq5c")
 
-[node name="TimerLabel" type="Label" parent="."]
-offset_right = 40.0
-offset_bottom = 23.0
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(576, 324)
 
-[node name="Controller" type="Node2D" parent="." unique_id=425061687]
+[node name="Players" type="Node2D" parent="."]
 
-[node name="Triangle" type="TextureRect" parent="Controller" unique_id=1321575915]
-offset_right = 40.0
-offset_bottom = 40.0
+[node name="UI" type="CanvasLayer" parent="."]
 
-[node name="Circle" type="TextureRect" parent="Controller" unique_id=122316966]
-offset_right = 40.0
-offset_bottom = 40.0
+[node name="TimerLabel" type="Label" parent="UI"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 8.0
+offset_bottom = 50.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
+text = "First to 100!"
+horizontal_alignment = 1
 
-[node name="Square" type="TextureRect" parent="Controller" unique_id=347326294]
-offset_right = 40.0
-offset_bottom = 40.0
+[node name="TurnLabel" type="Label" parent="UI"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 52.0
+offset_bottom = 84.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "Mash SPACE to punch!"
+horizontal_alignment = 1
 
-[node name="Cross" type="TextureRect" parent="Controller" unique_id=125523545]
-offset_right = 40.0
-offset_bottom = 40.0
+[node name="SpaceKey" type="Panel" parent="UI"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -110.0
+offset_top = 94.0
+offset_right = 110.0
+offset_bottom = 158.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_space")
 
-[node name="PlayerLabel" type="Label" parent="." unique_id=1116666553]
-offset_right = 40.0
-offset_bottom = 23.0
+[node name="SpaceText" type="Label" parent="UI/SpaceKey"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_font_sizes/font_size = 36
+text = "SPACE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="ScoreLabel" type="Label" parent="." unique_id=914157939]
-offset_right = 40.0
-offset_bottom = 23.0
+[node name="MashLabel" type="Label" parent="UI"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 164.0
+offset_right = 160.0
+offset_bottom = 194.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "MASH!"
+horizontal_alignment = 1
 
-[node name="Leaderboard" type="Label" parent="." unique_id=1742069610]
-offset_right = 40.0
-offset_bottom = 23.0
+[node name="Player1" type="Label" parent="UI"]
+anchor_top = 1.0
+anchor_right = 0.25
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -74.0
+offset_right = -10.0
+offset_bottom = -10.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 19
+text = "Player 1\n0 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Player2" type="Label" parent="UI"]
+anchor_top = 1.0
+anchor_left = 0.25
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -74.0
+offset_right = -10.0
+offset_bottom = -10.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 19
+text = "Player 2\n0 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Player3" type="Label" parent="UI"]
+anchor_top = 1.0
+anchor_left = 0.5
+anchor_right = 0.75
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -74.0
+offset_right = -10.0
+offset_bottom = -10.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 19
+text = "Player 3\n0 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Player4" type="Label" parent="UI"]
+anchor_top = 1.0
+anchor_left = 0.75
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -74.0
+offset_right = -10.0
+offset_bottom = -10.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 19
+text = "Player 4\n0 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResultsBackdrop" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.08, 0.12, 0.72)
+
+[node name="WinnerLabel" type="Label" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 96.0
+offset_top = 72.0
+offset_right = -96.0
+offset_bottom = -72.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
