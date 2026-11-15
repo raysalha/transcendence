@@ -45,6 +45,10 @@ func _on_join_button_pressed() -> void:
 	_begin_online("join_room")
 
 
+func _on_reconnect_button_pressed() -> void:
+	_begin_online("reconnect")
+
+
 func _on_back_button_pressed() -> void:
 	_online_action = ""
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
@@ -58,7 +62,10 @@ func _begin_online(action: String) -> void:
 		status_label.text = "Sign in through the website to play online."
 		return
 	_online_action = action
-	status_label.text = "Connecting to game server…"
+	if action == "reconnect":
+		status_label.text = "Reconnecting to your room…"
+	else:
+		status_label.text = "Connecting to game server…"
 	NetworkManager.connect_to_server(_get_game_server_url(), token)
 
 
@@ -68,6 +75,10 @@ func _on_online_connected(_user_id: String) -> void:
 		NetworkManager.create_room(name_text, 1)
 	elif _online_action == "join_room":
 		NetworkManager.join_room(room_id_input.text.strip_edges(), name_text, 1)
+	elif _online_action == "reconnect":
+		# The server re-attaches us to a room that still holds our seat and
+		# pushes its state. Ask for state too so an empty lobby reports back.
+		NetworkManager.get_state()
 
 
 func _on_online_room(_id: String, _players: Array, _host: String) -> void:
@@ -80,6 +91,8 @@ func _on_online_room(_id: String, _players: Array, _host: String) -> void:
 
 
 func _on_online_failure(message: String) -> void:
+	if _online_action == "reconnect" and message == "You are not in a room":
+		message = "Your previous room is no longer available."
 	_online_action = ""
 	status_label.text = message
 

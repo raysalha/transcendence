@@ -2,8 +2,9 @@ extends Control
 
 @onready var room_code_label = $VBoxContainer/RoomInfo/RoomCodeLabel
 @onready var host_label = $VBoxContainer/RoomInfo/HostLabel
-@onready var turns_option = $VBoxContainer/Settings/TurnsOption
-@onready var map_option = $VBoxContainer/Settings/MapOption
+@onready var turns_option = $VBoxContainer/Turns/TurnsOption
+@onready var eta_label = $VBoxContainer/Turns/ETALabel
+@onready var map_option = $VBoxContainer/Map/MapOption
 @onready var start_button = $VBoxContainer/Controls/StartButton
 @onready var leave_button = $VBoxContainer/Controls/LeaveButton
 @onready var status_label = $VBoxContainer/StatusLabel
@@ -14,13 +15,18 @@ extends Control
 	$VBoxContainer/Players/Slot4,
 ]
 
+const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
+const SLOT_EMPTY := 0
+const SLOT_HUMAN := 1
+const SLOT_CPU := 2
+const CHARACTER_COUNT := 4
+
 var is_host := false
 var room_id := ""
 var players: Array = []
 var host_user_id := ""
 var _updating_ui := false
-
-const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
+var _by_number := {}
 
 
 func _ready():
@@ -32,9 +38,13 @@ func _ready():
 	turns_option.clear()
 	for turns in TURN_OPTIONS:
 		turns_option.add_item(str(turns))
-	turns_option.item_selected.connect(_on_turns_selected)
-	_on_turns_option_item_selected(3)
 	_populate_maps()
+
+	for i in range(slots.size()):
+		var slot: VBoxContainer = slots[i]
+		slot.get_node("CharacterOption").item_selected.connect(_on_slot_character_selected.bind(i + 1))
+		slot.get_node("TypeOption").item_selected.connect(_on_slot_type_selected.bind(i + 1))
+		slot.get_node("DifficultyOption").item_selected.connect(_on_slot_difficulty_selected.bind(i + 1))
 
 	room_id = NetworkManager.room_id
 	if room_code_label:
@@ -55,13 +65,31 @@ func _populate_maps() -> void:
 func _select_turns(value: int) -> void:
 	var index := TURN_OPTIONS.find(value)
 	turns_option.select(index if index >= 0 else 3)
+	_update_eta(turns_option.selected)
 
 
 func _select_map(map_id: String) -> void:
 	map_option.select(MapCatalog.index_for_id(map_id))
 
 
+func _update_eta(index: int) -> void:
+	match index:
+		0:
+			eta_label.text = "15 min."
+		1:
+			eta_label.text = "30 min."
+		2:
+			eta_label.text = "45 min."
+		3:
+			eta_label.text = "60 min."
+		4:
+			eta_label.text = "75 min."
+		5:
+			eta_label.text = "90 min."
+
+
 func _on_turns_selected(index: int):
+	_update_eta(index)
 	if _updating_ui:
 		return
 	if is_host and index >= 0 and index < TURN_OPTIONS.size():
@@ -85,10 +113,10 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 	map_option.disabled = not is_host
 	_select_turns(NetworkManager.last_max_turns)
 	_select_map(NetworkManager.last_map_id)
+	_update_ui()
 	_updating_ui = false
 	if room_code_label:
 		room_code_label.text = "Room Code: " + str(room_id)
-	_update_ui()
 
 
 func _update_ui():
@@ -103,112 +131,127 @@ func _update_ui():
 	var by_number := {}
 	for p in players:
 		by_number[int(p.get("playerNumber", 0))] = p
+	_by_number = by_number
 
 	for i in range(slots.size()):
 		_render_slot(slots[i], i + 1, by_number.get(i + 1, {}))
 
 	start_button.visible = is_host
-	start_button.disabled = players.size() < 4
+	start_button.disabled = players.size() != 4
 
 
 func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -> void:
+	var character_option: OptionButton = slot.get_node("CharacterOption")
 	var preview: TextureRect = slot.get_node("CharacterPreview")
 	var name_label: Label = slot.get_node("NameLabel")
-	var info_label: Label = slot.get_node("InfoLabel")
-	var controls: VBoxContainer = slot.get_node("Controls")
-	for child in controls.get_children():
-		child.queue_free()
+	var type_option: OptionButton = slot.get_node("TypeOption")
+	var difficulty_option: OptionButton = slot.get_node("DifficultyOption")
 
-	if player.is_empty():
-		preview.texture = null
-		name_label.text = "Player %d" % player_number
-		info_label.text = "Empty"
-		if is_host:
-			var add := Button.new()
-			add.text = "Add Bot Here"
-			add.disabled = players.size() >= 4
-			add.pressed.connect(func(): _add_bot_with_defaults(player_number))
-			controls.add_child(add)
+	var is_empty := player.is_empty()
+	var is_bot := not is_empty and bool(player.get("isBot", false))
+	var is_me := not is_empty and str(player.get("userId", "")) == NetworkManager.user_id
+	var connected := not is_empty and bool(player.get("connected", true))
+	var can_add_bot := is_empty and is_host and player_number == players.size() + 1
+
+	var character_id := clampi(int(player.get("characterId", player_number)) if not is_empty else player_number, 1, CHARACTER_COUNT)
+	character_option.select(character_id - 1)
+	if is_empty:
+		character_option.disabled = not can_add_bot
+	elif is_bot:
+		character_option.disabled = not is_host
+	else:
+		character_option.disabled = not is_me
+	_update_character_preview(preview, character_id)
+
+	if is_empty:
+		name_label.text = "Empty"
+		type_option.select(SLOT_EMPTY)
+		type_option.disabled = not can_add_bot
+		difficulty_option.select(1)
+		difficulty_option.disabled = not can_add_bot
 		return
 
-	var character_id := clampi(int(player.get("characterId", player_number)), 1, 4)
+	var player_name := str(player.get("playerName", "Player %d" % player_number))
+	var tags: Array = []
+	if is_me:
+		tags.append("You")
+	if str(player.get("userId", "")) == host_user_id:
+		tags.append("Host")
+	if not connected:
+		tags.append("Offline")
+	name_label.text = player_name if tags.is_empty() else "%s (%s)" % [player_name, ", ".join(tags)]
+
+	if is_bot:
+		type_option.select(SLOT_CPU)
+		type_option.disabled = not is_host
+		difficulty_option.select(clampi(int(player.get("botDifficulty", 1)), 0, 2))
+		difficulty_option.disabled = not is_host
+	else:
+		type_option.select(SLOT_HUMAN)
+		type_option.disabled = true
+		difficulty_option.select(1)
+		difficulty_option.disabled = true
+
+
+func _update_character_preview(preview: TextureRect, character_id: int) -> void:
 	var tex_path := "res://assets/characters/%d/character.png" % character_id
 	if ResourceLoader.exists(tex_path):
 		preview.texture = load(tex_path)
 	else:
 		preview.texture = null
-	name_label.text = str(player.get("playerName", "Player %d" % player_number))
-
-	var is_bot := bool(player.get("isBot", false))
-	var connected := bool(player.get("connected", true))
-	var is_me := str(player.get("userId", "")) == NetworkManager.user_id
-	if is_bot:
-		info_label.text = "Bot • %s" % _difficulty_label(int(player.get("botDifficulty", 1)))
-		if is_host:
-			_add_bot_controls(controls, player)
-	elif not connected:
-		info_label.text = "Disconnected"
-	elif is_me:
-		info_label.text = "You" + (" (Host)" if is_host else "")
-		_add_character_controls(controls, character_id)
-	else:
-		info_label.text = "Human" + (" (Host)" if str(player.get("userId", "")) == host_user_id else "")
 
 
-func _add_bot_controls(controls: VBoxContainer, player: Dictionary) -> void:
-	var bot_id := str(player.get("userId", ""))
-	var diff := OptionButton.new()
-	for label in ["Easy", "Normal", "Hard"]:
-		diff.add_item(label)
-	diff.select(clampi(int(player.get("botDifficulty", 1)), 0, 2))
-	var char_opt := OptionButton.new()
-	for i in range(1, 5):
-		char_opt.add_item("Character %d" % i)
-	char_opt.select(clampi(int(player.get("characterId", 1)), 1, 4) - 1)
-	var rem := Button.new()
-	rem.text = "Remove"
-	controls.add_child(diff)
-	controls.add_child(char_opt)
-	controls.add_child(rem)
-	diff.item_selected.connect(func(index): _on_bot_config_changed(bot_id, index, char_opt.selected + 1))
-	char_opt.item_selected.connect(func(index): _on_bot_config_changed(bot_id, diff.selected, index + 1))
-	rem.pressed.connect(func(): _on_remove_bot(bot_id))
+func _player_at(player_number: int) -> Dictionary:
+	return _by_number.get(player_number, {})
 
 
-func _add_character_controls(controls: VBoxContainer, current_character_id: int) -> void:
-	var char_opt := OptionButton.new()
-	for i in range(1, 5):
-		char_opt.add_item("Character %d" % i)
-	char_opt.select(clampi(current_character_id, 1, 4) - 1)
-	controls.add_child(char_opt)
-	char_opt.item_selected.connect(func(index):
-		if _updating_ui:
-			return
-		var character_id = index + 1
-		if character_id != clampi(current_character_id, 1, 4):
-			NetworkManager.set_character(character_id)
-	)
-
-
-func _difficulty_label(difficulty: int) -> String:
-	return ["Easy", "Normal", "Hard"][clampi(difficulty, 0, 2)]
-
-
-func _add_bot_with_defaults(character_id: int = 0) -> void:
-	if not is_host:
+func _on_slot_character_selected(index: int, player_number: int) -> void:
+	if _updating_ui:
 		return
-	var difficulty = 1
-	NetworkManager.add_bot(difficulty, character_id)
+	var slot: VBoxContainer = slots[player_number - 1]
+	_update_character_preview(slot.get_node("CharacterPreview"), index + 1)
+
+	var player := _player_at(player_number)
+	if player.is_empty():
+		return
+
+	if bool(player.get("isBot", false)):
+		if is_host:
+			NetworkManager.update_bot(str(player.get("userId", "")), -1, index + 1)
+	elif str(player.get("userId", "")) == NetworkManager.user_id:
+		NetworkManager.set_character(index + 1)
 
 
-func _on_bot_config_changed(bot_user_id: String, difficulty: int, character_id: int):
-	if is_host and bot_user_id != "":
-		NetworkManager.update_bot(bot_user_id, difficulty, character_id)
+func _on_slot_type_selected(index: int, player_number: int) -> void:
+	if _updating_ui or not is_host:
+		return
+
+	var slot: VBoxContainer = slots[player_number - 1]
+	var player := _player_at(player_number)
+	if player.is_empty():
+		if index == SLOT_CPU:
+			var difficulty: int = slot.get_node("DifficultyOption").selected
+			var character_id: int = slot.get_node("CharacterOption").selected + 1
+			NetworkManager.add_bot(clampi(difficulty, 0, 2), character_id)
+		else:
+			_updating_ui = true
+			slot.get_node("TypeOption").select(SLOT_EMPTY)
+			_updating_ui = false
+		return
+
+	if bool(player.get("isBot", false)) and index != SLOT_CPU:
+		NetworkManager.remove_bot(str(player.get("userId", "")))
 
 
-func _on_remove_bot(bot_user_id: String):
-	if is_host and bot_user_id != "":
-		NetworkManager.remove_bot(bot_user_id)
+func _on_slot_difficulty_selected(index: int, player_number: int) -> void:
+	if _updating_ui or not is_host:
+		return
+
+	var player := _player_at(player_number)
+	if player.is_empty() or not bool(player.get("isBot", false)):
+		return
+
+	NetworkManager.update_bot(str(player.get("userId", "")), clampi(index, 0, 2), -1)
 
 
 func _on_start_game_pressed():
@@ -246,19 +289,3 @@ func _exit_tree():
 		NetworkManager.server_error.disconnect(_on_server_error)
 	if NetworkManager.disconnected.is_connected(_on_disconnected):
 		NetworkManager.disconnected.disconnect(_on_disconnected)
-
-
-func _on_turns_option_item_selected(index: int) -> void:
-	match index:
-		0:
-			$VBoxContainer/Settings/ETALabel.text = "15 min."
-		1:
-			$VBoxContainer/Settings/ETALabel.text = "30 min."
-		2:
-			$VBoxContainer/Settings/ETALabel.text = "45 min."
-		3:
-			$VBoxContainer/Settings/ETALabel.text = "60 min."
-		4:
-			$VBoxContainer/Settings/ETALabel.text = "75 min."
-		5:
-			$VBoxContainer/Settings/ETALabel.text = "90 min."

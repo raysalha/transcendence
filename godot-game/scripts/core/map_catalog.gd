@@ -1,8 +1,8 @@
 class_name MapCatalog extends RefCounted
 
 # Shared map definitions used by the lobby, board, and authoritative game session.
-# map1 is the current board and remains the default so existing games behave the same.
-const DEFAULT_MAP_ID := "map1"
+# map0 is the first board and the default for both online and offline games.
+const DEFAULT_MAP_ID := "map0"
 
 const MAPS := [
 	{
@@ -36,11 +36,11 @@ static func has_map(map_id: String) -> bool:
 
 
 static func json_path(map_id: String) -> String:
-	return str(get_definition(map_id).get("json_path", "res://maps/map1.json"))
+	return str(get_definition(map_id).get("json_path", "res://maps/map0.json"))
 
 
 static func scene_node(map_id: String) -> String:
-	return str(get_definition(map_id).get("scene_node", "Map1"))
+	return str(get_definition(map_id).get("scene_node", "Map0"))
 
 
 static func id_for_index(index: int) -> String:

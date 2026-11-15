@@ -8,7 +8,7 @@ var _minigame: Node
 var _returning := false
 var _return_time_left := -1.0
 
-const BOT_DIFFICULTY := 1
+const BOT_NAMES := ["Easy Bot", "Normal Bot", "Hard Bot"]
 
 
 func _ready() -> void:
@@ -26,13 +26,16 @@ func _ready() -> void:
 
 	var configs: Array = []
 	for i in range(4):
+		var is_bot := i >= 1
+		var bot_difficulty := clampi(i - 1, 0, 2)
+		var player_name: String = BOT_NAMES[bot_difficulty] if is_bot else "Player %d" % (i + 1)
 		configs.append({
-			"name": "Player %d" % (i + 1),
+			"name": player_name,
 			"characterId": i + 1,
-			"isBot": i >= 1,
-			"botDifficulty": i - 2 if i != 1 else 0,
+			"isBot": is_bot,
+			"botDifficulty": bot_difficulty,
 			"playerNumber": i + 1,
-			"playerName": "Player %d" % (i + 1),
+			"playerName": player_name,
 		})
 
 	_session = script.new() as MinigameSession
@@ -45,10 +48,10 @@ func _ready() -> void:
 	for i in range(4):
 		var p := PlayerState.new()
 		p.player_number = i + 1
-		p.player_name = "Player %d" % (i + 1)
+		p.player_name = BOT_NAMES[i - 1] if i >= 1 else "Player %d" % (i + 1)
 		p.character_id = i + 1
 		p.is_bot = i >= 1
-		p.bot_difficulty = BOT_DIFFICULTY
+		p.bot_difficulty = clampi(i - 1, 0, 2)
 		board_players.append(p)
 	if _minigame.has_method("configure_players"):
 		_minigame.configure_players(board_players, 1)

@@ -2,13 +2,7 @@ GODOT ?= godot
 GODOT_PROJECT := $(CURDIR)/godot-game
 GODOT_BUILD := $(GODOT_PROJECT)/build
 
-PROD_ENV_FILE ?= .env.prod
-
-PROD_COMPOSE := COMPOSE_ENV_FILE=$(PROD_ENV_FILE) CONTAINER_PREFIX=ft_prod \
-				FRONTEND_PORT=8081 BACKEND_PORT=3001 \
-				docker compose -f docker-compose.prod.yml \
-				--env-file $(PROD_ENV_FILE) \
-				--project-name transcendence-prod
+PROD_COMPOSE := docker compose -f docker-compose.prod.yml --env-file .env.prod
 
 # imports and exports share .godot/ state, so never run them concurrently
 .NOTPARALLEL:

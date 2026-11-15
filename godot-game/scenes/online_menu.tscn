@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://c2onlinem001"]
 
-[ext_resource type="Script" path="res://scripts/online_menu.gd" id="1_online"]
+[ext_resource type="Script" uid="uid://bhh5lr7i7lera" path="res://scripts/online_menu.gd" id="1_online"]
 
-[node name="OnlineMenu" type="Control"]
+[node name="OnlineMenu" type="Control" unique_id=156236169]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_online")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="."]
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1233048279]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -26,40 +26,45 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="VBoxContainer"]
+[node name="Title" type="Label" parent="VBoxContainer" unique_id=552643114]
 layout_mode = 2
 text = "Online Multiplayer"
 horizontal_alignment = 1
 
-[node name="ServerUrl" type="LineEdit" parent="VBoxContainer"]
+[node name="ServerUrl" type="LineEdit" parent="VBoxContainer" unique_id=1898675261]
 layout_mode = 2
 text = "ws://localhost:9999"
 placeholder_text = "Server URL"
 
-[node name="RoomId" type="LineEdit" parent="VBoxContainer"]
+[node name="RoomId" type="LineEdit" parent="VBoxContainer" unique_id=1748115059]
 layout_mode = 2
 placeholder_text = "Room ID to join"
 
-[node name="StatusLabel" type="Label" parent="VBoxContainer"]
+[node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=384694978]
 layout_mode = 2
 autowrap_mode = 2
 
-[node name="Buttons" type="HBoxContainer" parent="VBoxContainer"]
+[node name="Buttons" type="HBoxContainer" parent="VBoxContainer" unique_id=1410787549]
 layout_mode = 2
 alignment = 1
 
-[node name="HostButton" type="Button" parent="VBoxContainer/Buttons"]
+[node name="HostButton" type="Button" parent="VBoxContainer/Buttons" unique_id=697214160]
 layout_mode = 2
 text = "Host Game"
 
-[node name="JoinButton" type="Button" parent="VBoxContainer/Buttons"]
+[node name="JoinButton" type="Button" parent="VBoxContainer/Buttons" unique_id=2146282211]
 layout_mode = 2
 text = "Join Game"
 
-[node name="BackButton" type="Button" parent="VBoxContainer/Buttons"]
+[node name="ReconnectButton" type="Button" parent="VBoxContainer/Buttons" unique_id=762074161]
+layout_mode = 2
+text = "Reconnect"
+
+[node name="BackButton" type="Button" parent="VBoxContainer/Buttons" unique_id=343426248]
 layout_mode = 2
 text = "Back"
 
 [connection signal="pressed" from="VBoxContainer/Buttons/HostButton" to="." method="_on_host_button_pressed"]
 [connection signal="pressed" from="VBoxContainer/Buttons/JoinButton" to="." method="_on_join_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/Buttons/ReconnectButton" to="." method="_on_reconnect_button_pressed"]
 [connection signal="pressed" from="VBoxContainer/Buttons/BackButton" to="." method="_on_back_button_pressed"]

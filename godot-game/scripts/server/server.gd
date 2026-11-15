@@ -381,7 +381,7 @@ func _error(client: ServerClient, message: String) -> void:
 
 
 func _count_map_spaces() -> int:
-	var file := FileAccess.open("res://maps/map1.json", FileAccess.READ)
+	var file := FileAccess.open(MapCatalog.json_path(MapCatalog.DEFAULT_MAP_ID), FileAccess.READ)
 	if file == null:
 		return -1
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
