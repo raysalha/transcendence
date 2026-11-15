@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { createAccessToken } from "../../utils/jwt.js";
 import { hashRefreshToken } from "../../utils/refresh.js";
@@ -84,7 +85,7 @@ router.post("/logout", async (req, res) => {
     });
   }
 
-  res.clearCookie("refreshToken");
+  res.clearCookie("refreshToken", refreshCookieOptions);
 
   res.sendStatus(204);
 });

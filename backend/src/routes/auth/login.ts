@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { loginSchema } from "../../schemas/auth.js";
 import { createAccessToken, getRefreshExpiration } from "../../utils/jwt.js";
@@ -77,9 +78,7 @@ router.post("/login", async (req, res) => {
     });
 
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      ...refreshCookieOptions,
       expires: expiresAt,
     });
 
@@ -180,9 +179,7 @@ router.post("/login/2fa", async (req, res) => {
     });
 
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      ...refreshCookieOptions,
       expires: expiresAt,
     });
 

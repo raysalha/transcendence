@@ -1,0 +1,45 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64, transcendence-prod]
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out master
+        uses: actions/checkout@v4
+        with:
+          clean: true
+
+      - name: Build and deploy
+        env:
+          PROD_ENV_FILE: ${{ vars.PROD_ENV_FILE || '/home/ray/Desktop/42/core/transcendence/.env.prod' }}
+        run: |
+          test -r "$PROD_ENV_FILE"
+          make prod
+
+      - name: Verify containers
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/health >/dev/null &&
+               curl -fsS -o /dev/null http://127.0.0.1:8081/; then
+              echo "Production is healthy."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Production did not become healthy in time." >&2
+          exit 1

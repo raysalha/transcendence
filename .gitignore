@@ -25,6 +25,7 @@ dist-ssr
 
 # Environment variables
 .env
+.env.prod
 
 # Runtime uploads
 backend/uploads/

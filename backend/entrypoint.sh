@@ -9,4 +9,4 @@ echo "Generating Prisma Client..."
 npx prisma generate --no-hints
 
 echo "Starting backend..."
-exec npm run dev
+exec "$@"

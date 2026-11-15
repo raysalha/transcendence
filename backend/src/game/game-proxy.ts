@@ -28,7 +28,7 @@ function parseMessage(data: RawData, binary: boolean): Record<string, unknown> |
   }
 }
 
-export function registerGameSocket(server: Server): void {
+export function GameServerProxy(server: Server): void {
   // Socket.IO also handles upgrades on this HTTP server. Only claim our route;
   // a path-filtered WebSocketServer would reject Socket.IO's upgrade with 400.
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });

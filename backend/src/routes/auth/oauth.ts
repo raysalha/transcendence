@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { getRefreshExpiration } from "../../utils/jwt.js";
 import { generateRefreshToken, hashRefreshToken } from "../../utils/refresh.js";
@@ -124,9 +125,7 @@ router.get("/google/callback", async (req, res) => {
 
     // Store refresh token in HttpOnly cookie
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      ...refreshCookieOptions,
       expires: expiresAt,
     });
 

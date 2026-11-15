@@ -14,7 +14,7 @@ import usersRouter from "./routes/users.js";
 import { UPLOAD_DIR } from "./config/uploads.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
 import { prisma } from "./prisma.js";
-import { registerGameSocket } from "./game/game-socket.js";
+import { GameServerProxy } from "./game/game-proxy.js";
 import { requireAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "";
@@ -152,7 +152,7 @@ io.on("connection", (socket) => {
   });
 });
 
-registerGameSocket(server);
+GameServerProxy(server);
 
 server.listen(3000, () => {
   console.log("Server running on port 3000");

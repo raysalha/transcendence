@@ -1,17 +1,7 @@
 # TODO
-### account/social
-- pfp
-2
 ### gaming
-- pause menu
 - add guest accounts
 - controller support
-- achievements
-- game history
-
-### board
-- setting maps
-- roll for player order
 
 ## mini-games
 - dodge enemies

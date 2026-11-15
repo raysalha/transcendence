@@ -4,6 +4,9 @@ const TILE_SIZE := 120.0
 const BOARD_OFFSET := Vector2(200, 150)
 const STAR_TEXTURE = preload("res://assets/iconpack/star.png")
 const STAR_SIZE := 60.0
+const SHOP_TEXTURE = preload("res://assets/iconpack/shop.png")
+const SHOP_SIZE := 50.0
+const EVENT_MARK_SIZE := 56
 
 var map_id: String = MapCatalog.DEFAULT_MAP_ID
 var spaces: Array = []
@@ -98,6 +101,36 @@ func _draw():
 
 		draw_circle(pos, 35.0, Color.WHITE, false, 10.0)
 		draw_circle(pos, 35.0, color)
+
+		match str(space["type"]):
+			"shop":
+				draw_texture_rect(
+					SHOP_TEXTURE,
+					Rect2(pos - Vector2(SHOP_SIZE, SHOP_SIZE) / 2.0, Vector2(SHOP_SIZE, SHOP_SIZE)),
+					false
+				)
+
+			"event":
+				var event_baseline: Vector2 = pos + Vector2(-35.0, 20.0)
+				# Offset shadow keeps the mark readable against the green tile.
+				draw_string(
+					ThemeDB.fallback_font,
+					event_baseline + Vector2(2.0, 2.0),
+					"!",
+					HORIZONTAL_ALIGNMENT_CENTER,
+					70.0,
+					EVENT_MARK_SIZE,
+					Color(0.0, 0.0, 0.0, 0.35)
+				)
+				draw_string(
+					ThemeDB.fallback_font,
+					event_baseline,
+					"!",
+					HORIZONTAL_ALIGNMENT_CENTER,
+					70.0,
+					EVENT_MARK_SIZE,
+					Color.WHITE
+				)
 
 		if str(space["type"]) == "bank":
 			draw_string(

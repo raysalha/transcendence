@@ -446,7 +446,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 text = "GAME OVER!"
 
 [node name="RestartButton" type="Button" parent="GameOverPanel" unique_id=1749803512]
@@ -725,7 +724,7 @@ icon = ExtResource("4_cgfq5")
 layout_mode = 2
 theme_override_constants/icon_max_width = 30
 text = "Use Move Star
-(move Star to a random spot)"
+(move star)"
 icon = ExtResource("3_yev5y")
 
 [node name="CustomDiceButton" type="Button" parent="ItemPanel/VBoxContainer" unique_id=640466161]
