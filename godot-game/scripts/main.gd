@@ -472,3 +472,109 @@ func _on_exit_to_main_menu():
 		NetworkManager.leave_room()
 	get_tree().set_meta("online_mode", false)
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+func input_slot() -> int:
+	return GameInput.slot_for(game_manager.current_player + 1, game_manager.online_local_player_number if online_mode else 0)
+
+
+func accepts_controller(slot: int) -> bool:
+	if game_manager.game_over_state: return true
+	return slot == input_slot() and game_manager.controls_player(game_manager.current_player + 1)
+
+
+func _input_panel() -> Control:
+	for panel_name in ["GameOverPanel", "CustomDicePanel", "ItemPanel", "ShopPanel", "StarPanel", "BooPanel"]:
+		var panel: Control = ui.get_node(panel_name)
+		if panel.visible: return panel
+	return null
+
+
+func input_controls() -> Array[Control]:
+	if is_instance_valid(minigame) or not is_instance_valid(game_manager):
+		return []
+
+	var panel := _input_panel()
+	if panel != null:
+		return GameInput.collect_controls(panel)
+
+	var arrows: Array[Control] = []
+	for arrow in game_manager._arrows:
+		if is_instance_valid(arrow) and not arrow.disabled:
+			arrows.append(arrow)
+
+	if not arrows.is_empty():
+		return arrows
+
+	return GameInput.collect_controls(ui.get_node("ActionButtons"))
+
+
+func handle_game_input(event: InputEvent) -> bool:
+	if is_instance_valid(minigame):
+		return false
+
+	var slot := input_slot()
+
+	if GameInput.matches(event, slot, "map"):
+		_toggle_map_view()
+		return true
+
+	var panel := _input_panel()
+	if panel != null:
+		return false
+
+	if GameInput.matches(event, slot, "item"):
+		var button: Button = ui.get_node("ActionButtons/UseItemButton")
+		if not button.disabled and button.visible:
+			_on_use_item_pressed()
+
+		return true
+
+	if not game_manager._arrows.is_empty():
+		var direction := GameInput.navigation_step(event, slot)
+		if direction != Vector2.ZERO:
+			var best: Control
+			var score := -INF
+
+			for arrow in game_manager._arrows:
+				if arrow.disabled:
+					continue
+
+				var dot: float = Vector2.RIGHT.rotated(arrow.rotation).dot(direction)
+				if dot > score:
+					best = arrow
+					score = dot
+
+			if best != null:
+				best.grab_focus()
+
+			return true
+
+		# Confirm the highlighted arrow through normal focus navigation.
+		return false
+
+	if event is InputEventKey and GameInput.matches(event, slot, "roll"):
+		if _can_roll():
+			if _map_view:
+				_exit_map_view()
+
+			_on_dice_pressed()
+
+		return true
+
+	return false
+
+
+func input_back() -> void:
+	if ui.get_node("ItemPanel").visible:
+		ui.hide_item_menu()
+	elif _map_view:
+		_exit_map_view()
+	elif ui.get_node("ShopPanel").visible:
+		_answer_encounter({"type": "leave_shop"})
+	elif ui.get_node("StarPanel").visible:
+		_answer_encounter({"type": "leave_star"})
+	elif ui.get_node("BooPanel").visible:
+		_answer_encounter({"type": "leave_boo"})
+	else:
+		$PauseMenu.open()

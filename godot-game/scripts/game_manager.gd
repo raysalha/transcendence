@@ -173,6 +173,8 @@ func show_paths(player_number: int, options: Array, interactive: bool) -> void:
 		if interactive:
 			arrow.path_selected.connect(_on_path_selected)
 		_arrows.append(arrow)
+	if interactive and not _arrows.is_empty():
+		_arrows[0].grab_focus()
 
 
 func _on_path_selected(space_id: int) -> void:

@@ -6,7 +6,6 @@ const Layout = preload("res://scripts/core/minigames/leaf_leap_layout.gd")
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
 
 const COLORS := [Color.YELLOW, Color.RED, Color.DODGER_BLUE, Color.GREEN]
-const AIM_KEYS := [[KEY_A, KEY_D], [KEY_LEFT, KEY_RIGHT], [KEY_F, KEY_H], [KEY_J, KEY_L]]
 
 const SCREEN_WIDTH := 1152.0
 const SCREEN_HEIGHT := 648.0
@@ -38,7 +37,6 @@ var state: Dictionary = {}
 var _display_heights: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _display_sides: Array[float] = [1.0, 1.0, 1.0, 1.0]
 var _last_jump_count: Array[int] = [0, 0, 0, 0]
-var _joy_prev: Array[bool] = [false, false, false, false]
 var _display_ready := false
 var _player_nodes: Array[Node2D] = []
 
@@ -50,6 +48,8 @@ func configure_players(players_from_board: Array, online_player_number: int = 0)
 
 func _ready() -> void:
 	$Players.z_index = 2
+	_hint_label.hide()
+	ControlHints.for_minigame(self, board_players, local_player_number, "jump")
 	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		camera.position = Vector2(576, 324)
@@ -58,33 +58,25 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_display(delta)
-	_poll_gamepads()
 	queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
 	if str(state.get("phase", "")) != "playing":
 		return
-	if not (event is InputEventKey):
+	if GameInput.gameplay_blocked():
 		return
-
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
-
-	for i in range(AIM_KEYS.size()):
-		var player_number := i + 1
-		if not _controls_player(player_number):
-			continue
-		var keys: Array = AIM_KEYS[i]
+	for player_number in range(1, 5):
+		if not _controls_player(player_number): continue
+		var slot := GameInput.slot_for(player_number, local_player_number)
 		var direction := 0
-		if key.physical_keycode == int(keys[0]):
-			direction = -1
-		elif key.physical_keycode == int(keys[1]):
-			direction = 1
+		if event is InputEventKey:
+			if GameInput.matches(event, slot, "left"): direction = -1
+			elif GameInput.matches(event, slot, "right"): direction = 1
+		elif GameInput.matches(event, slot, "primary"):
+			direction = -1 if GameInput.direction(slot).x < -0.1 else 1
 		if direction != 0:
 			input_requested.emit(player_number, {"direction": direction})
-			get_viewport().set_input_as_handled()
 
 
 func apply_state(snapshot: Dictionary) -> void:
@@ -164,23 +156,6 @@ func _sync_player_nodes(entries: Array) -> void:
 		elif sprite.animation != "idle":
 			sprite.play("idle")
 		sprite.flip_h = _display_sides[i] > 0.0
-
-
-func _poll_gamepads() -> void:
-	var devices := Input.get_connected_joypads()
-	for i in range(Layout.PLAYER_COUNT):
-		var player_number := i + 1
-		if not _controls_player(player_number) or i >= devices.size():
-			continue
-		var device: int = devices[i]
-		var pressed := Input.is_joy_button_pressed(device, JOY_BUTTON_A)
-		if pressed and not _joy_prev[i]:
-			var direction := 1
-			var axis := Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
-			if axis < -0.3 or Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT):
-				direction = -1
-			input_requested.emit(player_number, {"direction": direction})
-		_joy_prev[i] = pressed
 
 
 func _ensure_player_nodes() -> void:

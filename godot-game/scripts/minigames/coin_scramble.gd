@@ -24,6 +24,7 @@ func configure_players(players_from_board: Array, online_player_number: int = 0)
 
 func _ready() -> void:
 	$Players.z_index = 2
+	ControlHints.for_minigame(self, board_players, local_player_number, "move")
 	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		camera.position = Vector2(576, 324)
@@ -103,19 +104,7 @@ func _snap_display_positions(entries: Array) -> void:
 
 
 func _direction(control: int) -> Vector2:
-	var keys: Array = [
-		[KEY_A, KEY_D, KEY_W, KEY_S],
-		[KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN],
-		[KEY_F, KEY_H, KEY_T, KEY_G],
-		[KEY_J, KEY_L, KEY_I, KEY_K],
-	][control - 1]
-	var direction := Vector2(float(Input.is_key_pressed(keys[1])) - float(Input.is_key_pressed(keys[0])), float(Input.is_key_pressed(keys[3])) - float(Input.is_key_pressed(keys[2])))
-	var devices := Input.get_connected_joypads()
-	if control - 1 < devices.size():
-		var device := devices[control - 1]
-		var stick := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
-		if stick.length() > 0.2: direction = stick
-	return direction.limit_length()
+	return GameInput.direction(control)
 
 
 func _ensure_player_nodes() -> void:

@@ -69,6 +69,11 @@ func configure_players(players_from_board: Array, online_player_number: int = 0)
 
 func _ready() -> void:
 	$Players.z_index = 2
+	space_key.hide()
+	for label in _player_labels:
+		label.offset_top -= 40
+		label.offset_bottom -= 40
+	ControlHints.for_minigame(self, board_players, local_player_number, "mash")
 	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		camera.position = Vector2(SCREEN_WIDTH / 2.0, SCREEN_HEIGHT / 2.0)
@@ -115,23 +120,14 @@ func show_results(results: Array) -> void:
 func _input(event: InputEvent) -> void:
 	if str(state.get("phase", "")) != "playing":
 		return
-	if not (event is InputEventKey):
+	if GameInput.gameplay_blocked():
 		return
-
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
-	if key.physical_keycode != KEY_SPACE and key.keycode != KEY_SPACE:
-		return
-
-	var local_indices := _local_player_indices()
-	if local_indices.is_empty():
-		return
-
-	for index in local_indices:
-		input_requested.emit(index + 1, {"button": "space"})
-		_play_punch(index)
-	get_viewport().set_input_as_handled()
+	for index in _local_player_indices():
+		var slot := GameInput.slot_for(index + 1, local_player_number)
+		if GameInput.matches(event, slot, "primary"):
+			input_requested.emit(index + 1, {"button": "space"})
+			_play_punch(index)
+			# Let the autoload observe the device before consuming GUI input.
 
 
 func _local_player_indices() -> Array[int]:
@@ -288,7 +284,7 @@ func _update_ui_text() -> void:
 			space_key.modulate = Color(1, 1, 1, 0.7)
 		_:
 			timer_label.text = "First to %d!" % target
-			turn_label.text = "Mash SPACE to punch!"
+			turn_label.text = "Mash your button to punch!"
 			space_key.modulate = Color.WHITE
 
 	for i in range(_player_labels.size()):

@@ -12,6 +12,10 @@ const BOT_NAMES := ["Easy Bot", "Normal Bot", "Hard Bot"]
 
 
 func _ready() -> void:
+	var pause := preload("res://scenes/pause_menu.tscn").instantiate()
+	pause.name = "PauseMenu"
+	add_child(pause)
+	pause.exit_requested.connect(_go_back)
 	var minigame_id := str(get_tree().get_meta("test_minigame_id", "")) if get_tree().has_meta("test_minigame_id") else ""
 	if minigame_id.is_empty():
 		_go_back()
@@ -93,3 +97,7 @@ func _on_input_requested(player_number: int, input: Dictionary) -> void:
 
 func _go_back() -> void:
 	get_tree().change_scene_to_file("res://scenes/minigames.tscn")
+
+
+func input_controls() -> Array[Control]:
+	return []

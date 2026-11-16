@@ -45,6 +45,8 @@ var boo_coins := 0
 
 func _ready():
 	_set_mouse_passthrough($PlayersPanel)
+	GameInput.hints_changed.connect(_update_control_hints)
+	_update_control_hints()
 	for i in range(4):
 		var button = $BooPanel/VBoxContainer.get_node("BooTarget" + str(i + 1) + "Button")
 		button.pressed.connect(_on_boo_target_button_pressed.bind(i))
@@ -86,6 +88,7 @@ func set_dice_remaining(remaining: int):
 
 func set_turn(player_number: int, player_name: String):
 	current_player_number = player_number
+	_update_control_hints()
 	$TurnLabel.text = player_name + "'s Turn"
 
 	highlight_player(player_number)
@@ -489,3 +492,15 @@ func set_star_distance(distance: int):
 
 func set_use_item_enabled(enabled: bool):
 	$ActionButtons/UseItemButton.disabled = not enabled
+
+
+func _update_control_hints() -> void:
+	var online_mode := bool(get_tree().get_meta("online_mode", false))
+	var slot := GameInput.slot_for(current_player_number, 1 if online_mode else 0)
+
+	for entry in [["DiceButton", "roll"], ["UseItemButton", "item"], ["ViewMapButton", "map"]]:
+		var button: Button = $ActionButtons.get_node(entry[0])
+
+		button.icon = InputGlyphs.glyph(slot, entry[1])
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 28)

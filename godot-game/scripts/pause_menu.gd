@@ -13,20 +13,10 @@ func _ready() -> void:
 	visible = false
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("ui_cancel"):
-		return
-
-	if _open:
-		close()
-	else:
-		open()
-	get_viewport().set_input_as_handled()
-
-
 func open() -> void:
 	if _open:
 		return
+
 	_open = true
 	visible = true
 	_resume_button.grab_focus()
@@ -35,6 +25,7 @@ func open() -> void:
 func close() -> void:
 	if not _open:
 		return
+
 	_open = false
 	visible = false
 
