@@ -24,6 +24,7 @@ const BOT_ACCURACY := [0.65, 0.82, 0.95]
 var phase := "ready" # "ready" | "playing" | "finished"
 var time_left := READY_DURATION
 var presses = [0, 0, 0, 0]
+var finish_time_ms = [0, 0, 0, 0]
 var automated = [false, false, false, false]
 var difficulties = [1, 1, 1, 1]
 var player_infos: Array = []
@@ -34,6 +35,7 @@ var _bot_timers = [0.0, 0.0, 0.0, 0.0]
 var _press_cooldowns = [0.0, 0.0, 0.0, 0.0]
 var _state_timer := 0.0
 var _finished := false
+var _play_elapsed := 0.0
 
 
 func start(player_configs: Array, rng: GameRNG = null) -> void:
@@ -43,12 +45,14 @@ func start(player_configs: Array, rng: GameRNG = null) -> void:
 	phase = "ready"
 	time_left = READY_DURATION
 	presses = [0, 0, 0, 0]
+	finish_time_ms = [0, 0, 0, 0]
 	automated = [false, false, false, false]
 	difficulties = [1, 1, 1, 1]
 	player_infos = []
 	_bot_timers = [0.0, 0.0, 0.0, 0.0]
 	_press_cooldowns = [0.0, 0.0, 0.0, 0.0]
 	_state_timer = 0.0
+	_play_elapsed = 0.0
 
 	for i in range(PLAYER_COUNT):
 		var cfg: Dictionary = player_configs[i] if i < player_configs.size() else {}
@@ -81,6 +85,7 @@ func tick(delta: float) -> void:
 			_emit_state()
 			return
 	elif phase == "playing":
+		_play_elapsed += delta
 		_tick_bots(delta)
 		if _finished:
 			return
@@ -139,7 +144,8 @@ func _press(player_index: int) -> void:
 	_press_cooldowns[player_index] = MIN_PRESS_INTERVAL
 	presses[player_index] = int(presses[player_index]) + 1
 
-	if int(presses[player_index]) >= WIN_PRESSES:
+	if int(presses[player_index]) >= WIN_PRESSES and int(finish_time_ms[player_index]) <= 0:
+		finish_time_ms[player_index] = maxi(int(round(_play_elapsed * 1000.0)), 1)
 		_finish(player_index)
 
 
@@ -180,23 +186,38 @@ func _finish(winner_index: int) -> void:
 		ranking.append({
 			"player_number": i + 1,
 			"player_name": str(player_infos[i].get("playerName", "Player %d" % (i + 1))),
-			"score": int(presses[i]),
+			"presses": int(presses[i]),
+			"time_ms": int(finish_time_ms[i]),
 		})
 	ranking.sort_custom(func(a, b):
-		if int(a["score"]) == int(b["score"]):
+		var a_time := int(a.get("time_ms", 0))
+		var b_time := int(b.get("time_ms", 0))
+		var a_done := a_time > 0
+		var b_done := b_time > 0
+		if a_done != b_done:
+			return a_done
+		if a_done and b_done and a_time != b_time:
+			return a_time < b_time
+		if int(a["presses"]) == int(b["presses"]):
 			return int(a["player_number"]) < int(b["player_number"])
-		return int(a["score"]) > int(b["score"])
+		return int(a["presses"]) > int(b["presses"])
 	)
 
 	var results: Array = []
 	for rank in range(ranking.size()):
 		var entry: Dictionary = ranking[rank]
-		results.append({
+		var time_ms := int(entry.get("time_ms", 0))
+		var result_entry := {
 			"player_number": int(entry.get("player_number", 0)),
 			"player_name": str(entry.get("player_name", "")),
-			"score": int(entry.get("score", 0)),
+			# Persisted/display score for Button Mash is finish time in milliseconds.
+			"score": time_ms,
+			"presses": int(entry.get("presses", 0)),
 			"coins": int(COIN_REWARDS[rank]),
-		})
+		}
+		if time_ms > 0:
+			result_entry["time"] = float(time_ms) / 1000.0
+		results.append(result_entry)
 
 	# Final frame precedes results, matching CoinScrambleSession.
 	state_updated.emit(to_state_dict())

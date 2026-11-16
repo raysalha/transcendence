@@ -23,9 +23,7 @@ function isWebGLSupported(): boolean {
     const canvas = document.createElement("canvas");
     return Boolean(
       window.WebGLRenderingContext &&
-        (canvas.getContext("webgl2") ||
-          canvas.getContext("webgl") ||
-          canvas.getContext("experimental-webgl")),
+      (canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl")),
     );
   } catch {
     return false;
@@ -88,8 +86,7 @@ export default function Game() {
     window.__GAME_ACCESS_TOKEN = accessToken;
     const configuredUrl = import.meta.env.VITE_GAME_SERVER_URL;
     window.__GAME_SERVER_URL =
-      configuredUrl ||
-      `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:3000`;
+      configuredUrl || `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:3000`;
 
     return () => {
       delete window.__GAME_ACCESS_TOKEN;
@@ -153,8 +150,8 @@ export default function Game() {
           </p>
 
           <Alert variant="warning" className="mt-5" title="How to fix it">
-            Enable hardware acceleration/WebGL in your browser settings, update your graphics drivers, or try a
-            modern browser such as Chrome, Firefox, Edge, or Safari.
+            Enable hardware acceleration/WebGL in your browser settings, update your graphics drivers, or try a modern
+            browser such as Chrome, Firefox, Edge, or Safari.
           </Alert>
 
           <ButtonLink to="/" variant="secondary" className="mt-6 inline-flex">

@@ -55,11 +55,7 @@ export const surveySchema = z
       error: "Please answer the Mario Party question",
     }),
     is42Student: z.boolean({ error: "Please answer whether you are a 42 student" }),
-    intraUsername: z
-      .string()
-      .trim()
-      .max(64, "Intra username must be at most 64 characters")
-      .optional(),
+    intraUsername: z.string().trim().max(64, "Intra username must be at most 64 characters").optional(),
   })
   .superRefine((data, ctx) => {
     if (data.is42Student) {

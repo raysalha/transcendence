@@ -69,10 +69,19 @@ static func format_results(game_title: String, results: Array) -> String:
 
 
 static func _score_part(result: Dictionary) -> String:
+	if result.has("time"):
+		var t := float(result.get("time", 0.0))
+		return "%.2f s" % t if t > 0.0 else ""
+	if result.has("time_ms"):
+		var ms := int(result.get("time_ms", 0))
+		return "%.2f s" % (float(ms) / 1000.0) if ms > 0 else ""
 	if result.has("yards"):
 		return "%d yd" % int(result.get("yards", 0))
 	if result.has("score"):
-		return "%d pts" % int(result.get("score", 0))
+		var score := int(result.get("score", 0))
+		if result.has("presses") and score <= 0:
+			return "%d presses" % int(result.get("presses", 0))
+		return "%d pts" % score
 	return ""
 
 

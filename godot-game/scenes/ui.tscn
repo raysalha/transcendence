@@ -31,7 +31,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="PlayerCard1" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=361378116]
-custom_minimum_size = Vector2(180, 105)
+custom_minimum_size = Vector2(180, 120)
 layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
@@ -105,7 +105,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="PlayerCard2" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=1397468611]
-custom_minimum_size = Vector2(180, 105)
+custom_minimum_size = Vector2(180, 120)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -183,7 +183,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="PlayerCard3" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=939870766]
-custom_minimum_size = Vector2(180, 105)
+custom_minimum_size = Vector2(180, 120)
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -261,7 +261,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="PlayerCard4" type="Panel" parent="PlayersPanel/VBoxContainer" unique_id=718839676]
-custom_minimum_size = Vector2(180, 105)
+custom_minimum_size = Vector2(180, 120)
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0

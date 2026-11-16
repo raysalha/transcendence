@@ -8,7 +8,7 @@ import Button, { ButtonLink } from "../components/ui/Button";
 import { Card, CardHeader } from "../components/ui/Card";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
-import { MINIGAME_TABS, findMinigameTab } from "../lib/minigames";
+import { MINIGAME_TABS, findMinigameTab, formatMinigameScore, formatMinigameScoreWithUnit, minigameUnit } from "../lib/minigames";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -108,11 +108,15 @@ export default function Leaderboard() {
               {activeMinigame.name}
             </span>
           }
-          description={`Ranked by best single score, measured in ${activeMinigame.scoreUnit}.`}
+          description={
+            activeMinigame.id === "button_mash"
+              ? "Ranked by fastest time to reach 100."
+              : `Ranked by best single score, measured in ${activeMinigame.scoreUnit}.`
+          }
           action={
             data?.yourBest !== null && data?.yourBest !== undefined ? (
               <Badge variant="brand">
-                Your best: {data.yourBest} {activeMinigame.scoreUnit}
+                Your best: {formatMinigameScoreWithUnit(activeMinigame.id, data.yourBest)}
               </Badge>
             ) : (
               <Badge variant="neutral">No score yet</Badge>
@@ -153,9 +157,9 @@ export default function Leaderboard() {
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-display text-lg font-black text-ink">
-                    {entry.bestScore}
+                    {formatMinigameScore(activeMinigame.id, entry.bestScore)}
                   </p>
-                  <p className="text-xs text-ink-muted">{activeMinigame.scoreUnit}</p>
+                  <p className="text-xs text-ink-muted">{minigameUnit(activeMinigame.id)}</p>
                 </div>
               </Link>
             ))}

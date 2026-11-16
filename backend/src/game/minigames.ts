@@ -26,8 +26,8 @@ export const MINIGAMES: MinigameDefinition[] = [
     id: "button_mash",
     name: "Button Mash",
     icon: "👊",
-    scoreLabel: "Best presses",
-    scoreUnit: "presses",
+    scoreLabel: "Fastest time",
+    scoreUnit: "s",
   },
 ];
 

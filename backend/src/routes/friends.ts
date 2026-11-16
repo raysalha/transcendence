@@ -311,7 +311,7 @@ router.get("/friends", requireAuth, async (req, res) => {
     });
 
     const friends = friendships.map((friendship) =>
-      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender
+      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender,
     );
 
     res.json(friends);

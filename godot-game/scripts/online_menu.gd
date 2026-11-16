@@ -1,7 +1,7 @@
 extends Control
 
 @onready var server_url: LineEdit = $VBoxContainer/ServerUrl
-@onready var room_id_input: LineEdit = $VBoxContainer/RoomId
+@onready var room_id_input: LineEdit = $VBoxContainer/JoinRow/RoomId
 @onready var status_label: Label = $VBoxContainer/StatusLabel
 
 var _online_action := ""

@@ -28,7 +28,6 @@ const LEAF_CURRENT := Color(0.45, 0.92, 0.38)
 	$UI/Lane3 as Label,
 	$UI/Lane4 as Label,
 ]
-@onready var _hint_label: Label = $UI/HintLabel
 
 var board_players: Array = []
 var local_player_number := 0
@@ -48,7 +47,6 @@ func configure_players(players_from_board: Array, online_player_number: int = 0)
 
 func _ready() -> void:
 	$Players.z_index = 2
-	_hint_label.hide()
 	ControlHints.for_minigame(self, board_players, local_player_number, "jump")
 	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
@@ -91,8 +89,6 @@ func show_results(results: Array) -> void:
 	timer_label.text = ""
 	for label in _lane_labels:
 		label.visible = false
-	if is_instance_valid(_hint_label):
-		_hint_label.visible = false
 	MinigameUI.show_results(self, "Leaf Leap", results)
 
 

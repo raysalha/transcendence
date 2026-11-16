@@ -17,11 +17,7 @@ interface PageContainerProps {
 }
 
 export function PageContainer({ children, className, width = "6xl" }: PageContainerProps) {
-  return (
-    <div className={cn("mx-auto w-full px-4 py-10 sm:px-6 sm:py-12", widths[width], className)}>
-      {children}
-    </div>
-  );
+  return <div className={cn("mx-auto w-full px-4 py-10 sm:px-6 sm:py-12", widths[width], className)}>{children}</div>;
 }
 
 interface PageHeaderProps {

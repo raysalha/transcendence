@@ -36,9 +36,18 @@ layout_mode = 2
 text = "ws://localhost:9999"
 placeholder_text = "Server URL"
 
-[node name="RoomId" type="LineEdit" parent="VBoxContainer" unique_id=1748115059]
+[node name="JoinRow" type="HBoxContainer" parent="VBoxContainer" unique_id=1970775759]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RoomId" type="LineEdit" parent="VBoxContainer/JoinRow" unique_id=1748115059]
+layout_mode = 2
+size_flags_horizontal = 3
 placeholder_text = "Room ID to join"
+
+[node name="JoinButton" type="Button" parent="VBoxContainer/JoinRow" unique_id=2146282211]
+layout_mode = 2
+text = "Join Game"
 
 [node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=384694978]
 layout_mode = 2
@@ -52,10 +61,6 @@ alignment = 1
 layout_mode = 2
 text = "Host Game"
 
-[node name="JoinButton" type="Button" parent="VBoxContainer/Buttons" unique_id=2146282211]
-layout_mode = 2
-text = "Join Game"
-
 [node name="ReconnectButton" type="Button" parent="VBoxContainer/Buttons" unique_id=762074161]
 layout_mode = 2
 text = "Reconnect"
@@ -64,7 +69,7 @@ text = "Reconnect"
 layout_mode = 2
 text = "Back"
 
+[connection signal="pressed" from="VBoxContainer/JoinRow/JoinButton" to="." method="_on_join_button_pressed"]
 [connection signal="pressed" from="VBoxContainer/Buttons/HostButton" to="." method="_on_host_button_pressed"]
-[connection signal="pressed" from="VBoxContainer/Buttons/JoinButton" to="." method="_on_join_button_pressed"]
 [connection signal="pressed" from="VBoxContainer/Buttons/ReconnectButton" to="." method="_on_reconnect_button_pressed"]
 [connection signal="pressed" from="VBoxContainer/Buttons/BackButton" to="." method="_on_back_button_pressed"]

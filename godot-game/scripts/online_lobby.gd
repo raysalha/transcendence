@@ -17,8 +17,7 @@ extends Control
 
 const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
 const SLOT_EMPTY := 0
-const SLOT_HUMAN := 1
-const SLOT_CPU := 2
+const SLOT_CPU := 1
 const CHARACTER_COUNT := 4
 
 var is_host := false
@@ -187,7 +186,7 @@ func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -
 		difficulty_option.select(clampi(int(player.get("botDifficulty", 1)), 0, 2))
 		difficulty_option.disabled = not is_host
 	else:
-		type_option.select(SLOT_HUMAN)
+		type_option.select(SLOT_EMPTY)
 		type_option.disabled = true
 		difficulty_option.select(1)
 		difficulty_option.disabled = true
@@ -239,7 +238,7 @@ func _on_slot_type_selected(index: int, player_number: int) -> void:
 			_updating_ui = false
 		return
 
-	if bool(player.get("isBot", false)) and index != SLOT_CPU:
+	if bool(player.get("isBot", false)) and index == SLOT_EMPTY:
 		NetworkManager.remove_bot(str(player.get("userId", "")))
 
 

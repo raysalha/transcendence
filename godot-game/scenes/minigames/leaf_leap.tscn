@@ -113,19 +113,3 @@ theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 17
 text = "Player 4"
 horizontal_alignment = 1
-
-[node name="HintLabel" type="Label" parent="UI" unique_id=1907238381]
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -28.0
-offset_bottom = -6.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.85)
-theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 14
-text = "Aim left / right to jump:   P1 A/D    P2 Left/Right    P3 F/H    P4 J/L"
-horizontal_alignment = 1

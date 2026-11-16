@@ -11,11 +11,7 @@ export interface AuthenticatedRequest extends Request {
   userId?: string;
 }
 
-export function requireAuth(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
-) {
+export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authorization = req.headers.authorization;
 
   if (!authorization?.startsWith("Bearer ")) {

@@ -83,10 +83,7 @@ router.post("/internal/game-results", async (req, res) => {
   const startedAt = toDate(data.startedAtUnix, endedAt);
 
   const humanPlayers = data.players.filter(
-    (player) =>
-      !player.isBot &&
-      player.userId.length > 0 &&
-      !player.userId.startsWith("BOT_"),
+    (player) => !player.isBot && player.userId.length > 0 && !player.userId.startsWith("BOT_"),
   );
 
   if (humanPlayers.length === 0) {

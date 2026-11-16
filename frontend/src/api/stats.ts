@@ -114,15 +114,8 @@ export function fetchPlayerStats(username: string, accessToken: string): Promise
   return apiFetchAuth<PlayerStats>(`/users/${encodeURIComponent(username)}/stats`, accessToken);
 }
 
-export function fetchPlayerHistory(
-  username: string,
-  accessToken: string,
-  limit = 20,
-): Promise<PlayerHistory> {
-  return apiFetchAuth<PlayerHistory>(
-    `/users/${encodeURIComponent(username)}/history?limit=${limit}`,
-    accessToken,
-  );
+export function fetchPlayerHistory(username: string, accessToken: string, limit = 20): Promise<PlayerHistory> {
+  return apiFetchAuth<PlayerHistory>(`/users/${encodeURIComponent(username)}/history?limit=${limit}`, accessToken);
 }
 
 export function fetchMinigameLeaderboard(

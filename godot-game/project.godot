@@ -25,6 +25,11 @@ NetworkManager="*res://scripts/network_manager.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[gui]
+
+theme/custom="res://ui/default_theme.tres"
+theme/custom_font="uid://dvjeu5c7clyqp"
+
 [input]
 
 move_up={

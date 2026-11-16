@@ -132,11 +132,9 @@ export default function Friends() {
     setNotice("");
 
     try {
-      await apiFetchAuth<FriendRequest>(
-        `/friends/requests/${encodeURIComponent(requestId)}/${action}`,
-        accessToken,
-        { method: "PATCH" },
-      );
+      await apiFetchAuth<FriendRequest>(`/friends/requests/${encodeURIComponent(requestId)}/${action}`, accessToken, {
+        method: "PATCH",
+      });
 
       setNotice(action === "accept" ? "Friend request accepted." : "Friend request declined.");
 
@@ -219,10 +217,7 @@ export default function Friends() {
         <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
           <div className="space-y-6">
             <Card>
-              <CardHeader
-                title="Find players"
-                description="Search by username and send a friend request."
-              />
+              <CardHeader title="Find players" description="Search by username and send a friend request." />
 
               <form onSubmit={searchUsers} className="mt-5 flex flex-col gap-3 sm:flex-row">
                 <Input
@@ -256,9 +251,7 @@ export default function Friends() {
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar name={result.displayName || result.username} src={result.avatarUrl} size="md" />
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-ink">
-                              {result.displayName || result.username}
-                            </p>
+                            <p className="truncate font-medium text-ink">{result.displayName || result.username}</p>
                             <p className="truncate text-sm text-ink-muted">@{result.username}</p>
                           </div>
                         </div>
@@ -411,17 +404,12 @@ export default function Friends() {
               ) : (
                 <div className="mt-5 space-y-3">
                   {friends.map((friend) => (
-                    <div
-                      key={friend.id}
-                      className="rounded-xl border border-line bg-canvas-soft p-4"
-                    >
+                    <div key={friend.id} className="rounded-xl border border-line bg-canvas-soft p-4">
                       <div className="flex items-center gap-3">
                         <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="md" />
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium text-ink">
-                            {friend.displayName || friend.username}
-                          </p>
+                          <p className="truncate font-medium text-ink">{friend.displayName || friend.username}</p>
                           <p className="truncate text-sm text-ink-muted">@{friend.username}</p>
                         </div>
                       </div>
@@ -434,11 +422,7 @@ export default function Friends() {
                         >
                           Message
                         </ButtonLink>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => setRemoving(friend)}
-                        >
+                        <Button variant="danger" size="sm" onClick={() => setRemoving(friend)}>
                           Remove
                         </Button>
                       </div>

@@ -110,10 +110,7 @@ export default function Chat() {
     otherUserIdRef.current = null;
 
     try {
-      const selectedUser = await apiFetchAuth<UserResult>(
-        `/users/${encodeURIComponent(profileUsername)}`,
-        accessToken,
-      );
+      const selectedUser = await apiFetchAuth<UserResult>(`/users/${encodeURIComponent(profileUsername)}`, accessToken);
 
       // Prevent accidentally opening a conversation with yourself.
       if (selectedUser.id === user?.id) {
@@ -123,10 +120,7 @@ export default function Chat() {
       otherUserIdRef.current = selectedUser.id;
       setOtherUser(selectedUser);
 
-      const history = await apiFetchAuth<Message[]>(
-        `/messages/${encodeURIComponent(selectedUser.id)}`,
-        accessToken,
-      );
+      const history = await apiFetchAuth<Message[]>(`/messages/${encodeURIComponent(selectedUser.id)}`, accessToken);
 
       setMessages(history);
     } catch (err) {
@@ -210,9 +204,7 @@ export default function Chat() {
                     to={`/chat?username=${encodeURIComponent(friend.username)}`}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 transition",
-                      selected
-                        ? "bg-brand-500/15 text-ink"
-                        : "text-ink-soft hover:bg-white/5 hover:text-ink",
+                      selected ? "bg-brand-500/15 text-ink" : "text-ink-soft hover:bg-white/5 hover:text-ink",
                     )}
                   >
                     <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="sm" />
@@ -233,9 +225,7 @@ export default function Chat() {
               <>
                 <Avatar name={otherUser.displayName || otherUser.username} src={otherUser.avatarUrl} size="sm" />
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold text-ink">
-                    {otherUser.displayName || otherUser.username}
-                  </h2>
+                  <h2 className="truncate font-semibold text-ink">{otherUser.displayName || otherUser.username}</h2>
                   <p className="truncate text-xs text-ink-muted">@{otherUser.username}</p>
                 </div>
               </>
@@ -287,12 +277,7 @@ export default function Chat() {
                       )}
                     >
                       <p className="whitespace-pre-wrap break-words">{message.content}</p>
-                      <p
-                        className={cn(
-                          "mt-1 text-[11px]",
-                          isMine ? "text-white/60" : "text-ink-faint",
-                        )}
-                      >
+                      <p className={cn("mt-1 text-[11px]", isMine ? "text-white/60" : "text-ink-faint")}>
                         {new Date(message.createdAt).toLocaleTimeString()}
                       </p>
                     </div>
@@ -322,10 +307,7 @@ export default function Chat() {
                 disabled={!otherUser || loading || !socket?.connected}
               />
 
-              <Button
-                type="submit"
-                disabled={!otherUser || !messageText.trim() || loading || !socket?.connected}
-              >
+              <Button type="submit" disabled={!otherUser || !messageText.trim() || loading || !socket?.connected}>
                 Send
               </Button>
             </form>

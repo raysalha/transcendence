@@ -29,13 +29,7 @@ router.get("/users/:username/stats", requireAuth, async (req: AuthenticatedReque
       return;
     }
 
-    const [
-      matchStats,
-      wins,
-      minigameGroups,
-      minigameWinGroups,
-      unlockedRows,
-    ] = await Promise.all([
+    const [matchStats, wins, minigameGroups, minigameWinGroups, unlockedRows] = await Promise.all([
       prisma.gameMatchPlayer.aggregate({
         where: { userId: user.id },
         _count: { _all: true },
@@ -63,21 +57,39 @@ router.get("/users/:username/stats", requireAuth, async (req: AuthenticatedReque
       }),
     ]);
 
-    const minigameWinsById = new Map(
-      minigameWinGroups.map((group) => [group.minigameId, group._count._all]),
-    );
+    const minigameWinsById = new Map(minigameWinGroups.map((group) => [group.minigameId, group._count._all]));
     const groupsById = new Map(minigameGroups.map((group) => [group.minigameId, group]));
+
+    const buttonMashBest = await prisma.minigameResult.aggregate({
+      where: { userId: user.id, minigameId: "button_mash", score: { gt: 0 } },
+      _min: { score: true },
+      _avg: { score: true },
+    });
 
     const minigames = MINIGAMES.map((definition) => {
       const group = groupsById.get(definition.id);
+      if (definition.id === "button_mash") {
+        return {
+          ...definition,
+          played: group?._count._all ?? 0,
+          wins: minigameWinsById.get(definition.id) ?? 0,
+          bestScore: buttonMashBest._min.score ?? null,
+          averageScore:
+            buttonMashBest._avg.score === null || buttonMashBest._avg.score === undefined
+              ? null
+              : roundOneDecimal(buttonMashBest._avg.score),
+          coinsEarned: group?._sum.coinsEarned ?? 0,
+          lastPlayedAt: group?._max.createdAt ?? null,
+        };
+      }
+
       return {
         ...definition,
         played: group?._count._all ?? 0,
         wins: minigameWinsById.get(definition.id) ?? 0,
         bestScore: group?._max.score ?? null,
-        averageScore: group?._avg.score === null || group?._avg.score === undefined
-          ? null
-          : roundOneDecimal(group._avg.score),
+        averageScore:
+          group?._avg.score === null || group?._avg.score === undefined ? null : roundOneDecimal(group._avg.score),
         coinsEarned: group?._sum.coinsEarned ?? 0,
         lastPlayedAt: group?._max.createdAt ?? null,
       };
@@ -86,9 +98,7 @@ router.get("/users/:username/stats", requireAuth, async (req: AuthenticatedReque
     const minigamesPlayed = minigames.reduce((total, minigame) => total + minigame.played, 0);
     const minigameWins = minigames.reduce((total, minigame) => total + minigame.wins, 0);
     const matchesPlayed = matchStats._count._all;
-    const unlockedById = new Map(
-      unlockedRows.map((row) => [row.achievementId, row.unlockedAt]),
-    );
+    const unlockedById = new Map(unlockedRows.map((row) => [row.achievementId, row.unlockedAt]));
 
     const achievements = achievementCatalog().map((achievement) => ({
       ...achievement,
@@ -213,43 +223,88 @@ router.get("/leaderboards/:minigameId", requireAuth, async (req: AuthenticatedRe
 
     const limit = parseLimit(req.query.limit, 25);
 
-    const groups = await prisma.minigameResult.groupBy({
-      by: ["userId"],
-      where: { minigameId: minigame.id },
-      _max: { score: true },
-      _count: { _all: true },
-      orderBy: { _max: { score: "desc" } },
-      take: limit,
-    });
-
-    const users = await prisma.user.findMany({
-      where: { id: { in: groups.map((group) => group.userId) } },
-      select: { id: true, username: true, displayName: true },
-    });
-    const usersById = new Map(users.map((user) => [user.id, user]));
-
-    const entries = groups
-      .map((group) => {
-        const user = usersById.get(group.userId);
-        return user
-          ? {
-              user,
-              bestScore: group._max.score ?? 0,
-              gamesPlayed: group._count._all,
-            }
-          : null;
-      })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-      .map((entry, index) => ({ rank: index + 1, ...entry }));
-
+    let entries: Array<{
+      rank: number;
+      user: { id: string; username: string; displayName: string | null };
+      bestScore: number;
+      gamesPlayed: number;
+    }> = [];
     let yourBest: number | null = null;
 
-    if (req.userId) {
-      const best = await prisma.minigameResult.aggregate({
-        where: { userId: req.userId, minigameId: minigame.id },
-        _max: { score: true },
+    if (minigame.id === "button_mash") {
+      const groups = await prisma.minigameResult.groupBy({
+        by: ["userId"],
+        where: { minigameId: minigame.id, score: { gt: 0 } },
+        _min: { score: true },
+        _count: { _all: true },
+        orderBy: { _min: { score: "asc" } },
+        take: limit,
       });
-      yourBest = best._max.score;
+
+      const users = await prisma.user.findMany({
+        where: { id: { in: groups.map((group) => group.userId) } },
+        select: { id: true, username: true, displayName: true },
+      });
+      const usersById = new Map(users.map((user) => [user.id, user]));
+
+      entries = groups
+        .map((group) => {
+          const user = usersById.get(group.userId);
+          return user
+            ? {
+                user,
+                bestScore: group._min.score ?? 0,
+                gamesPlayed: group._count._all,
+              }
+            : null;
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+        .map((entry, index) => ({ rank: index + 1, ...entry }));
+
+      if (req.userId) {
+        const best = await prisma.minigameResult.aggregate({
+          where: { userId: req.userId, minigameId: minigame.id, score: { gt: 0 } },
+          _min: { score: true },
+        });
+        yourBest = best._min.score;
+      }
+    } else {
+      const groups = await prisma.minigameResult.groupBy({
+        by: ["userId"],
+        where: { minigameId: minigame.id },
+        _max: { score: true },
+        _count: { _all: true },
+        orderBy: { _max: { score: "desc" } },
+        take: limit,
+      });
+
+      const users = await prisma.user.findMany({
+        where: { id: { in: groups.map((group) => group.userId) } },
+        select: { id: true, username: true, displayName: true },
+      });
+      const usersById = new Map(users.map((user) => [user.id, user]));
+
+      entries = groups
+        .map((group) => {
+          const user = usersById.get(group.userId);
+          return user
+            ? {
+                user,
+                bestScore: group._max.score ?? 0,
+                gamesPlayed: group._count._all,
+              }
+            : null;
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+        .map((entry, index) => ({ rank: index + 1, ...entry }));
+
+      if (req.userId) {
+        const best = await prisma.minigameResult.aggregate({
+          where: { userId: req.userId, minigameId: minigame.id },
+          _max: { score: true },
+        });
+        yourBest = best._max.score;
+      }
     }
 
     res.json({ minigame, entries, yourBest });

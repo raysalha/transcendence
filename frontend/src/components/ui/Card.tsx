@@ -26,12 +26,7 @@ const tones: Record<CardTone, string> = {
 export function Card({ padding = "md", tone = "default", className, ...props }: CardProps) {
   return (
     <div
-      className={cn(
-        "rounded-2xl border shadow-xl shadow-black/20",
-        tones[tone],
-        paddings[padding],
-        className,
-      )}
+      className={cn("rounded-2xl border shadow-xl shadow-black/20", tones[tone], paddings[padding], className)}
       {...props}
     />
   );
@@ -62,10 +57,7 @@ export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivEleme
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn("mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5", className)}
-      {...props}
-    />
+    <div className={cn("mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5", className)} {...props} />
   );
 }
 

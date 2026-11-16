@@ -36,9 +36,7 @@ function PieChart({ data, labels }: { data: ChartData; labels: Record<string, st
 
     // full circle
     if (value === total) {
-      return (
-        <circle key={key} cx="50" cy="50" r="40" fill={COLORS[i % COLORS.length]} />
-      );
+      return <circle key={key} cx="50" cy="50" r="40" fill={COLORS[i % COLORS.length]} />;
     }
 
     const d = `M 50 50 L ${x0} ${y0} A 40 40 0 ${large} 1 ${x1} ${y1} Z`;
@@ -53,10 +51,7 @@ function PieChart({ data, labels }: { data: ChartData; labels: Record<string, st
       <ul className="space-y-2 text-sm">
         {entries.map(([key, value], i) => (
           <li key={key} className="flex items-center gap-2 text-ink-soft">
-            <span
-              className="inline-block h-3 w-3 rounded-sm"
-              style={{ backgroundColor: COLORS[i % COLORS.length] }}
-            />
+            <span className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
             <span>
               {labels[key] ?? key}: <strong className="text-ink">{value}</strong>
               {total > 0 ? ` (${Math.round((value / total) * 100)}%)` : ""}
@@ -204,9 +199,7 @@ export default function AdminSurvey() {
                 <td className="px-3 py-2">{u.displayName || u.username}</td>
                 <td className="px-3 py-2">{u.surveyCompleted ? "Yes" : "No"}</td>
                 <td className="px-3 py-2">{marioLabels[u.marioPartyFamiliarity as keyof typeof marioLabels] ?? "—"}</td>
-                <td className="px-3 py-2">
-                  {u.is42Student === true ? "Yes" : u.is42Student === false ? "No" : "—"}
-                </td>
+                <td className="px-3 py-2">{u.is42Student === true ? "Yes" : u.is42Student === false ? "No" : "—"}</td>
                 <td className="px-3 py-2">{u.intraUsername || "—"}</td>
                 <td className="px-3 py-2">
                   <ButtonLink to={`/profile/${u.username}`} variant="secondary" size="sm">

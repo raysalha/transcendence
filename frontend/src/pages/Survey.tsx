@@ -96,9 +96,7 @@ export default function Survey() {
       <Card padding="lg" tone="glass" className="mt-6 max-w-2xl">
         <form onSubmit={handleSubmit} className="space-y-8">
           <fieldset className="space-y-3">
-            <legend className="text-base font-semibold text-ink">
-              Have you heard of Mario Party before?
-            </legend>
+            <legend className="text-base font-semibold text-ink">Have you heard of Mario Party before?</legend>
 
             <label className={radioClass}>
               <input

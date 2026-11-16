@@ -39,7 +39,7 @@ function NavItems({
           className={({ isActive }) =>
             cn(
               "rounded-full px-3.5 py-2 text-sm font-medium transition",
-              isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink"
+              isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink",
             )
           }
         >

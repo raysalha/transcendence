@@ -236,9 +236,7 @@ export default function Setup2FA() {
         ) : qrCode ? (
           <div className="mt-6 space-y-5">
             <div className="rounded-xl border border-line bg-canvas-soft p-5">
-              <p className="mb-4 text-sm text-ink-muted">
-                Scan this QR code with your authenticator app.
-              </p>
+              <p className="mb-4 text-sm text-ink-muted">Scan this QR code with your authenticator app.</p>
 
               <div className="flex justify-center">
                 <img src={qrCode} alt="2FA QR Code" className="rounded-xl border border-line bg-white p-3" />

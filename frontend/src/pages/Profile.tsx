@@ -4,12 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { deleteAvatar, deleteMyAccount, updateMyProfile, uploadAvatar } from "../api/users";
 import { logout as apiLogout } from "../api/auth";
 import { apiFetchAuth } from "../api/client";
-import {
-  fetchPlayerHistory,
-  fetchPlayerStats,
-  type PlayerHistory,
-  type PlayerStats,
-} from "../api/stats";
+import { fetchPlayerHistory, fetchPlayerStats, type PlayerHistory, type PlayerStats } from "../api/stats";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
@@ -21,7 +16,14 @@ import Modal from "../components/ui/Modal";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
 import { cn } from "../lib/cn";
-import { formatDate, minigameIcon, minigameName, minigameScoreUnit } from "../lib/minigames";
+import {
+  formatDate,
+  formatMinigameScore,
+  formatMinigameScoreWithUnit,
+  minigameIcon,
+  minigameName,
+  minigameUnit,
+} from "../lib/minigames";
 
 interface ProfileUser {
   id: string;
@@ -160,10 +162,7 @@ export default function Profile() {
     setStatsLoading(true);
     setStatsError("");
 
-    Promise.all([
-      fetchPlayerStats(profileUsername, accessToken),
-      fetchPlayerHistory(profileUsername, accessToken),
-    ])
+    Promise.all([fetchPlayerStats(profileUsername, accessToken), fetchPlayerHistory(profileUsername, accessToken)])
       .then(([statsResult, historyResult]) => {
         if (!active) return;
         setStats(statsResult);
@@ -396,7 +395,11 @@ export default function Profile() {
           icon="!"
           title="Profile not found"
           description={error || "This player may have changed their username or deleted their account."}
-          action={<Button variant="secondary" onClick={() => navigate(-1)}>Go back</Button>}
+          action={
+            <Button variant="secondary" onClick={() => navigate(-1)}>
+              Go back
+            </Button>
+          }
         />
       </PageContainer>
     );
@@ -506,25 +509,14 @@ export default function Profile() {
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <StatTile label="Matches" value={stats.overall.matchesPlayed} />
               <StatTile label="Wins" value={stats.overall.wins} />
-              <StatTile
-                label="Win rate"
-                value={`${Math.round(stats.overall.winRate * 100)}%`}
-              />
+              <StatTile label="Win rate" value={`${Math.round(stats.overall.winRate * 100)}%`} />
               <StatTile
                 label="Best finish"
-                value={
-                  stats.overall.bestPlacement === null
-                    ? "—"
-                    : placementLabel(stats.overall.bestPlacement)
-                }
+                value={stats.overall.bestPlacement === null ? "—" : placementLabel(stats.overall.bestPlacement)}
               />
               <StatTile
                 label="Avg. finish"
-                value={
-                  stats.overall.averagePlacement === null
-                    ? "—"
-                    : `#${stats.overall.averagePlacement}`
-                }
+                value={stats.overall.averagePlacement === null ? "—" : `#${stats.overall.averagePlacement}`}
               />
               <StatTile label="Stars earned" value={stats.overall.totalStars} />
               <StatTile label="Coins earned" value={stats.overall.totalCoins} />
@@ -562,14 +554,14 @@ export default function Profile() {
                     <p className="text-xs text-ink-muted">
                       {minigame.scoreLabel}:{" "}
                       <span className="font-semibold text-ink">
-                        {minigame.bestScore ?? "—"} {minigame.scoreUnit}
+                        {formatMinigameScoreWithUnit(minigame.id, minigame.bestScore)}
                       </span>
                     </p>
 
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-ink-muted">
                       <span>{minigame.wins} wins</span>
                       <span aria-hidden="true">·</span>
-                      <span>avg {minigame.averageScore ?? "—"}</span>
+                      <span>avg {formatMinigameScoreWithUnit(minigame.id, minigame.averageScore)}</span>
                       <span aria-hidden="true">·</span>
                       <span>{minigame.coinsEarned} coins</span>
                     </div>
@@ -592,9 +584,7 @@ export default function Profile() {
                     key={achievement.id}
                     className={cn(
                       "rounded-xl border p-4 transition",
-                      achievement.unlocked
-                        ? "border-gold/30 bg-gold/5"
-                        : "border-line bg-canvas-soft opacity-60",
+                      achievement.unlocked ? "border-gold/30 bg-gold/5" : "border-line bg-canvas-soft opacity-60",
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -613,9 +603,7 @@ export default function Profile() {
                         <p className="font-medium text-ink">{achievement.title}</p>
                         <p className="mt-0.5 text-xs text-ink-muted">{achievement.description}</p>
                         <p className="mt-1 text-[11px] uppercase tracking-wide text-ink-faint">
-                          {achievement.unlocked
-                            ? `Unlocked ${formatDate(achievement.unlockedAt)}`
-                            : "Locked"}
+                          {achievement.unlocked ? `Unlocked ${formatDate(achievement.unlockedAt)}` : "Locked"}
                         </p>
                       </div>
                     </div>
@@ -628,10 +616,7 @@ export default function Profile() {
       </Card>
 
       <Card className="mt-6">
-        <CardHeader
-          title="Recent matches"
-          description="Your latest online board games."
-        />
+        <CardHeader title="Recent matches" description="Your latest online board games." />
 
         {statsLoading ? (
           <LoadingState label="Loading matches..." className="py-10" />
@@ -649,9 +634,7 @@ export default function Profile() {
               <div key={match.id} className="rounded-xl border border-line bg-canvas-soft p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={match.isWinner ? "gold" : "neutral"}>
-                      {placementLabel(match.placement)}
-                    </Badge>
+                    <Badge variant={match.isWinner ? "gold" : "neutral"}>{placementLabel(match.placement)}</Badge>
                     <span className="text-sm text-ink-muted">{formatDate(match.endedAt)}</span>
                   </div>
 
@@ -707,24 +690,18 @@ export default function Profile() {
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">
-                    {minigameName(result.minigameId)}
-                  </p>
+                  <p className="truncate font-medium text-ink">{minigameName(result.minigameId)}</p>
                   <p className="truncate text-xs text-ink-muted">
                     Minigame {result.roundNumber} · {formatDate(result.playedAt)}
                   </p>
                 </div>
 
-                <Badge variant={result.placement === 1 ? "gold" : "neutral"}>
-                  {placementLabel(result.placement)}
-                </Badge>
+                <Badge variant={result.placement === 1 ? "gold" : "neutral"}>{placementLabel(result.placement)}</Badge>
 
                 <div className="shrink-0 text-right">
                   <p className="font-display text-lg font-black text-ink">
-                    {result.score}{" "}
-                    <span className="text-xs font-medium text-ink-muted">
-                      {minigameScoreUnit(result.minigameId)}
-                    </span>
+                    {formatMinigameScore(result.minigameId, result.score)}{" "}
+                    <span className="text-xs font-medium text-ink-muted">{minigameUnit(result.minigameId)}</span>
                   </p>
                   <p className="text-xs text-ink-muted">+{result.coinsEarned} coins</p>
                 </div>
@@ -737,9 +714,7 @@ export default function Profile() {
       <Card className="mt-6">
         <CardHeader
           title={`Friends (${profile.friends.length})`}
-          description={
-            isOwnProfile ? "Players you have added to your party." : "Players in this person's party."
-          }
+          description={isOwnProfile ? "Players you have added to your party." : "Players in this person's party."}
         />
 
         {profile.friends.length === 0 ? (
@@ -752,7 +727,13 @@ export default function Profile() {
                 ? "Search for players on the Friends page to build your party."
                 : "This player hasn't added any friends yet."
             }
-            action={isOwnProfile ? <ButtonLink to="/friends" variant="secondary">Find friends</ButtonLink> : undefined}
+            action={
+              isOwnProfile ? (
+                <ButtonLink to="/friends" variant="secondary">
+                  Find friends
+                </ButtonLink>
+              ) : undefined
+            }
           />
         ) : (
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -836,7 +817,9 @@ export default function Profile() {
             <div className="min-w-0 flex-1 space-y-2">
               <div>
                 <p className="text-sm font-medium text-ink">Profile picture</p>
-                <p className="text-xs text-ink-muted">JPG, PNG, or WebP up to 5 MB. Picture changes save immediately.</p>
+                <p className="text-xs text-ink-muted">
+                  JPG, PNG, or WebP up to 5 MB. Picture changes save immediately.
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-2">

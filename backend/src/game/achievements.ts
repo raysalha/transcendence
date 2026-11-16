@@ -123,9 +123,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     icon: "📸",
     category: "MATCH",
     check: (context) =>
-      context.player.isWinner &&
-      context.secondPlaceStars !== null &&
-      context.secondPlaceStars === context.player.stars,
+      context.player.isWinner && context.secondPlaceStars !== null && context.secondPlaceStars === context.player.stars,
   },
   {
     id: "landslide",
@@ -178,8 +176,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     description: "Win 3 or more minigames in a single match.",
     icon: "🧹",
     category: "MINIGAME",
-    check: (context) =>
-      context.matchMinigames.filter((result) => result.placement === 1).length >= 3,
+    check: (context) => context.matchMinigames.filter((result) => result.placement === 1).length >= 3,
   },
   {
     id: "leaf_leap_50",
@@ -214,12 +211,15 @@ export const ACHIEVEMENTS: Achievement[] = [
     check: (context) => bestScore(context, "coin_scramble") >= 30,
   },
   {
-    id: "button_mash_50",
+    id: "button_mash_10",
     title: "Mash Rookie",
-    description: "Land 50+ presses in Button Mash.",
+    description: "Finish Button Mash in 10 seconds or less.",
     icon: "👊",
     category: "MINIGAME",
-    check: (context) => bestScore(context, "button_mash") >= 50,
+    check: (context) => {
+      const score = bestScore(context, "button_mash");
+      return score > 0 && score <= 10000;
+    },
   },
   {
     id: "button_mash_win",
@@ -233,11 +233,7 @@ export const ACHIEVEMENTS: Achievement[] = [
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
-export async function evaluateAchievements(
-  db: DatabaseClient,
-  userId: string,
-  matchId: string,
-): Promise<string[]> {
+export async function evaluateAchievements(db: DatabaseClient, userId: string, matchId: string): Promise<string[]> {
   const playerRow = await db.gameMatchPlayer.findFirst({
     where: { matchId, userId },
     include: {
@@ -282,7 +278,15 @@ export async function evaluateAchievements(
 
   const bestScores: Record<string, number> = {};
   for (const group of minigameBestGroups) {
-    bestScores[group.minigameId] = group._max.score ?? 0;
+    if (group.minigameId === "button_mash") {
+      const best = await db.minigameResult.aggregate({
+        where: { userId, minigameId: "button_mash", score: { gt: 0 } },
+        _min: { score: true },
+      });
+      bestScores[group.minigameId] = best._min.score ?? 0;
+    } else {
+      bestScores[group.minigameId] = group._max.score ?? 0;
+    }
   }
 
   const secondPlace = playerRow.match.players.find((player) => player.placement === 2);

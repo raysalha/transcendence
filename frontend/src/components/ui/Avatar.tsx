@@ -56,10 +56,7 @@ export default function Avatar({ name, src, size = "md", className }: AvatarProp
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={cn(
-            "rounded-full object-cover shadow-lg shadow-black/20 ring-1 ring-white/10",
-            sizes[size],
-          )}
+          className={cn("rounded-full object-cover shadow-lg shadow-black/20 ring-1 ring-white/10", sizes[size])}
         />
       ) : (
         <span

@@ -7,15 +7,12 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "succ
 export type ButtonSize = "sm" | "md" | "lg";
 
 const variants: Record<ButtonVariant, string> = {
-  primary:
-    "bg-brand-500 text-white shadow-lg shadow-brand-500/20 hover:bg-brand-400 active:bg-brand-600",
-  secondary:
-    "border border-line-strong bg-surface-raised text-ink hover:border-brand-500/40 hover:bg-surface-hover",
+  primary: "bg-brand-500 text-white shadow-lg shadow-brand-500/20 hover:bg-brand-400 active:bg-brand-600",
+  secondary: "border border-line-strong bg-surface-raised text-ink hover:border-brand-500/40 hover:bg-surface-hover",
   ghost: "text-ink-soft hover:bg-white/5 hover:text-ink",
   danger:
     "border border-red-500/30 bg-red-500/10 text-red-300 hover:border-red-500/50 hover:bg-red-500/20 hover:text-red-200",
-  success:
-    "bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 active:bg-emerald-600",
+  success: "bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 active:bg-emerald-600",
   gold: "bg-gold text-[#2a1d00] shadow-lg shadow-gold/20 hover:bg-gold-soft active:bg-gold-deep active:text-white",
 };
 

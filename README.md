@@ -1,13 +1,3 @@
-# TODO
-### gaming
-- add guest accounts
-- controller support
-
-## mini-games
-- dodge enemies
-- pong
-
-
 # Points
 - **Minor**: Frontend Frameworks **+1pts**
 - **Minor**: Backend Frameworks **+1pts**
@@ -24,7 +14,3 @@
 - **Major**: AI Opponent **+2pts**
 - **Minor**: game history and achievements **+1pts**
 - **Minor**: game customization **+1pts**
-
-- **Minor**: PWA **+1pts**
-- **Minor**: Multi-Browser Support **+1pts**
-- **Minor**: advanced chat **+1pts**

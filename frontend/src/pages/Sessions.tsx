@@ -87,11 +87,7 @@ export default function Sessions() {
         </Card>
       ) : sessions.length === 0 ? (
         <Card>
-          <EmptyState
-            icon="⌁"
-            title="No active sessions"
-            description="Sign in on a device and it will appear here."
-          />
+          <EmptyState icon="⌁" title="No active sessions" description="Sign in on a device and it will appear here." />
         </Card>
       ) : (
         <div className="space-y-4">
@@ -113,12 +109,10 @@ export default function Sessions() {
 
                     <div className="mt-3 grid gap-1 text-sm text-ink-muted sm:grid-cols-2 sm:gap-x-8">
                       <p>
-                        <span className="text-ink-faint">Created:</span>{" "}
-                        {new Date(session.createdAt).toLocaleString()}
+                        <span className="text-ink-faint">Created:</span> {new Date(session.createdAt).toLocaleString()}
                       </p>
                       <p>
-                        <span className="text-ink-faint">Expires:</span>{" "}
-                        {new Date(session.expiresAt).toLocaleString()}
+                        <span className="text-ink-faint">Expires:</span> {new Date(session.expiresAt).toLocaleString()}
                       </p>
                     </div>
                   </div>
