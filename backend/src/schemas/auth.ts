@@ -49,8 +49,34 @@ export const deleteAccountSchema = z.object({
   password: z.string().optional(),
 });
 
+export const surveySchema = z
+  .object({
+    marioPartyFamiliarity: z.enum(["played", "heard_not_played", "never"], {
+      error: "Please answer the Mario Party question",
+    }),
+    is42Student: z.boolean({ error: "Please answer whether you are a 42 student" }),
+    intraUsername: z
+      .string()
+      .trim()
+      .max(64, "Intra username must be at most 64 characters")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.is42Student) {
+      const intra = (data.intraUsername ?? "").trim();
+      if (!intra) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["intraUsername"],
+          message: "Intra username is required for 42 students",
+        });
+      }
+    }
+  });
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type changePasswordInput = z.infer<typeof changePasswordSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+export type SurveyInput = z.infer<typeof surveySchema>;

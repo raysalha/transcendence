@@ -8,16 +8,21 @@ datasource db {
 }
 
 model User {
-  id               String   @id @default(uuid())
-  email            String   @unique
-  username         String   @unique
-  displayName      String?
-  avatarUrl        String?
-  passwordHash     String?
-  googleId         String?  @unique
-  twoFactorEnabled Boolean  @default(false)
-  twoFactorSecret  String?
-  createdAt        DateTime @default(now())
+  id                    String   @id @default(uuid())
+  email                 String   @unique
+  username              String   @unique
+  displayName           String?
+  avatarUrl             String?
+  passwordHash          String?
+  googleId              String?  @unique
+  twoFactorEnabled      Boolean  @default(false)
+  twoFactorSecret       String?
+  isAdmin               Boolean  @default(false)
+  surveyCompleted       Boolean  @default(false)
+  marioPartyFamiliarity String?
+  is42Student           Boolean?
+  intraUsername         String?
+  createdAt             DateTime @default(now())
 
   loginChallenges LoginChallenge[]
   refreshTokens   RefreshToken[]

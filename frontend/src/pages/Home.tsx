@@ -192,6 +192,16 @@ export default function Home() {
                   <ButtonLink to="/friends" variant="secondary" size="lg">
                     Invite friends
                   </ButtonLink>
+                  {user?.surveyCompleted === false && (
+                    <ButtonLink to="/survey" variant="secondary" size="lg">
+                      Take survey
+                    </ButtonLink>
+                  )}
+                  {user?.isAdmin && (
+                    <ButtonLink to="/admin/survey" variant="secondary" size="lg">
+                      Survey results
+                    </ButtonLink>
+                  )}
                 </>
               ) : (
                 <>

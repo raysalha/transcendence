@@ -10,6 +10,7 @@ import friendsRouter from "./routes/friends.js";
 import gameResultsRouter from "./routes/game-results.js";
 import messagesRouter from "./routes/messages.js";
 import statsRouter from "./routes/stats.js";
+import surveyRouter from "./routes/survey.js";
 import usersRouter from "./routes/users.js";
 import { UPLOAD_DIR } from "./config/uploads.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
@@ -58,6 +59,7 @@ app.use(gameResultsRouter);
 app.use(messagesRouter);
 app.use(friendsRouter);
 app.use(statsRouter);
+app.use(surveyRouter);
 app.use(usersRouter);
 app.use(avatarRouter);
 

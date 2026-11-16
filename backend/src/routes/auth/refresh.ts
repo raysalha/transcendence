@@ -45,6 +45,8 @@ router.post("/refresh", async (req, res) => {
         avatarUrl: true,
         passwordHash: true,
         googleId: true,
+        isAdmin: true,
+        surveyCompleted: true,
       },
     });
 
@@ -65,6 +67,8 @@ router.post("/refresh", async (req, res) => {
         avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
+        isAdmin: user.isAdmin,
+        surveyCompleted: user.surveyCompleted,
       },
       sessionId: refreshToken.id,
     });

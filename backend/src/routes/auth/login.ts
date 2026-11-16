@@ -92,6 +92,8 @@ router.post("/login", async (req, res) => {
         avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
+        isAdmin: user.isAdmin,
+        surveyCompleted: user.surveyCompleted,
       },
       sessionId: token_data.id,
     });
@@ -193,6 +195,8 @@ router.post("/login/2fa", async (req, res) => {
         avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
+        isAdmin: user.isAdmin,
+        surveyCompleted: user.surveyCompleted,
       },
       sessionId: token_data.id,
     });

@@ -9,6 +9,12 @@ const MAX_MESSAGES_PER_SECOND = 120;
 const AUTH_TIMEOUT_MS = 5000;
 const CONNECT_TIMEOUT_MS = 5000;
 
+const attachedGameUsers = new Map<string, number>();
+
+export function getInGameUserCount(): number {
+  return attachedGameUsers.size;
+}
+
 const CLIENT_REQUESTS = new Set([
   "create_room", "join_room", "get_state", "roll_dice", "move_player",
   "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
@@ -46,9 +52,19 @@ export function GameServerProxy(server: Server): void {
     let alive = true;
     let rateStartedAt = Date.now();
     let messagesInWindow = 0;
+    let gameUserId: string | null = null;
+    let countedInGame = false;
     const pending: string[] = [];
     let connectTimeout: ReturnType<typeof setTimeout> | undefined;
     const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), AUTH_TIMEOUT_MS);
+
+    const releaseGameUser = () => {
+      if (!countedInGame || !gameUserId) return;
+      const next = (attachedGameUsers.get(gameUserId) ?? 1) - 1;
+      if (next <= 0) attachedGameUsers.delete(gameUserId);
+      else attachedGameUsers.set(gameUserId, next);
+      countedInGame = false;
+    };
 
     // Cleans up upstream
     const stopUpstream = () => {
@@ -56,6 +72,7 @@ export function GameServerProxy(server: Server): void {
       clearTimeout(connectTimeout);
       clearInterval(heartbeat);
       pending.length = 0;
+      releaseGameUser();
       if (upstream && upstream.readyState !== WebSocket.CLOSED) upstream.terminate();
     };
 
@@ -128,6 +145,8 @@ export function GameServerProxy(server: Server): void {
           return;
         }
 
+        gameUserId = userId;
+
         // Create upstream WebSocket to Godot.
         authenticated = true;
         clearTimeout(authTimeout);
@@ -162,6 +181,10 @@ export function GameServerProxy(server: Server): void {
               return;
             }
             attached = true;
+            if (!countedInGame && gameUserId) {
+              attachedGameUsers.set(gameUserId, (attachedGameUsers.get(gameUserId) ?? 0) + 1);
+              countedInGame = true;
+            }
             clearTimeout(connectTimeout);
             socket.send(reply.toString());
             for (const text of pending.splice(0)) forward(text);

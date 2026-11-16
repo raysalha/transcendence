@@ -11,6 +11,8 @@ interface User {
   avatarUrl?: string | null;
   hasPassword?: boolean;
   hasGoogle?: boolean;
+  isAdmin?: boolean;
+  surveyCompleted?: boolean;
 }
 
 interface AuthContextType {
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionId(newSessionId);
     setUser(nextUser);
     localStorage.setItem("hasSession", "true");
+    sessionStorage.removeItem("surveyDeferred");
   }, []);
 
   const logout = useCallback(() => {

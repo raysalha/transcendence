@@ -125,3 +125,29 @@ export async function login2FA(challengeId: string, token: string) {
     }),
   });
 }
+
+export type MarioPartyFamiliarity = "played" | "heard_not_played" | "never";
+
+export interface SurveyPayload {
+  marioPartyFamiliarity: MarioPartyFamiliarity;
+  is42Student: boolean;
+  intraUsername?: string;
+}
+
+export async function submitSurvey(data: SurveyPayload, accessToken: string) {
+  return apiFetch("/survey", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getSurveyResults(accessToken: string) {
+  return apiFetch("/admin/survey/results", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+}

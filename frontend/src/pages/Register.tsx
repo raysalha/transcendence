@@ -9,9 +9,11 @@ import { Card } from "../components/ui/Card";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { register } from "../api/auth";
+import { useAuth } from "../auth/AuthContext";
 
 export default function Register() {
   const navigate = useNavigate();
+  const auth = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,6 +32,7 @@ export default function Register() {
 
     try {
       if (password !== confPassword) throw new Error("Passwords do not match");
+
       const normalizedUsername = username.trim().toLowerCase();
       if (!/^[a-z0-9_]+$/.test(normalizedUsername)) {
         throw new Error("Username can only contain lowercase letters, numbers, and underscores");
@@ -38,9 +41,14 @@ export default function Register() {
         throw new Error("Username must be at least 3 characters");
       }
 
-      await register({ displayName, username: normalizedUsername, email, password });
+      const result = await register({ displayName, username: normalizedUsername, email, password });
 
-      navigate("/login");
+      if (result?.accessToken && result?.sessionId && result?.user) {
+        auth.login(result.accessToken, result.sessionId, result.user);
+        navigate("/");
+      } else {
+        navigate("/login");
+      }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Something went wrong");
     } finally {

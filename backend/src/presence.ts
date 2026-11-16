@@ -26,3 +26,7 @@ export function removeUserSocket(userId: string, socketId: string) {
 export function isUserOnline(userId: string): boolean {
   return (userSockets.get(userId)?.size ?? 0) > 0;
 }
+
+export function getOnlineUserCount(): number {
+  return userSockets.size;
+}
