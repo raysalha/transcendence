@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import AppShell from "./components/AppShell";
 import RequireAuth from "./components/RequireAuth";
 import { useAuth } from "./auth/AuthContext";
+import { AUTH_ROUTES } from "./lib/routes";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
@@ -27,14 +28,10 @@ function SurveyGate({ children }: { children: React.ReactNode }) {
 
   if (loading) return <>{children}</>;
 
+  // Redirect unfinished surveys unless the user deferred or is on an auth page.
   if (accessToken && user && user.surveyCompleted === false) {
     const deferred = sessionStorage.getItem("surveyDeferred") === "true";
-    const exempt =
-      location.pathname === "/survey" ||
-      location.pathname === "/login" ||
-      location.pathname === "/login/2fa" ||
-      location.pathname === "/register" ||
-      location.pathname === "/oauth/success";
+    const exempt = location.pathname === "/survey" || AUTH_ROUTES.includes(location.pathname);
 
     if (!deferred && !exempt) {
       return <Navigate to="/survey" replace />;

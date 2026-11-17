@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { refresh } from "../api/auth";
-import { apiFetch } from "../api/client";
+import { getMyProfile } from "../api/users";
 import Alert from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -23,7 +23,7 @@ function isWebGLSupported(): boolean {
     const canvas = document.createElement("canvas");
     return Boolean(
       window.WebGLRenderingContext &&
-      (canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl")),
+        (canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
     );
   } catch {
     return false;
@@ -36,6 +36,7 @@ export default function Game() {
   const [sessionError, setSessionError] = useState(false);
   const [webglSupported] = useState(isWebGLSupported);
 
+  // Refresh the session and pass the player's name to the embedded Godot client.
   useEffect(() => {
     if (auth.loading) return;
     if (!auth.accessToken) {
@@ -53,9 +54,7 @@ export default function Game() {
         }
         auth.login(session.accessToken, session.sessionId, session.user);
         try {
-          const profile = await apiFetch("/users/me/profile", {
-            headers: { Authorization: `Bearer ${session.accessToken}` },
-          });
+          const profile = await getMyProfile(session.accessToken);
           if (!active || !profile) return;
           const displayName = typeof profile.displayName === "string" ? profile.displayName.trim() : "";
           const username = typeof profile.username === "string" ? profile.username.trim() : "";

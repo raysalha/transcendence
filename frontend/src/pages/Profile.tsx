@@ -1,62 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext";
-import { deleteAvatar, deleteMyAccount, updateMyProfile, uploadAvatar } from "../api/users";
-import { logout as apiLogout } from "../api/auth";
-import { apiFetchAuth } from "../api/client";
-import { fetchPlayerHistory, fetchPlayerStats, type PlayerHistory, type PlayerStats } from "../api/stats";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
 import Button, { ButtonLink } from "../components/ui/Button";
-import { Card, CardHeader } from "../components/ui/Card";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Input from "../components/ui/Input";
 import Modal from "../components/ui/Modal";
-import { PageContainer, PageHeader } from "../components/ui/Page";
+import SignInPrompt from "../components/SignInPrompt";
+import { Card, CardHeader } from "../components/ui/Card";
 import { EmptyState, LoadingState } from "../components/ui/States";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { PageContainer, PageHeader } from "../components/ui/Page";
 import { cn } from "../lib/cn";
+import { fetchPlayerHistory, fetchPlayerStats, type PlayerHistory, type PlayerStats } from "../api/stats";
+import { formatDate, formatDuration, placementLabel } from "../lib/format";
+import { logout as apiLogout } from "../api/auth";
+import { useAuth } from "../auth/AuthContext";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { validateUsername } from "../lib/validation";
 import {
-  formatDate,
-  formatMinigameScore,
-  formatMinigameScoreWithUnit,
-  minigameIcon,
-  minigameName,
-  minigameUnit,
+  deleteAvatar, deleteMyAccount, getMyProfile, getUserProfile,
+  sendFriendRequest, updateMyProfile, uploadAvatar,
+  removeFriend as apiRemoveFriend, type ProfileData,
+} from "../api/users";
+import {
+  formatMinigameScore, formatMinigameScoreWithUnit,
+  minigameIcon, minigameName, minigameUnit,
 } from "../lib/minigames";
-
-interface ProfileUser {
-  id: string;
-  username: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-  isOnline: boolean;
-}
-
-interface ProfileData extends ProfileUser {
-  hasPassword?: boolean;
-  friends: ProfileUser[];
-  relationship: {
-    isOwnProfile: boolean;
-    areFriends: boolean;
-    outgoingRequestPending: boolean;
-    incomingRequestPending: boolean;
-  };
-}
-
-const MEDALS = ["🥇", "🥈", "🥉"];
-
-function placementLabel(placement: number): string {
-  return MEDALS[placement - 1] ?? `#${placement}`;
-}
-
-function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
-
-  const minutes = Math.floor(seconds / 60);
-  const remainder = Math.round(seconds % 60);
-  return minutes > 0 ? `${minutes}m ${remainder}s` : `${remainder}s`;
-}
 
 function StatTile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -109,9 +78,7 @@ export default function Profile() {
     setError("");
 
     try {
-      const path = username ? `/users/${encodeURIComponent(username)}/profile` : "/users/me/profile";
-
-      const data = await apiFetchAuth<ProfileData>(path, accessToken);
+      const data = username ? await getUserProfile(username, accessToken) : await getMyProfile(accessToken);
 
       setProfile(data);
 
@@ -191,9 +158,7 @@ export default function Profile() {
     setNotice("");
 
     try {
-      await apiFetchAuth(`/friends/requests/${encodeURIComponent(profile.id)}`, accessToken, {
-        method: "POST",
-      });
+      await sendFriendRequest(profile.id, accessToken);
 
       setNotice("Friend request sent.");
       await loadProfile();
@@ -212,7 +177,7 @@ export default function Profile() {
     setNotice("");
 
     try {
-      await apiFetchAuth(`/friends/${encodeURIComponent(profile.id)}`, accessToken, { method: "DELETE" });
+      await apiRemoveFriend(profile.id, accessToken);
 
       setNotice(`${profile.displayName || profile.username} was removed from your friends.`);
       setConfirmRemove(false);
@@ -225,6 +190,7 @@ export default function Profile() {
     }
   }
 
+  // Save the new profile and keep the URL in sync when the username changes.
   async function saveProfile() {
     if (!accessToken || !profile) return;
 
@@ -233,20 +199,15 @@ export default function Profile() {
     setNotice("");
 
     try {
-      const normalizedUsername = editUsername.trim().toLowerCase();
-      if (!/^[a-z0-9_]+$/.test(normalizedUsername)) {
-        throw new Error("Username can only contain lowercase letters, numbers, and underscores");
-      }
-      if (normalizedUsername.length < 3) {
-        throw new Error("Username must be at least 3 characters");
-      }
+      const { username: normalizedUsername, error: usernameError } = validateUsername(editUsername);
+      if (usernameError) throw new Error(usernameError);
 
       const updated = await updateMyProfile(
         {
           username: normalizedUsername,
           displayName: editDisplayName.trim() === "" ? null : editDisplayName.trim(),
         },
-        accessToken,
+        accessToken
       );
 
       setNotice("Profile updated.");
@@ -281,6 +242,7 @@ export default function Profile() {
     setAvatarError("");
     setAvatarNotice("");
 
+    // Validate the file type and size before uploading.
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setAvatarError("Use a JPG, PNG, or WebP image.");
       return;
@@ -329,6 +291,7 @@ export default function Profile() {
   async function deleteAccount() {
     if (!accessToken || !profile) return;
 
+    // Require the exact username and password before deleting.
     if (deleteUsername.trim().toLowerCase() !== profile.username) {
       setError("Username does not match");
       return;
@@ -349,13 +312,13 @@ export default function Profile() {
           username: deleteUsername.trim().toLowerCase(),
           password: profile.hasPassword ? deletePassword : undefined,
         },
-        accessToken,
+        accessToken
       );
 
       try {
         await apiLogout();
       } catch {
-        // ignore
+        // Clear the local session even if the server logout fails.
       }
 
       logout();
@@ -377,14 +340,11 @@ export default function Profile() {
 
   if (!accessToken) {
     return (
-      <PageContainer>
-        <EmptyState
-          icon="🔒"
-          title="Sign in to view profiles"
-          description="You need an account to see player profiles, friends, and social actions."
-          action={<ButtonLink to="/login">Sign in</ButtonLink>}
-        />
-      </PageContainer>
+      <SignInPrompt
+        icon="🔒"
+        title="Sign in to view profiles"
+        description="You need an account to see player profiles, friends, and social actions."
+      />
     );
   }
 
@@ -584,7 +544,7 @@ export default function Profile() {
                     key={achievement.id}
                     className={cn(
                       "rounded-xl border p-4 transition",
-                      achievement.unlocked ? "border-gold/30 bg-gold/5" : "border-line bg-canvas-soft opacity-60",
+                      achievement.unlocked ? "border-gold/30 bg-gold/5" : "border-line bg-canvas-soft opacity-60"
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -592,9 +552,7 @@ export default function Profile() {
                         aria-hidden="true"
                         className={cn(
                           "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xl",
-                          achievement.unlocked
-                            ? "border-gold/30 bg-gold/10"
-                            : "border-line bg-surface-raised grayscale",
+                          achievement.unlocked ? "border-gold/30 bg-gold/10" : "border-line bg-surface-raised grayscale"
                         )}
                       >
                         {achievement.icon}

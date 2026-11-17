@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
+import { API_URL } from "../api/client";
 
 /**
  * Resolve a stored avatar URL. Local uploads are stored as relative paths
@@ -6,13 +6,9 @@ const API_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
  * profile pictures are already absolute URLs.
  */
 export function assetUrl(value?: string | null): string | null {
-  if (!value) {
-    return null;
-  }
+  if (!value) return null;
 
-  if (/^(https?:)?\/\//i.test(value) || value.startsWith("data:")) {
-    return value;
-  }
+  if (/^(https?:)?\/\//i.test(value) || value.startsWith("data:")) return value;
 
   return `${API_URL}${value.startsWith("/") ? value : `/${value}`}`;
 }

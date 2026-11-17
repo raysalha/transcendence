@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { check2FA, disable2FA, setup2FA, verify2FA } from "../api/auth";
-import { apiFetch } from "../api/client";
+import { getMyProfile } from "../api/users";
 import { useAuth } from "../auth/AuthContext";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
@@ -46,11 +46,7 @@ export default function Setup2FA() {
         // sessions may not have it. Fall back to the profile endpoint so the
         // disable form knows whether to ask for a password.
         if (auth.user?.hasPassword === undefined) {
-          const profile = await apiFetch("/users/me/profile", {
-            headers: {
-              Authorization: `Bearer ${auth.accessToken}`,
-            },
-          });
+          const profile = await getMyProfile(auth.accessToken);
           if (active) setHasPassword(profile?.hasPassword === true);
         } else if (active) {
           setHasPassword(auth.user.hasPassword === true);

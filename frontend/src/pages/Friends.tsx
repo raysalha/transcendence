@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { apiFetchAuth } from "../api/client";
+import {
+  getFriends, getIncomingFriendRequests, getOutgoingFriendRequests,
+  respondToFriendRequest, searchUsers, sendFriendRequest,
+  removeFriend as apiRemoveFriend, type FriendRequest, type PublicUser,
+} from "../api/users";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
@@ -10,31 +14,16 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Input from "../components/ui/Input";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
-
-interface UserResult {
-  id: string;
-  username: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-}
-
-interface FriendRequest {
-  id: string;
-  senderId: string;
-  receiverId: string;
-  status: "PENDING" | "ACCEPTED" | "DECLINED";
-  sender?: UserResult;
-  receiver?: UserResult;
-}
+import SignInPrompt from "../components/SignInPrompt";
 
 export default function Friends() {
   const { accessToken } = useAuth();
 
   const [search, setSearch] = useState("");
-  const [searchResults, setSearchResults] = useState<UserResult[]>([]);
+  const [searchResults, setSearchResults] = useState<PublicUser[]>([]);
   const [incoming, setIncoming] = useState<FriendRequest[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
-  const [friends, setFriends] = useState<UserResult[]>([]);
+  const [friends, setFriends] = useState<PublicUser[]>([]);
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -42,7 +31,7 @@ export default function Friends() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const [removing, setRemoving] = useState<UserResult | null>(null);
+  const [removing, setRemoving] = useState<PublicUser | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
 
   const loadLists = useCallback(async () => {
@@ -56,9 +45,9 @@ export default function Friends() {
 
     try {
       const [incomingData, outgoingData, friendsData] = await Promise.all([
-        apiFetchAuth<FriendRequest[]>("/friends/requests/incoming", accessToken),
-        apiFetchAuth<FriendRequest[]>("/friends/requests/outgoing", accessToken),
-        apiFetchAuth<UserResult[]>("/friends", accessToken),
+        getIncomingFriendRequests(accessToken),
+        getOutgoingFriendRequests(accessToken),
+        getFriends(accessToken),
       ]);
 
       setIncoming(incomingData);
@@ -76,7 +65,7 @@ export default function Friends() {
     void loadLists();
   }, [loadLists]);
 
-  async function searchUsers(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!accessToken || search.trim().length < 2) {
@@ -90,10 +79,7 @@ export default function Friends() {
     setSearchResults([]);
 
     try {
-      const results = await apiFetchAuth<UserResult[]>(
-        `/users/search?username=${encodeURIComponent(search.trim())}`,
-        accessToken,
-      );
+      const results = await searchUsers(search.trim(), accessToken);
 
       setSearchResults(results);
 
@@ -114,9 +100,7 @@ export default function Friends() {
     setNotice("");
 
     try {
-      await apiFetchAuth<FriendRequest>(`/friends/requests/${encodeURIComponent(userId)}`, accessToken, {
-        method: "POST",
-      });
+      await sendFriendRequest(userId, accessToken);
 
       setNotice("Friend request sent.");
       await loadLists();
@@ -132,9 +116,7 @@ export default function Friends() {
     setNotice("");
 
     try {
-      await apiFetchAuth<FriendRequest>(`/friends/requests/${encodeURIComponent(requestId)}/${action}`, accessToken, {
-        method: "PATCH",
-      });
+      await respondToFriendRequest(requestId, action, accessToken);
 
       setNotice(action === "accept" ? "Friend request accepted." : "Friend request declined.");
 
@@ -152,9 +134,7 @@ export default function Friends() {
     setNotice("");
 
     try {
-      await apiFetchAuth<null>(`/friends/${encodeURIComponent(removing.id)}`, accessToken, {
-        method: "DELETE",
-      });
+      await apiRemoveFriend(removing.id, accessToken);
 
       setNotice(`${removing.displayName || removing.username} was removed from your friends.`);
       setRemoving(null);
@@ -167,7 +147,7 @@ export default function Friends() {
     }
   }
 
-  function getRelationshipStatus(userId: string) {
+  function getRelationshipStatus(userId: string): "Friends" | "Request sent" | "Request received" | null {
     if (friends.some((friend) => friend.id === userId)) {
       return "Friends";
     }
@@ -185,14 +165,11 @@ export default function Friends() {
 
   if (!accessToken) {
     return (
-      <PageContainer>
-        <EmptyState
-          icon="🔒"
-          title="Sign in to manage your friends"
-          description="Your friends list, requests, and search results live here once you are signed in."
-          action={<ButtonLink to="/login">Sign in</ButtonLink>}
-        />
-      </PageContainer>
+      <SignInPrompt
+        icon="🔒"
+        title="Sign in to manage your friends"
+        description="Your friends list, requests, and search results live here once you are signed in."
+      />
     );
   }
 
@@ -219,7 +196,7 @@ export default function Friends() {
             <Card>
               <CardHeader title="Find players" description="Search by username and send a friend request." />
 
-              <form onSubmit={searchUsers} className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <form onSubmit={handleSearch} className="mt-5 flex flex-col gap-3 sm:flex-row">
                 <Input
                   id="friend-search"
                   value={search}

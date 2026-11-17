@@ -1,20 +1,17 @@
-const API_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
+export const API_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
 
-export async function apiFetch(path: string, options: RequestInit = {}) {
-  return request(path, options);
-}
-
+// Send an authenticated request with a Bearer token.
 export function apiFetchAuth<T = unknown>(path: string, token: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
-  return request(path, {
+  return apiFetch(path, {
     ...options,
     headers,
   }) as Promise<T>;
 }
 
-async function request(path: string, options: RequestInit = {}) {
+export async function apiFetch(path: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
 
   // Let the browser set the multipart boundary for FormData uploads.
@@ -34,6 +31,7 @@ async function request(path: string, options: RequestInit = {}) {
   const payload = contentType.includes("application/json") ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
+    // Prefer the first detailed Zod message, then the top-level error text.
     const detailMessage = Array.isArray(payload?.details)
       ? payload.details.find((detail: unknown) => {
           return typeof (detail as { message?: unknown })?.message === "string";

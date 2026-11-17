@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 
-import { getSurveyResults } from "../api/auth";
+import { getSurveyResults, type SurveyChartData, type SurveyResults } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonLink } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
 
-type ChartData = Record<string, number>;
-
 const COLORS = ["#4f8cff", "#ffcc4d", "#ff6b6b", "#4cd964", "#b084ff", "#94a3b8"];
 
-function PieChart({ data, labels }: { data: ChartData; labels: Record<string, string> }) {
+// Render a simple SVG pie chart from label/value counts.
+function PieChart({ data, labels }: { data: SurveyChartData; labels: Record<string, string> }) {
   const entries = Object.entries(data);
   const total = entries.reduce((sum, [, v]) => sum + v, 0);
 
@@ -27,6 +26,7 @@ function PieChart({ data, labels }: { data: ChartData; labels: Record<string, st
     const end = cumulative / total;
     const large = end - start > 0.5 ? 1 : 0;
 
+    // Convert the slice's cumulative share into an SVG arc.
     const a0 = 2 * Math.PI * start - Math.PI / 2;
     const a1 = 2 * Math.PI * end - Math.PI / 2;
     const x0 = 50 + 40 * Math.cos(a0);
@@ -34,7 +34,6 @@ function PieChart({ data, labels }: { data: ChartData; labels: Record<string, st
     const x1 = 50 + 40 * Math.cos(a1);
     const y1 = 50 + 40 * Math.sin(a1);
 
-    // full circle
     if (value === total) {
       return <circle key={key} cx="50" cy="50" r="40" fill={COLORS[i % COLORS.length]} />;
     }
@@ -65,7 +64,7 @@ function PieChart({ data, labels }: { data: ChartData; labels: Record<string, st
 
 export default function AdminSurvey() {
   const { accessToken, user, loading } = useAuth();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<SurveyResults | null>(null);
   const [error, setError] = useState("");
   const [fetching, setFetching] = useState(true);
 
@@ -194,7 +193,7 @@ export default function AdminSurvey() {
             </tr>
           </thead>
           <tbody className="text-ink-soft">
-            {(data?.users ?? []).map((u: any) => (
+            {(data?.users ?? []).map((u) => (
               <tr key={u.id} className="border-t border-line/60">
                 <td className="px-3 py-2">{u.displayName || u.username}</td>
                 <td className="px-3 py-2">{u.surveyCompleted ? "Yes" : "No"}</td>

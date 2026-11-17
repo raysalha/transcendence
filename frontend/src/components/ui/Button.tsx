@@ -22,18 +22,18 @@ const sizes: Record<ButtonSize, string> = {
   lg: "gap-2 rounded-xl px-5 py-3 text-sm",
 };
 
-export function buttonClasses(
+function buttonClasses(
   variant: ButtonVariant = "primary",
   size: ButtonSize = "md",
   fullWidth = false,
-  className?: string,
+  className?: string
 ): string {
   return cn(
     "inline-flex select-none items-center justify-center font-semibold transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]",
     variants[variant],
     sizes[size],
     fullWidth && "w-full",
-    className,
+    className
   );
 }
 

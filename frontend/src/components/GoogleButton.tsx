@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_BACKEND_URL;
+import { API_URL } from "../api/client";
 
 export default function GoogleButton() {
   return (

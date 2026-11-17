@@ -10,6 +10,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { register } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
+import { validateUsername } from "../lib/validation";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -33,13 +34,8 @@ export default function Register() {
     try {
       if (password !== confPassword) throw new Error("Passwords do not match");
 
-      const normalizedUsername = username.trim().toLowerCase();
-      if (!/^[a-z0-9_]+$/.test(normalizedUsername)) {
-        throw new Error("Username can only contain lowercase letters, numbers, and underscores");
-      }
-      if (normalizedUsername.length < 3) {
-        throw new Error("Username must be at least 3 characters");
-      }
+      const { username: normalizedUsername, error: usernameError } = validateUsername(username);
+      if (usernameError) throw new Error(usernameError);
 
       const result = await register({ displayName, username: normalizedUsername, email, password });
 

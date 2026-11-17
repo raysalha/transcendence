@@ -1,18 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { apiFetchAuth } from "../api/client";
+import { getMyProfile, type ProfileData } from "../api/users";
 import { ButtonLink } from "../components/ui/Button";
 import { PageContainer } from "../components/ui/Page";
 import { LoadingState } from "../components/ui/States";
 
-interface MyProfile {
-  id: string;
-  username: string;
-  displayName: string | null;
-  isOnline: boolean;
-  friends: Array<{ id: string }>;
-}
+type MyProfile = Pick<ProfileData, "username" | "displayName">;
 
 type IconKind = "play" | "friends" | "messages" | "profile";
 
@@ -136,7 +130,7 @@ export default function Home() {
 
     let active = true;
 
-    apiFetchAuth<MyProfile>("/users/me/profile", accessToken)
+    getMyProfile(accessToken)
       .then((data) => {
         if (active) setProfile(data);
       })

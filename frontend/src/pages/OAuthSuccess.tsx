@@ -20,8 +20,6 @@ export default function OAuthSuccess() {
 
         login(result.accessToken, result.sessionId, result.user);
 
-        localStorage.setItem("hasSession", "true");
-
         navigate("/");
       })
       .catch(() => {

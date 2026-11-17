@@ -8,9 +8,9 @@ import Button, { ButtonLink } from "../components/ui/Button";
 import { Card, CardHeader } from "../components/ui/Card";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
+import SignInPrompt from "../components/SignInPrompt";
+import { placementLabel } from "../lib/format";
 import { MINIGAME_TABS, findMinigameTab, formatMinigameScore, formatMinigameScoreWithUnit, minigameUnit } from "../lib/minigames";
-
-const MEDALS = ["🥇", "🥈", "🥉"];
 
 export default function Leaderboard() {
   const { accessToken, loading: authLoading } = useAuth();
@@ -61,14 +61,11 @@ export default function Leaderboard() {
 
   if (!accessToken) {
     return (
-      <PageContainer>
-        <EmptyState
-          icon="🏆"
-          title="Sign in to view leaderboards"
-          description="Leaderboards track the best online minigame scores across all players."
-          action={<ButtonLink to="/login">Sign in</ButtonLink>}
-        />
-      </PageContainer>
+      <SignInPrompt
+        icon="🏆"
+        title="Sign in to view leaderboards"
+        description="Leaderboards track the best online minigame scores across all players."
+      />
     );
   }
 
@@ -115,9 +112,7 @@ export default function Leaderboard() {
           }
           action={
             data?.yourBest !== null && data?.yourBest !== undefined ? (
-              <Badge variant="brand">
-                Your best: {formatMinigameScoreWithUnit(activeMinigame.id, data.yourBest)}
-              </Badge>
+              <Badge variant="brand">Your best: {formatMinigameScoreWithUnit(activeMinigame.id, data.yourBest)}</Badge>
             ) : (
               <Badge variant="neutral">No score yet</Badge>
             )
@@ -143,16 +138,13 @@ export default function Leaderboard() {
                 className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-3 transition hover:border-brand-500/40 hover:bg-surface-raised sm:p-4"
               >
                 <span className="w-8 shrink-0 text-center text-sm font-bold text-ink-muted">
-                  {MEDALS[entry.rank - 1] ?? `#${entry.rank}`}
+                  {placementLabel(entry.rank)}
                 </span>
                 <Avatar name={entry.user.displayName || entry.user.username} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">
-                    {entry.user.displayName || entry.user.username}
-                  </p>
+                  <p className="truncate font-medium text-ink">{entry.user.displayName || entry.user.username}</p>
                   <p className="truncate text-xs text-ink-muted">
-                    @{entry.user.username} · {entry.gamesPlayed}{" "}
-                    {entry.gamesPlayed === 1 ? "game" : "games"}
+                    @{entry.user.username} · {entry.gamesPlayed} {entry.gamesPlayed === 1 ? "game" : "games"}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">

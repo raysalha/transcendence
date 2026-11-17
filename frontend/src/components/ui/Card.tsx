@@ -51,16 +51,6 @@ export function CardHeader({ title, description, action, className }: CardHeader
   );
 }
 
-export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mt-5", className)} {...props} />;
-}
-
-export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5", className)} {...props} />
-  );
-}
-
 interface SectionProps {
   title?: ReactNode;
   description?: ReactNode;

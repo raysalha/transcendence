@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { logout as apiLogout } from "../api/auth";
 import { cn } from "../lib/cn";
+import { AUTH_ROUTES } from "../lib/routes";
 import Avatar from "./ui/Avatar";
 import Brand from "./ui/Brand";
 import Button, { ButtonLink } from "./ui/Button";
@@ -16,8 +17,6 @@ const NAV_ITEMS = [
   { to: "/settings", label: "Settings", requiresAuth: true },
   { to: "/profile", label: "Profile", requiresAuth: true },
 ];
-
-const AUTH_ROUTES = ["/login", "/login/2fa", "/register", "/oauth/success"];
 
 function NavItems({
   onNavigate,
@@ -39,7 +38,7 @@ function NavItems({
           className={({ isActive }) =>
             cn(
               "rounded-full px-3.5 py-2 text-sm font-medium transition",
-              isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink",
+              isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink"
             )
           }
         >

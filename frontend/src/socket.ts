@@ -1,12 +1,9 @@
 import { io, Socket } from "socket.io-client";
-
-const SOCKET_URL = import.meta.env.VITE_BACKEND_URL;
+import { API_URL } from "./api/client";
 
 export function createSocket(accessToken: string): Socket {
-  return io(SOCKET_URL, {
-    auth: {
-      token: accessToken,
-    },
+  return io(API_URL || undefined, {
+    auth: { token: accessToken },
     withCredentials: true,
   });
 }

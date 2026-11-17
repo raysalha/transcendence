@@ -1,41 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { apiFetchAuth } from "../api/client";
+import { getMessages, type Message } from "../api/messages";
+import { getFriends, getUserByUsername, type PublicUser } from "../api/users";
 import { cn } from "../lib/cn";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
-import Button, { ButtonLink } from "../components/ui/Button";
+import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
 import Spinner from "../components/ui/Spinner";
-
-interface Message {
-  id: number;
-  content: string;
-  senderId: string;
-  receiverId: string;
-  createdAt: string;
-}
-
-interface UserResult {
-  id: string;
-  username: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-}
+import SignInPrompt from "../components/SignInPrompt";
 
 export default function Chat() {
   const { accessToken, user, socket } = useAuth();
   const [searchParams] = useSearchParams();
   const profileUsername = searchParams.get("username");
 
-  const [friends, setFriends] = useState<UserResult[]>([]);
+  const [friends, setFriends] = useState<PublicUser[]>([]);
   const [friendsLoading, setFriendsLoading] = useState(true);
   const [friendsError, setFriendsError] = useState("");
 
-  const [otherUser, setOtherUser] = useState<UserResult | null>(null);
+  const [otherUser, setOtherUser] = useState<PublicUser | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageText, setMessageText] = useState("");
   const [loading, setLoading] = useState(true);
@@ -51,7 +38,7 @@ export default function Chat() {
 
     let active = true;
 
-    apiFetchAuth<UserResult[]>("/friends", accessToken)
+    getFriends(accessToken)
       .then((data) => {
         if (active) setFriends(data);
       })
@@ -74,6 +61,7 @@ export default function Chat() {
     function handleNewMessage(message: Message) {
       const conversationUserId = otherUserIdRef.current;
 
+      // Only append messages that belong to the open conversation.
       if (
         conversationUserId &&
         (message.senderId === conversationUserId || message.receiverId === conversationUserId)
@@ -110,7 +98,7 @@ export default function Chat() {
     otherUserIdRef.current = null;
 
     try {
-      const selectedUser = await apiFetchAuth<UserResult>(`/users/${encodeURIComponent(profileUsername)}`, accessToken);
+      const selectedUser = await getUserByUsername(profileUsername, accessToken);
 
       // Prevent accidentally opening a conversation with yourself.
       if (selectedUser.id === user?.id) {
@@ -120,7 +108,7 @@ export default function Chat() {
       otherUserIdRef.current = selectedUser.id;
       setOtherUser(selectedUser);
 
-      const history = await apiFetchAuth<Message[]>(`/messages/${encodeURIComponent(selectedUser.id)}`, accessToken);
+      const history = await getMessages(selectedUser.id, accessToken);
 
       setMessages(history);
     } catch (err) {
@@ -152,14 +140,11 @@ export default function Chat() {
 
   if (!accessToken) {
     return (
-      <PageContainer>
-        <EmptyState
-          icon="✉"
-          title="Sign in to use messages"
-          description="Chat with your friends and plan your next match in real time."
-          action={<ButtonLink to="/login">Sign in</ButtonLink>}
-        />
-      </PageContainer>
+      <SignInPrompt
+        icon="✉"
+        title="Sign in to use messages"
+        description="Chat with your friends and plan your next match in real time."
+      />
     );
   }
 
@@ -204,7 +189,7 @@ export default function Chat() {
                     to={`/chat?username=${encodeURIComponent(friend.username)}`}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 transition",
-                      selected ? "bg-brand-500/15 text-ink" : "text-ink-soft hover:bg-white/5 hover:text-ink",
+                      selected ? "bg-brand-500/15 text-ink" : "text-ink-soft hover:bg-white/5 hover:text-ink"
                     )}
                   >
                     <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="sm" />
@@ -273,7 +258,7 @@ export default function Chat() {
                         "max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-lg shadow-black/10",
                         isMine
                           ? "rounded-br-md bg-brand-500 text-white"
-                          : "rounded-bl-md border border-line bg-surface-raised text-ink",
+                          : "rounded-bl-md border border-line bg-surface-raised text-ink"
                       )}
                     >
                       <p className="whitespace-pre-wrap break-words">{message.content}</p>
