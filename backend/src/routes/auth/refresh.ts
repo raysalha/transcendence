@@ -3,6 +3,7 @@ import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { createAccessToken } from "../../utils/jwt.js";
 import { hashRefreshToken } from "../../utils/refresh.js";
+import { publicUserSelect, toPublicUser } from "../../utils/user.js";
 
 const router = Router();
 
@@ -37,17 +38,7 @@ router.post("/refresh", async (req, res) => {
 
     const user = await prisma.user.findUnique({
       where: { id: refreshToken.userId },
-      select: {
-        id: true,
-        email: true,
-        username: true,
-        displayName: true,
-        avatarUrl: true,
-        passwordHash: true,
-        googleId: true,
-        isAdmin: true,
-        surveyCompleted: true,
-      },
+      select: publicUserSelect,
     });
 
     if (!user) {
@@ -59,17 +50,7 @@ router.post("/refresh", async (req, res) => {
 
     res.json({
       accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-        hasPassword: user.passwordHash !== null,
-        hasGoogle: user.googleId !== null,
-        isAdmin: user.isAdmin,
-        surveyCompleted: user.surveyCompleted,
-      },
+      user: toPublicUser(user),
       sessionId: refreshToken.id,
     });
   } catch (error) {

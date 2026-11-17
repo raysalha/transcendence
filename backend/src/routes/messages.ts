@@ -1,13 +1,15 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { friendshipWhere } from "../utils/friendships.js";
+import { routeParam } from "../utils/http.js";
 
 const router = Router();
 
-router.get("/messages/:userId", requireAuth, async (req, res) => {
+router.get("/messages/:userId", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
-    const otherUserId = req.params.userId;
+    const otherUserId = routeParam(req.params.userId);
 
     if (!currentUserId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -21,22 +23,8 @@ router.get("/messages/:userId", requireAuth, async (req, res) => {
 
     // Only allow users who are already friends.
     const friendship = await prisma.friendRequest.findFirst({
-      where: {
-        status: "ACCEPTED",
-        OR: [
-          {
-            senderId: currentUserId,
-            receiverId: otherUserId,
-          },
-          {
-            senderId: otherUserId,
-            receiverId: currentUserId,
-          },
-        ],
-      },
-      select: {
-        id: true,
-      },
+      where: friendshipWhere(currentUserId, otherUserId, "ACCEPTED"),
+      select: { id: true },
     });
 
     if (!friendship) {
@@ -63,7 +51,6 @@ router.get("/messages/:userId", requireAuth, async (req, res) => {
     res.json(messages);
   } catch (error) {
     console.error(error);
-
     res.status(500).json({ error: "Failed to get messages" });
   }
 });

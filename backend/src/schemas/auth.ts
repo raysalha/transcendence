@@ -19,12 +19,11 @@ export const registerSchema = z.object({
     .max(128, "Password must be at most 128 characters"),
 });
 
+// Format Zod issues into a single readable sentence.
 export function formatZodError(error: z.ZodError): string {
   const messages = [...new Set(error.issues.map((issue) => issue.message))];
 
-  if (messages.length === 0) {
-    return "Invalid input";
-  }
+  if (messages.length === 0) return "Invalid input";
 
   return messages.map((message) => (/[.!?]$/.test(message) ? message : `${message}.`)).join(" ");
 }
@@ -70,9 +69,3 @@ export const surveySchema = z
     }
   });
 
-export type RegisterInput = z.infer<typeof registerSchema>;
-export type LoginInput = z.infer<typeof loginSchema>;
-export type changePasswordInput = z.infer<typeof changePasswordSchema>;
-export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
-export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
-export type SurveyInput = z.infer<typeof surveySchema>;

@@ -1,11 +1,10 @@
 import { Router } from "express";
-import { refreshCookieOptions } from "../../config/cookies.js";
-import { prisma } from "../../prisma.js";
-import { loginSchema } from "../../schemas/auth.js";
-import { createAccessToken, getRefreshExpiration } from "../../utils/jwt.js";
-import { generateRefreshToken, hashRefreshToken } from "../../utils/refresh.js";
 import bcrypt from "bcrypt";
 import { verify } from "otplib";
+import { prisma } from "../../prisma.js";
+import { formatZodError, loginSchema } from "../../schemas/auth.js";
+import { createSession, sessionLabel } from "../../utils/session.js";
+import { toPublicUser } from "../../utils/user.js";
 
 const router = Router();
 
@@ -15,7 +14,7 @@ router.post("/login", async (req, res) => {
 
     if (!result.success) {
       res.status(400).json({
-        error: "Invalid input",
+        error: formatZodError(result.error),
         details: result.error.issues,
       });
       return;
@@ -24,9 +23,7 @@ router.post("/login", async (req, res) => {
     const { email, password } = result.data;
 
     const user = await prisma.user.findUnique({
-      where: {
-        email,
-      },
+      where: { email },
     });
 
     if (!user || !user.passwordHash) {
@@ -49,57 +46,16 @@ router.post("/login", async (req, res) => {
         },
       });
 
-      res.json({
-        requiresTwoFactor: true,
-        challengeId: challenge.id,
-      });
+      res.json({ requiresTwoFactor: true, challengeId: challenge.id });
 
       return;
     }
 
-    const accessToken = createAccessToken(user.id);
-    const refreshToken = generateRefreshToken();
-    const refreshHash = hashRefreshToken(refreshToken);
-    const expiresAt = getRefreshExpiration();
+    const { accessToken, sessionId } = await createSession(res, user.id, sessionLabel(req.body.sessionLabel));
 
-    const label =
-      typeof req.body.sessionLabel === "string" ? req.body.sessionLabel.trim().slice(0, 100) : "Web Session";
-
-    const token_data = await prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: refreshHash,
-        expiresAt,
-        label,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    res.cookie("refreshToken", refreshToken, {
-      ...refreshCookieOptions,
-      expires: expiresAt,
-    });
-
-    res.json({
-      accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-        hasPassword: user.passwordHash !== null,
-        hasGoogle: user.googleId !== null,
-        isAdmin: user.isAdmin,
-        surveyCompleted: user.surveyCompleted,
-      },
-      sessionId: token_data.id,
-    });
+    res.json({ accessToken, user: toPublicUser(user), sessionId });
   } catch (error) {
     console.error(error);
-
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -109,12 +65,8 @@ router.post("/login/2fa", async (req, res) => {
     const { challengeId, token } = req.body;
 
     const challenge = await prisma.loginChallenge.findUnique({
-      where: {
-        id: challengeId,
-      },
-      include: {
-        user: true,
-      },
+      where: { id: challengeId },
+      include: { user: true },
     });
 
     if (!challenge) {
@@ -161,48 +113,11 @@ router.post("/login/2fa", async (req, res) => {
       return;
     }
 
-    const accessToken = createAccessToken(user.id);
-    const refreshToken = generateRefreshToken();
-    const refreshHash = hashRefreshToken(refreshToken);
-    const expiresAt = getRefreshExpiration();
+    const { accessToken, sessionId } = await createSession(res, user.id, sessionLabel(req.body.sessionLabel, null));
 
-    const label = typeof req.body.sessionLabel === "string" ? req.body.sessionLabel.trim().slice(0, 100) : null;
-
-    const token_data = await prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: refreshHash,
-        expiresAt,
-        label,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    res.cookie("refreshToken", refreshToken, {
-      ...refreshCookieOptions,
-      expires: expiresAt,
-    });
-
-    res.json({
-      accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-        hasPassword: user.passwordHash !== null,
-        hasGoogle: user.googleId !== null,
-        isAdmin: user.isAdmin,
-        surveyCompleted: user.surveyCompleted,
-      },
-      sessionId: token_data.id,
-    });
+    res.json({ accessToken, user: toPublicUser(user), sessionId });
   } catch (error) {
     console.error(error);
-
     res.status(500).json({ error: "Internal server error" });
   }
 });

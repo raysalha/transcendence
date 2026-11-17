@@ -1,13 +1,54 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 import { isUserOnline } from "../presence.js";
 import { deleteAccountSchema, updateProfileSchema } from "../schemas/auth.js";
 import { forceDisconnectUser } from "../utils/cleanup.js";
 import { deleteLocalAvatar } from "../utils/avatars.js";
+import { friendUserSelect, friendshipWhere } from "../utils/friendships.js";
+import { routeParam } from "../utils/http.js";
 
 const router = Router();
+
+const profileSelectBase = {
+  id: true,
+  username: true,
+  displayName: true,
+  avatarUrl: true,
+  sentFriendRequests: {
+    where: { status: "ACCEPTED" },
+    select: {
+      receiver: {
+        select: friendUserSelect,
+      },
+    },
+  },
+  receivedFriendRequests: {
+    where: { status: "ACCEPTED" },
+    select: {
+      sender: {
+        select: friendUserSelect,
+      },
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+const profileSelect = {
+  ...profileSelectBase,
+  passwordHash: true,
+} satisfies Prisma.UserSelect;
+
+type ProfileRecord = Prisma.UserGetPayload<{ select: typeof profileSelectBase }>;
+
+// Collect accepted friends from both sides of the relation.
+function acceptedFriends(user: ProfileRecord) {
+  return [
+    ...user.sentFriendRequests.map((request) => request.receiver),
+    ...user.receivedFriendRequests.map((request) => request.sender),
+  ];
+}
 
 router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
@@ -20,39 +61,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
 
     const user = await prisma.user.findUnique({
       where: { id: currentUserId },
-      select: {
-        id: true,
-        username: true,
-        displayName: true,
-        avatarUrl: true,
-        passwordHash: true,
-        sentFriendRequests: {
-          where: { status: "ACCEPTED" },
-          select: {
-            receiver: {
-              select: {
-                id: true,
-                username: true,
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        receivedFriendRequests: {
-          where: { status: "ACCEPTED" },
-          select: {
-            sender: {
-              select: {
-                id: true,
-                username: true,
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-      },
+      select: profileSelect,
     });
 
     if (!user) {
@@ -60,10 +69,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
-    const friends = [
-      ...user.sentFriendRequests.map((request) => request.receiver),
-      ...user.receivedFriendRequests.map((request) => request.sender),
-    ];
+    const friends = acceptedFriends(user);
 
     res.json({
       id: user.id,
@@ -92,7 +98,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
 router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
-    const username = req.params.username;
+    const username = routeParam(req.params.username);
 
     if (!currentUserId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -101,38 +107,7 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
 
     const user = await prisma.user.findUnique({
       where: { username },
-      select: {
-        id: true,
-        username: true,
-        displayName: true,
-        avatarUrl: true,
-        sentFriendRequests: {
-          where: { status: "ACCEPTED" },
-          select: {
-            receiver: {
-              select: {
-                id: true,
-                username: true,
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        receivedFriendRequests: {
-          where: { status: "ACCEPTED" },
-          select: {
-            sender: {
-              select: {
-                id: true,
-                username: true,
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-      },
+      select: profileSelectBase,
     });
 
     if (!user) {
@@ -140,22 +115,14 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
       return;
     }
 
-    const friends = [
-      ...user.sentFriendRequests.map((request) => request.receiver),
-      ...user.receivedFriendRequests.map((request) => request.sender),
-    ];
+    const friends = acceptedFriends(user);
 
     const isOwnProfile = currentUserId === user.id;
 
     const existingRequest = isOwnProfile
       ? null
       : await prisma.friendRequest.findFirst({
-          where: {
-            OR: [
-              { senderId: currentUserId, receiverId: user.id },
-              { senderId: user.id, receiverId: currentUserId },
-            ],
-          },
+          where: friendshipWhere(currentUserId, user.id),
           select: {
             senderId: true,
             receiverId: true,
@@ -191,7 +158,7 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
 router.get("/users/:username", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const user = await prisma.user.findUnique({
-      where: { username: req.params.username },
+      where: { username: routeParam(req.params.username) },
       select: {
         id: true,
         username: true,
@@ -208,7 +175,6 @@ router.get("/users/:username", requireAuth, async (req: AuthenticatedRequest, re
     res.json(user);
   } catch (error) {
     console.error(error);
-
     res.status(500).json({ error: "Failed to find user" });
   }
 });
@@ -263,9 +229,7 @@ router.patch("/users/me", requireAuth, async (req: AuthenticatedRequest, res) =>
 
     const data: { username?: string; displayName?: string | null } = {};
 
-    if (username !== undefined) {
-      data.username = username.trim().toLowerCase();
-    }
+    if (username !== undefined) data.username = username.trim().toLowerCase();
 
     if (displayName !== undefined) {
       const trimmed = displayName === null ? null : displayName.trim();
@@ -342,7 +306,7 @@ router.delete("/users/me", requireAuth, async (req: AuthenticatedRequest, res) =
       }
     }
 
-    await forceDisconnectUser(user.id);
+    forceDisconnectUser(user.id);
 
     await prisma.$transaction(async (tx) => {
       await tx.message.deleteMany({

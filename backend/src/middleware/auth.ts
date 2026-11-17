@@ -1,11 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-
-const JWT_SECRET = process.env.JWT_SECRET ?? "";
-
-if (!JWT_SECRET) {
-  throw new Error("JWT_SECRET is not set");
-}
+import { verifyAccessToken } from "../utils/jwt.js";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -19,20 +13,14 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     return;
   }
 
-  const token = authorization.slice("Bearer ".length);
+  const userId = verifyAccessToken(authorization.slice("Bearer ".length));
 
-  try {
-    const payload = jwt.verify(token, JWT_SECRET);
-
-    if (typeof payload === "string" || typeof payload.sub !== "string") {
-      res.status(401).json({ error: "Invalid token" });
-      return;
-    }
-
-    req.userId = payload.sub;
-
-    next();
-  } catch {
+  if (!userId) {
     res.status(401).json({ error: "Invalid or expired token" });
+    return;
   }
+
+  req.userId = userId;
+
+  next();
 }

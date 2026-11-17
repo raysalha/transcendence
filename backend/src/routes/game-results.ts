@@ -42,6 +42,7 @@ const gameResultSchema = z.object({
   minigameResults: z.array(minigameResultSchema).max(500).default([]),
 });
 
+// Compare the provided secret with GAME_RESULTS_SECRET.
 function secretMatches(provided: unknown): boolean {
   if (!GAME_RESULTS_SECRET || typeof provided !== "string") return false;
 
@@ -52,12 +53,14 @@ function secretMatches(provided: unknown): boolean {
   return timingSafeEqual(given, expected);
 }
 
+// Convert Unix seconds to a Date, falling back when missing.
 function toDate(unixSeconds: number | undefined, fallback: Date): Date {
   if (unixSeconds === undefined || !Number.isFinite(unixSeconds)) return fallback;
   const date = new Date(Math.round(unixSeconds * 1000));
   return Number.isNaN(date.getTime()) ? fallback : date;
 }
 
+// Accept a finished match from the Godot server.
 router.post("/internal/game-results", async (req, res) => {
   if (!GAME_RESULTS_SECRET) {
     console.error("GAME_RESULTS_SECRET is not configured; rejecting game result");
@@ -83,7 +86,7 @@ router.post("/internal/game-results", async (req, res) => {
   const startedAt = toDate(data.startedAtUnix, endedAt);
 
   const humanPlayers = data.players.filter(
-    (player) => !player.isBot && player.userId.length > 0 && !player.userId.startsWith("BOT_"),
+    (player) => !player.isBot && player.userId.length > 0 && !player.userId.startsWith("BOT_")
   );
 
   if (humanPlayers.length === 0) {
@@ -132,7 +135,7 @@ router.post("/internal/game-results", async (req, res) => {
 
   const validUserIds = new Set(validPlayers.map((player) => player.userId));
   const minigameResults = data.minigameResults.filter(
-    (result) => validUserIds.has(result.userId) && isMinigameId(result.minigameId),
+    (result) => validUserIds.has(result.userId) && isMinigameId(result.minigameId)
   );
 
   try {

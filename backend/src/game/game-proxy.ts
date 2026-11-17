@@ -1,7 +1,8 @@
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { Server } from "node:http";
-import { verifyAccessToken } from "../utils/ws-auth.js";
+import { verifyAccessToken } from "../utils/jwt.js";
 
+// WebSocket frame, buffering, and timeout limits.
 const MAX_FRAME_BYTES = 16 * 1024;
 const MAX_BUFFERED_BYTES = 1024 * 1024;
 const MAX_EARLY_MESSAGES = 32;
@@ -9,12 +10,32 @@ const MAX_MESSAGES_PER_SECOND = 120;
 const AUTH_TIMEOUT_MS = 5000;
 const CONNECT_TIMEOUT_MS = 5000;
 
+// Count attached game sockets per user for presence stats.
 const attachedGameUsers = new Map<string, number>();
+// Track live game sockets per user so account deletion can close them.
+const gameClients = new Map<string, Set<WebSocket>>();
 
+// Count users currently attached to a game.
 export function getInGameUserCount(): number {
   return attachedGameUsers.size;
 }
 
+// Close every proxied game connection for a user (e.g. after account deletion).
+export function disconnectGameUser(userId: string): void {
+  const clients = gameClients.get(userId);
+
+  if (!clients) return;
+
+  for (const client of [...clients]) {
+    try {
+      client.close(1000, "Account deleted");
+    } catch {
+      client.terminate();
+    }
+  }
+}
+
+// Requests a browser is allowed to send through the proxy.
 const CLIENT_REQUESTS = new Set([
   "create_room", "join_room", "get_state", "roll_dice", "move_player",
   "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
@@ -22,6 +43,7 @@ const CLIENT_REQUESTS = new Set([
   "update_bot", "set_character", "leave_room", "start_game", "minigame_input", "ping",
 ]);
 
+// Parse a JSON text frame, rejecting binary and malformed payloads.
 function parseMessage(data: RawData, binary: boolean): Record<string, unknown> | null {
   if (binary) return null; // this is a JSON only club
   try {
@@ -34,7 +56,8 @@ function parseMessage(data: RawData, binary: boolean): Record<string, unknown> |
   }
 }
 
-export function GameServerProxy(server: Server): void {
+// Proxy authenticated browser WebSockets to the Godot game server.
+export function startGameServerProxy(server: Server): void {
   // Socket.IO also handles upgrades on this HTTP server. Only claim our route;
   // a path-filtered WebSocketServer would reject Socket.IO's upgrade with 400.
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
@@ -58,6 +81,7 @@ export function GameServerProxy(server: Server): void {
     let connectTimeout: ReturnType<typeof setTimeout> | undefined;
     const authTimeout = setTimeout(() => socket.close(1008, "Authentication required"), AUTH_TIMEOUT_MS);
 
+    // Decrement the in-game user counter for this socket.
     const releaseGameUser = () => {
       if (!countedInGame || !gameUserId) return;
       const next = (attachedGameUsers.get(gameUserId) ?? 1) - 1;
@@ -66,13 +90,23 @@ export function GameServerProxy(server: Server): void {
       countedInGame = false;
     };
 
-    // Cleans up upstream
+    // Drop this socket from the per-user registry.
+    const releaseGameSocket = () => {
+      if (!gameUserId) return;
+      const sockets = gameClients.get(gameUserId);
+      sockets?.delete(socket);
+      if (sockets && sockets.size === 0) gameClients.delete(gameUserId);
+      gameUserId = null;
+    };
+
+    // Tear down the upstream connection and per-client state.
     const stopUpstream = () => {
       clearTimeout(authTimeout);
       clearTimeout(connectTimeout);
       clearInterval(heartbeat);
       pending.length = 0;
       releaseGameUser();
+      releaseGameSocket();
       if (upstream && upstream.readyState !== WebSocket.CLOSED) upstream.terminate();
     };
 
@@ -115,6 +149,7 @@ export function GameServerProxy(server: Server): void {
     socket.on("close", stopUpstream);
     socket.on("error", stopUpstream);
 
+    // Handle authentication, rate limiting, and request forwarding.
     socket.on("message", (data, binary) => {
       const now = Date.now();
       if (now - rateStartedAt >= 1000) {
@@ -147,6 +182,13 @@ export function GameServerProxy(server: Server): void {
 
         gameUserId = userId;
 
+        let sockets = gameClients.get(userId);
+        if (!sockets) {
+          sockets = new Set();
+          gameClients.set(userId, sockets);
+        }
+        sockets.add(socket);
+
         // Create upstream WebSocket to Godot.
         authenticated = true;
         clearTimeout(authTimeout);
@@ -156,6 +198,7 @@ export function GameServerProxy(server: Server): void {
         });
         connectTimeout = setTimeout(unavailable, CONNECT_TIMEOUT_MS);
 
+        // Attach the authenticated user to the Godot server.
         upstream.on("open", () => {
           if (socket.readyState !== WebSocket.OPEN) {
             upstream?.terminate();
@@ -164,6 +207,7 @@ export function GameServerProxy(server: Server): void {
           upstream?.send(JSON.stringify({ type: "attach", userId }));
         });
 
+        // Forward Godot replies to the browser.
         upstream.on("message", (reply, replyBinary) => {
           if (socket.readyState !== WebSocket.OPEN) return;
           if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {

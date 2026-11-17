@@ -1,11 +1,13 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { friendUserSelect, friendshipWhere } from "../utils/friendships.js";
+import { routeParam } from "../utils/http.js";
 
 const router = Router();
 
 // Search users by username
-router.get("/users/search", requireAuth, async (req, res) => {
+router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const username = String(req.query.username ?? "").trim();
@@ -28,12 +30,7 @@ router.get("/users/search", requireAuth, async (req, res) => {
           mode: "insensitive",
         },
       },
-      select: {
-        id: true,
-        username: true,
-        displayName: true,
-        avatarUrl: true,
-      },
+      select: friendUserSelect,
       take: 20,
     });
 
@@ -45,10 +42,10 @@ router.get("/users/search", requireAuth, async (req, res) => {
 });
 
 // Send a friend request
-router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
+router.post("/friends/requests/:userId", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
-    const receiverId = req.params.userId;
+    const receiverId = routeParam(req.params.userId);
 
     if (!currentUserId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -71,12 +68,7 @@ router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
     }
 
     const existingRequest = await prisma.friendRequest.findFirst({
-      where: {
-        OR: [
-          { senderId: currentUserId, receiverId },
-          { senderId: receiverId, receiverId: currentUserId },
-        ],
-      },
+      where: friendshipWhere(currentUserId, receiverId),
     });
 
     if (existingRequest?.status === "ACCEPTED") {
@@ -131,7 +123,7 @@ router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
 });
 
 // Get incoming friend requests
-router.get("/friends/requests/incoming", requireAuth, async (req, res) => {
+router.get("/friends/requests/incoming", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -147,12 +139,7 @@ router.get("/friends/requests/incoming", requireAuth, async (req, res) => {
       },
       include: {
         sender: {
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarUrl: true,
-          },
+          select: friendUserSelect,
         },
       },
       orderBy: { createdAt: "desc" },
@@ -166,7 +153,7 @@ router.get("/friends/requests/incoming", requireAuth, async (req, res) => {
 });
 
 // Get outgoing friend requests
-router.get("/friends/requests/outgoing", requireAuth, async (req, res) => {
+router.get("/friends/requests/outgoing", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -182,12 +169,7 @@ router.get("/friends/requests/outgoing", requireAuth, async (req, res) => {
       },
       include: {
         receiver: {
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarUrl: true,
-          },
+          select: friendUserSelect,
         },
       },
       orderBy: { createdAt: "desc" },
@@ -201,10 +183,10 @@ router.get("/friends/requests/outgoing", requireAuth, async (req, res) => {
 });
 
 // Accept a friend request
-router.patch("/friends/requests/:requestId/accept", requireAuth, async (req, res) => {
+router.patch("/friends/requests/:requestId/accept", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
-    const requestId = req.params.requestId;
+    const requestId = routeParam(req.params.requestId);
 
     if (!currentUserId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -238,10 +220,10 @@ router.patch("/friends/requests/:requestId/accept", requireAuth, async (req, res
 });
 
 // Decline a friend request
-router.patch("/friends/requests/:requestId/decline", requireAuth, async (req, res) => {
+router.patch("/friends/requests/:requestId/decline", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
-    const requestId = req.params.requestId;
+    const requestId = routeParam(req.params.requestId);
 
     if (!currentUserId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -275,7 +257,7 @@ router.patch("/friends/requests/:requestId/decline", requireAuth, async (req, re
 });
 
 // List accepted friends
-router.get("/friends", requireAuth, async (req, res) => {
+router.get("/friends", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -291,27 +273,17 @@ router.get("/friends", requireAuth, async (req, res) => {
       },
       include: {
         sender: {
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarUrl: true,
-          },
+          select: friendUserSelect,
         },
         receiver: {
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarUrl: true,
-          },
+          select: friendUserSelect,
         },
       },
       orderBy: { updatedAt: "desc" },
     });
 
     const friends = friendships.map((friendship) =>
-      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender,
+      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender
     );
 
     res.json(friends);
@@ -322,10 +294,10 @@ router.get("/friends", requireAuth, async (req, res) => {
 });
 
 // Remove a friend
-router.delete("/friends/:userId", requireAuth, async (req, res) => {
+router.delete("/friends/:userId", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
-    const otherUserId = req.params.userId;
+    const otherUserId = routeParam(req.params.userId);
 
     if (!currentUserId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -338,13 +310,8 @@ router.delete("/friends/:userId", requireAuth, async (req, res) => {
     }
 
     const friendship = await prisma.friendRequest.findFirst({
-      where: {
-        status: "ACCEPTED",
-        OR: [
-          { senderId: currentUserId, receiverId: otherUserId },
-          { senderId: otherUserId, receiverId: currentUserId },
-        ],
-      },
+      where: friendshipWhere(currentUserId, otherUserId, "ACCEPTED"),
+      select: { id: true },
     });
 
     if (!friendship) {

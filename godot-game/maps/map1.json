@@ -22,7 +22,7 @@
     { "id": 15, "x": 2, "y": 6, "type": "blue", "next": [16] },
     { "id": 16, "x": 4, "y": 6, "type": "bank", "next": [17] },
     { "id": 17, "x": 6, "y": 6, "type": "event", "next": [18] },
-    { "id": 18, "x": 8, "y": 6, "type": "blue", "next": [19] }, 
+    { "id": 18, "x": 8, "y": 6, "type": "blue", "next": [19] },
     { "id": 19, "x": 10, "y": 6, "type": "red", "next": [12] },
     { "id": 20, "x": 14, "y": 6, "type": "shop", "next": [23] },
 
