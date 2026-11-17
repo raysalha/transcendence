@@ -4,10 +4,14 @@
 
 [node name="Map1" type="Node2D" unique_id=165902239]
 
-[node name="Background" type="Polygon2D" parent="." unique_id=448514207]
+[node name="Background" type="ColorRect" parent="." unique_id=448514207]
 z_index = -3
+offset_left = -3392.0
+offset_top = -2016.0
+offset_right = 5888.0
+offset_bottom = 4416.0
+mouse_filter = 2
 color = Color(0.2784314, 0.1764706, 0.23529412, 1)
-polygon = PackedVector2Array(-3392, -2016, 5888, -2016, 5888, 4416, -3392, 4416)
 
 [node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=2012619158]
 z_index = -2
