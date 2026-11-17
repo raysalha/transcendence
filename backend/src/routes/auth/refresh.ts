@@ -46,7 +46,7 @@ router.post("/refresh", async (req, res) => {
       return;
     }
 
-    const accessToken = createAccessToken(refreshToken.userId);
+    const accessToken = createAccessToken(refreshToken.userId, user.isGuest);
 
     res.json({
       accessToken,

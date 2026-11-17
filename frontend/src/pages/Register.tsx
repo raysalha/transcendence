@@ -8,7 +8,7 @@ import Button from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { register } from "../api/auth";
+import { createGuest, register } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { validateUsername } from "../lib/validation";
 
@@ -23,6 +23,7 @@ export default function Register() {
   const [username, setUsername] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -49,6 +50,21 @@ export default function Register() {
       setError(error instanceof Error ? error.message : "Something went wrong");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleGuest() {
+    setError("");
+    setGuestLoading(true);
+
+    try {
+      const result = await createGuest();
+      auth.login(result.accessToken, result.sessionId, result.user);
+      navigate("/game");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not start a guest session");
+    } finally {
+      setGuestLoading(false);
     }
   }
 
@@ -117,6 +133,15 @@ export default function Register() {
         </form>
 
         <AuthFooter text="Already have an account?" linkText="Sign in" to="/login" />
+
+        <div className="mt-6 border-t border-line pt-6">
+          <Button variant="secondary" size="lg" fullWidth loading={guestLoading} onClick={() => void handleGuest()}>
+            Play as guest instead
+          </Button>
+          <p className="mt-3 text-center text-xs text-ink-faint">
+            Guests can play local games, join existing rooms, and play solo minigames.
+          </p>
+        </div>
       </Card>
 
       <p className="mt-6 text-center text-xs text-ink-faint">

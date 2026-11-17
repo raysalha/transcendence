@@ -23,10 +23,13 @@ export function createSocketServer(httpServer: HttpServer, cors: SocketServerOpt
     const token = socket.handshake.auth.token;
     if (!token) return next(new Error("Authentication required"));
 
-    const userId = verifyAccessToken(token);
-    if (!userId) return next(new Error("Invalid or expired token"));
+    const identity = verifyAccessToken(token);
+    if (!identity) return next(new Error("Invalid or expired token"));
 
-    socket.data.userId = userId;
+    // Guest accounts are read-only visitors and cannot use chat.
+    if (identity.isGuest) return next(new Error("Guest accounts cannot use chat"));
+
+    socket.data.userId = identity.userId;
     next();
   });
 

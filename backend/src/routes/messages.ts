@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
-import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { friendshipWhere } from "../utils/friendships.js";
 import { routeParam } from "../utils/http.js";
 
 const router = Router();
 
-router.get("/messages/:userId", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/messages/:userId", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const otherUserId = routeParam(req.params.userId);

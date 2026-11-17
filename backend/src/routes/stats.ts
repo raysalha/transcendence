@@ -2,7 +2,7 @@ import { Router } from "express";
 import { ACHIEVEMENTS, achievementCatalog } from "../game/achievements.js";
 import { MINIGAMES, findMinigame } from "../game/minigames.js";
 import { prisma } from "../prisma.js";
-import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -16,11 +16,11 @@ function roundOneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-router.get("/users/:username/stats", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/users/:username/stats", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const username = String(req.params.username);
-    const user = await prisma.user.findUnique({
-      where: { username },
+    const user = await prisma.user.findFirst({
+      where: { username, isGuest: false },
       select: { id: true, username: true, displayName: true },
     });
 
@@ -133,11 +133,11 @@ router.get("/users/:username/stats", requireAuth, async (req: AuthenticatedReque
   }
 });
 
-router.get("/users/:username/history", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/users/:username/history", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const username = String(req.params.username);
-    const user = await prisma.user.findUnique({
-      where: { username },
+    const user = await prisma.user.findFirst({
+      where: { username, isGuest: false },
       select: { id: true, username: true, displayName: true },
     });
 
@@ -212,7 +212,7 @@ router.get("/users/:username/history", requireAuth, async (req: AuthenticatedReq
   }
 });
 
-router.get("/leaderboards/:minigameId", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/leaderboards/:minigameId", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const minigame = findMinigame(String(req.params.minigameId));
 
@@ -242,7 +242,7 @@ router.get("/leaderboards/:minigameId", requireAuth, async (req: AuthenticatedRe
       });
 
       const users = await prisma.user.findMany({
-        where: { id: { in: groups.map((group) => group.userId) } },
+        where: { id: { in: groups.map((group) => group.userId) }, isGuest: false },
         select: { id: true, username: true, displayName: true },
       });
       const usersById = new Map(users.map((user) => [user.id, user]));
@@ -279,7 +279,7 @@ router.get("/leaderboards/:minigameId", requireAuth, async (req: AuthenticatedRe
       });
 
       const users = await prisma.user.findMany({
-        where: { id: { in: groups.map((group) => group.userId) } },
+        where: { id: { in: groups.map((group) => group.userId) }, isGuest: false },
         select: { id: true, username: true, displayName: true },
       });
       const usersById = new Map(users.map((user) => [user.id, user]));

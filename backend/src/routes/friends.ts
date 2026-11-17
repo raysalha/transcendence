@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
-import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { friendUserSelect, friendshipWhere } from "../utils/friendships.js";
 import { routeParam } from "../utils/http.js";
 
 const router = Router();
 
 // Search users by username
-router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/users/search", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const username = String(req.query.username ?? "").trim();
@@ -25,6 +25,7 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res) 
     const users = await prisma.user.findMany({
       where: {
         id: { not: currentUserId },
+        isGuest: false,
         username: {
           contains: username,
           mode: "insensitive",
@@ -42,7 +43,7 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res) 
 });
 
 // Send a friend request
-router.post("/friends/requests/:userId", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/friends/requests/:userId", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const receiverId = routeParam(req.params.userId);
@@ -57,8 +58,8 @@ router.post("/friends/requests/:userId", requireAuth, async (req: AuthenticatedR
       return;
     }
 
-    const receiver = await prisma.user.findUnique({
-      where: { id: receiverId },
+    const receiver = await prisma.user.findFirst({
+      where: { id: receiverId, isGuest: false },
       select: { id: true },
     });
 
@@ -123,7 +124,7 @@ router.post("/friends/requests/:userId", requireAuth, async (req: AuthenticatedR
 });
 
 // Get incoming friend requests
-router.get("/friends/requests/incoming", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/friends/requests/incoming", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -153,7 +154,7 @@ router.get("/friends/requests/incoming", requireAuth, async (req: AuthenticatedR
 });
 
 // Get outgoing friend requests
-router.get("/friends/requests/outgoing", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/friends/requests/outgoing", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -183,7 +184,7 @@ router.get("/friends/requests/outgoing", requireAuth, async (req: AuthenticatedR
 });
 
 // Accept a friend request
-router.patch("/friends/requests/:requestId/accept", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.patch("/friends/requests/:requestId/accept", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const requestId = routeParam(req.params.requestId);
@@ -220,7 +221,7 @@ router.patch("/friends/requests/:requestId/accept", requireAuth, async (req: Aut
 });
 
 // Decline a friend request
-router.patch("/friends/requests/:requestId/decline", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.patch("/friends/requests/:requestId/decline", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const requestId = routeParam(req.params.requestId);
@@ -257,7 +258,7 @@ router.patch("/friends/requests/:requestId/decline", requireAuth, async (req: Au
 });
 
 // List accepted friends
-router.get("/friends", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/friends", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -294,7 +295,7 @@ router.get("/friends", requireAuth, async (req: AuthenticatedRequest, res) => {
 });
 
 // Remove a friend
-router.delete("/friends/:userId", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.delete("/friends/:userId", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const otherUserId = routeParam(req.params.userId);

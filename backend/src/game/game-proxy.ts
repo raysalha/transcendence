@@ -37,10 +37,11 @@ export function disconnectGameUser(userId: string): void {
 
 // Requests a browser is allowed to send through the proxy.
 const CLIENT_REQUESTS = new Set([
-  "create_room", "join_room", "get_state", "roll_dice", "move_player",
-  "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
-  "leave_star", "end_turn", "set_room_settings", "add_bot", "remove_bot",
-  "update_bot", "set_character", "leave_room", "start_game", "minigame_input", "ping",
+  "create_room", "join_room", "get_state", "roll_turn_order", "get_turn_order",
+  "roll_dice", "move_player", "choose_path", "use_item", "buy_item",
+  "leave_shop", "boo_steal", "leave_boo", "buy_star", "leave_star", "end_turn",
+  "set_room_settings", "add_bot", "remove_bot", "update_bot", "set_character",
+  "leave_room", "start_game", "minigame_input", "ping",
 ]);
 
 // Parse a JSON text frame, rejecting binary and malformed payloads.
@@ -174,18 +175,18 @@ export function startGameServerProxy(server: Server): void {
           return;
         }
 
-        const userId = verifyAccessToken(message.token);
-        if (!userId) {
+        const identity = verifyAccessToken(message.token);
+        if (!identity) {
           fail(1008, "Invalid or expired token");
           return;
         }
 
-        gameUserId = userId;
+        gameUserId = identity.userId;
 
-        let sockets = gameClients.get(userId);
+        let sockets = gameClients.get(identity.userId);
         if (!sockets) {
           sockets = new Set();
-          gameClients.set(userId, sockets);
+          gameClients.set(identity.userId, sockets);
         }
         sockets.add(socket);
 
@@ -204,7 +205,11 @@ export function startGameServerProxy(server: Server): void {
             upstream?.terminate();
             return;
           }
-          upstream?.send(JSON.stringify({ type: "attach", userId }));
+          upstream?.send(JSON.stringify({
+            type: "attach",
+            userId: identity.userId,
+            isGuest: identity.isGuest,
+          }));
         });
 
         // Forward Godot replies to the browser.
@@ -220,7 +225,7 @@ export function startGameServerProxy(server: Server): void {
             return;
           }
           if (!attached) {
-            if (packet.type !== "connected" || packet.userId !== userId) {
+            if (packet.type !== "connected" || packet.userId !== identity.userId) {
               unavailable();
               return;
             }

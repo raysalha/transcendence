@@ -15,6 +15,7 @@ model User {
   avatarUrl             String?
   passwordHash          String?
   googleId              String?  @unique
+  isGuest               Boolean  @default(false)
   twoFactorEnabled      Boolean  @default(false)
   twoFactorSecret       String?
   isAdmin               Boolean  @default(false)

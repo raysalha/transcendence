@@ -16,7 +16,8 @@ export function sessionLabel(value: unknown, fallback: string | null = "Web Sess
 export async function createSession(
   res: Response,
   userId: string,
-  label: string | null
+  label: string | null,
+  isGuest = false
 ): Promise<{ accessToken: string; sessionId: string }> {
   const refreshToken = generateRefreshToken();
   const expiresAt = getRefreshExpiration();
@@ -37,7 +38,7 @@ export async function createSession(
   });
 
   return {
-    accessToken: createAccessToken(userId),
+    accessToken: createAccessToken(userId, isGuest),
     sessionId: session.id,
   };
 }

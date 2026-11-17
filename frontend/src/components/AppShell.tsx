@@ -20,16 +20,16 @@ const NAV_ITEMS = [
 
 function NavItems({
   onNavigate,
-  authenticated,
+  hasAccount,
   className,
 }: {
   onNavigate?: () => void;
-  authenticated: boolean;
+  hasAccount: boolean;
   className?: string;
 }) {
   return (
     <nav className={cn("items-center gap-1", className)}>
-      {NAV_ITEMS.filter((item) => !item.requiresAuth || authenticated).map((item) => (
+      {NAV_ITEMS.filter((item) => !item.requiresAuth || hasAccount).map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
@@ -56,6 +56,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const isAuthRoute = AUTH_ROUTES.includes(location.pathname);
+  const isGuest = user?.isGuest === true;
+  const hasAccount = Boolean(user) && !isGuest;
   const userLabel = user ? user.displayName || user.username || user.email : "";
 
   useEffect(() => {
@@ -83,17 +85,22 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
               <Brand />
 
-              <NavItems authenticated={Boolean(user)} className="hidden md:flex" />
+              <NavItems hasAccount={hasAccount} className="hidden md:flex" />
 
               <div className="hidden items-center gap-2 md:flex">
                 {user ? (
                   <>
                     <NavLink
-                      to="/profile"
+                      to={isGuest ? "/game" : "/profile"}
                       className="flex items-center gap-2 rounded-full border border-line bg-surface/70 py-1.5 pl-1.5 pr-3 transition hover:border-brand-500/40 hover:bg-surface-raised"
                     >
                       <Avatar name={userLabel} src={user.avatarUrl} size="sm" />
                       <span className="max-w-[10rem] truncate text-sm text-ink-soft">{userLabel}</span>
+                      {isGuest && (
+                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-muted">
+                          Guest
+                        </span>
+                      )}
                     </NavLink>
 
                     <Button variant="ghost" size="sm" onClick={handleLogout}>
@@ -132,7 +139,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {menuOpen && (
               <div className="border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur-xl md:hidden">
                 <NavItems
-                  authenticated={Boolean(user)}
+                  hasAccount={hasAccount}
                   className="flex flex-col items-stretch"
                   onNavigate={() => setMenuOpen(false)}
                 />
@@ -140,8 +147,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
                   {user ? (
                     <>
-                      <ButtonLink to="/profile" variant="secondary" size="md" fullWidth>
-                        {userLabel}
+                      <ButtonLink
+                        to={isGuest ? "/game" : "/profile"}
+                        variant="secondary"
+                        size="md"
+                        fullWidth
+                      >
+                        {isGuest ? `${userLabel} · Guest` : userLabel}
                       </ButtonLink>
                       <Button variant="ghost" size="md" fullWidth onClick={handleLogout}>
                         Log out

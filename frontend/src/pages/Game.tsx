@@ -15,6 +15,7 @@ declare global {
     __GAME_PLAYER_NAME?: string;
     __GAME_DISPLAY_NAME?: string;
     __GAME_USERNAME?: string;
+    __GAME_IS_GUEST?: boolean;
   }
 }
 
@@ -83,6 +84,7 @@ export default function Game() {
     // The Godot export is served from this origin and reads the token from its
     // parent window. It is never included in the iframe URL or persisted.
     window.__GAME_ACCESS_TOKEN = accessToken;
+    window.__GAME_IS_GUEST = auth.user?.isGuest === true;
     const configuredUrl = import.meta.env.VITE_GAME_SERVER_URL;
     window.__GAME_SERVER_URL =
       configuredUrl || `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:3000`;
@@ -93,8 +95,9 @@ export default function Game() {
       delete window.__GAME_PLAYER_NAME;
       delete window.__GAME_DISPLAY_NAME;
       delete window.__GAME_USERNAME;
+      delete window.__GAME_IS_GUEST;
     };
-  }, [accessToken]);
+  }, [accessToken, auth.user?.isGuest]);
 
   if (sessionError) {
     return (

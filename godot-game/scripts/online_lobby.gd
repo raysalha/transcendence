@@ -26,11 +26,12 @@ var players: Array = []
 var host_user_id := ""
 var _updating_ui := false
 var _by_number := {}
+var _navigating_to_game := false
 
 
 func _ready():
 	NetworkManager.room_state.connect(_on_room_state)
-	NetworkManager.game_starting.connect(_on_game_starting)
+	NetworkManager.turn_order_updated.connect(_on_turn_order_updated)
 	NetworkManager.server_error.connect(_on_server_error)
 	NetworkManager.disconnected.connect(_on_disconnected)
 
@@ -117,6 +118,24 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 	if room_code_label:
 		room_code_label.text = "Room Code: " + str(room_id)
 
+	# The host receives the same room_state as everyone else. Move on game start
+	# here too instead of relying only on turn_order_state, which can arrive before
+	# this scene has been fully entered on one of the clients.
+	if NetworkManager.last_game_started:
+		_start_online_game_scene()
+
+
+func _start_online_game_scene() -> void:
+	if _navigating_to_game or not is_inside_tree():
+		return
+	_navigating_to_game = true
+	get_tree().set_meta("online_mode", true)
+	get_tree().set_meta("map_id", NetworkManager.last_map_id)
+	var next_scene := "res://scenes/turn_order.tscn"
+	if not NetworkManager.last_turn_order_active and not NetworkManager.last_turn_order_complete.is_empty():
+		next_scene = "res://scenes/main.tscn"
+	get_tree().change_scene_to_file.call_deferred(next_scene)
+
 
 func _update_ui():
 	if host_label:
@@ -135,8 +154,8 @@ func _update_ui():
 	for i in range(slots.size()):
 		_render_slot(slots[i], i + 1, by_number.get(i + 1, {}))
 
-	start_button.visible = is_host
-	start_button.disabled = players.size() != 4
+	start_button.visible = is_host and not NetworkManager.last_game_started
+	start_button.disabled = players.size() != 4 or NetworkManager.last_game_started
 
 
 func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -> void:
@@ -176,6 +195,8 @@ func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -
 		tags.append("You")
 	if str(player.get("userId", "")) == host_user_id:
 		tags.append("Host")
+	if bool(player.get("isGuest", false)):
+		tags.append("Guest")
 	if not connected:
 		tags.append("Offline")
 	name_label.text = player_name if tags.is_empty() else "%s (%s)" % [player_name, ", ".join(tags)]
@@ -264,10 +285,8 @@ func _on_leave_pressed():
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
-func _on_game_starting(_rid: String):
-	get_tree().set_meta("online_mode", true)
-	get_tree().set_meta("map_id", NetworkManager.last_map_id)
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+func _on_turn_order_updated(_state: Dictionary):
+	_start_online_game_scene()
 
 
 func _on_server_error(msg: String):
@@ -282,8 +301,8 @@ func _on_disconnected():
 func _exit_tree():
 	if NetworkManager.room_state.is_connected(_on_room_state):
 		NetworkManager.room_state.disconnect(_on_room_state)
-	if NetworkManager.game_starting.is_connected(_on_game_starting):
-		NetworkManager.game_starting.disconnect(_on_game_starting)
+	if NetworkManager.turn_order_updated.is_connected(_on_turn_order_updated):
+		NetworkManager.turn_order_updated.disconnect(_on_turn_order_updated)
 	if NetworkManager.server_error.is_connected(_on_server_error):
 		NetworkManager.server_error.disconnect(_on_server_error)
 	if NetworkManager.disconnected.is_connected(_on_disconnected):

@@ -229,7 +229,7 @@ func set_dice_enabled(enabled: bool):
 
 
 func show_custom_dice_prompt(initial_value: int):
-	custom_dice_value = clampi(initial_value, 1, 6)
+	custom_dice_value = clampi(initial_value, 1, GameProtocol.DICE_MAX)
 	_update_custom_dice_value()
 	$CustomDicePanel.visible = true
 
@@ -449,7 +449,7 @@ func _on_custom_dice_left_button_pressed():
 
 
 func _on_custom_dice_right_button_pressed():
-	custom_dice_value = min(6, custom_dice_value + 1)
+	custom_dice_value = min(GameProtocol.DICE_MAX, custom_dice_value + 1)
 	_update_custom_dice_value()
 
 

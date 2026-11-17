@@ -9,6 +9,7 @@ export const publicUserSelect = {
   avatarUrl: true,
   passwordHash: true,
   googleId: true,
+  isGuest: true,
   isAdmin: true,
   surveyCompleted: true,
 } satisfies Prisma.UserSelect;
@@ -26,6 +27,7 @@ export function toPublicUser(user: PublicUserRecord) {
     avatarUrl: user.avatarUrl,
     hasPassword: user.passwordHash !== null,
     hasGoogle: user.googleId !== null,
+    isGuest: user.isGuest,
     isAdmin: user.isAdmin,
     surveyCompleted: user.surveyCompleted,
   };

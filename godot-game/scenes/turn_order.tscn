@@ -1,0 +1,261 @@
+[gd_scene format=3 uid="uid://c2turnorder01"]
+
+[ext_resource type="Script" path="res://scripts/turn_order.gd" id="1_turn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+content_margin_left = 16.0
+content_margin_top = 18.0
+content_margin_right = 16.0
+content_margin_bottom = 18.0
+bg_color = Color(0.08, 0.115, 0.18, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.34, 0.5, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 8
+
+[node name="TurnOrder" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_turn")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.035, 0.05, 0.09, 1)
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -560.0
+offset_top = -300.0
+offset_right = 560.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Roll for Turn Order"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
+text = "Highest roll goes first. Ties are broken by a bonus roll."
+horizontal_alignment = 1
+
+[node name="Players" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Player1" type="PanelContainer" parent="VBoxContainer/Players"]
+custom_minimum_size = Vector2(250, 360)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Players/Player1"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Player1/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Player 1"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player1/VBox"]
+custom_minimum_size = Vector2(112, 112)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RollLabel" type="Label" parent="VBoxContainer/Players/Player1/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 56
+text = "?"
+horizontal_alignment = 1
+
+[node name="CardStatus" type="Label" parent="VBoxContainer/Players/Player1/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "Waiting…"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBoxContainer/Players/Player1/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RollButton" type="Button" parent="VBoxContainer/Players/Player1/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Roll Dice"
+
+[node name="Player2" type="PanelContainer" parent="VBoxContainer/Players"]
+custom_minimum_size = Vector2(250, 360)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Players/Player2"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Player2/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Player 2"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player2/VBox"]
+custom_minimum_size = Vector2(112, 112)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RollLabel" type="Label" parent="VBoxContainer/Players/Player2/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 56
+text = "?"
+horizontal_alignment = 1
+
+[node name="CardStatus" type="Label" parent="VBoxContainer/Players/Player2/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "Waiting…"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBoxContainer/Players/Player2/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RollButton" type="Button" parent="VBoxContainer/Players/Player2/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Roll Dice"
+
+[node name="Player3" type="PanelContainer" parent="VBoxContainer/Players"]
+custom_minimum_size = Vector2(250, 360)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Players/Player3"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Player3/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Player 3"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player3/VBox"]
+custom_minimum_size = Vector2(112, 112)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RollLabel" type="Label" parent="VBoxContainer/Players/Player3/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 56
+text = "?"
+horizontal_alignment = 1
+
+[node name="CardStatus" type="Label" parent="VBoxContainer/Players/Player3/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "Waiting…"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBoxContainer/Players/Player3/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RollButton" type="Button" parent="VBoxContainer/Players/Player3/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Roll Dice"
+
+[node name="Player4" type="PanelContainer" parent="VBoxContainer/Players"]
+custom_minimum_size = Vector2(250, 360)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Players/Player4"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Player4/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Player 4"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Player4/VBox"]
+custom_minimum_size = Vector2(112, 112)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RollLabel" type="Label" parent="VBoxContainer/Players/Player4/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 56
+text = "?"
+horizontal_alignment = 1
+
+[node name="CardStatus" type="Label" parent="VBoxContainer/Players/Player4/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "Waiting…"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBoxContainer/Players/Player4/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RollButton" type="Button" parent="VBoxContainer/Players/Player4/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Roll Dice"
+
+[node name="StatusLabel" type="Label" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "Roll the dice to decide who goes first."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

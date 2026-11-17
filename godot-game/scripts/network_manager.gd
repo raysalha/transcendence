@@ -7,7 +7,8 @@ signal disconnected
 signal room_created(room_id: String)
 signal room_state(room_id: String, players: Array, host_user_id: String)
 signal left_room
-signal game_starting(room_id: String)
+signal turn_order_updated(state: Dictionary)
+signal turn_order_finished(state: Dictionary)
 signal server_error(message: String)
 
 var is_online := false
@@ -20,6 +21,9 @@ var has_room_state := false
 var last_max_turns := 20
 var last_map_id := MapCatalog.DEFAULT_MAP_ID
 var last_game_started := false
+var last_turn_order_active := false
+var last_turn_order_state: Dictionary = {}
+var last_turn_order_complete: Dictionary = {}
 var _connection_generation := 0
 var _server_url := ""
 var _reconnect_token := ""
@@ -119,6 +123,14 @@ func get_state():
 	_send({"type": "get_state"})
 
 
+func get_turn_order():
+	_send({"type": "get_turn_order"})
+
+
+func roll_turn_order():
+	_send({"type": "roll_turn_order"})
+
+
 func add_bot(bot_difficulty: int = 1, character_id: int = 0):
 	_send({"type": "add_bot", "botDifficulty": bot_difficulty, "characterId": character_id})
 
@@ -192,10 +204,17 @@ func _handle_packet(raw_message: String):
 			var incoming_map := str(message.get("mapId", MapCatalog.DEFAULT_MAP_ID))
 			last_map_id = incoming_map if MapCatalog.has_map(incoming_map) else MapCatalog.DEFAULT_MAP_ID
 			last_game_started = bool(message.get("gameStarted", false))
+			last_turn_order_active = bool(message.get("turnOrderActive", false))
 			room_state.emit(room_id, last_room_players, last_host_user_id)
-		"game_starting":
-			room_id = str(message.get("roomId", ""))
-			game_starting.emit(str(message.get("roomId", "")))
+		"turn_order_state":
+			last_turn_order_active = true
+			last_turn_order_complete = {}
+			last_turn_order_state = message.duplicate(true)
+			turn_order_updated.emit(last_turn_order_state)
+		"turn_order_complete":
+			last_turn_order_active = false
+			last_turn_order_complete = message.duplicate(true)
+			turn_order_finished.emit(last_turn_order_complete)
 		"left_room":
 			room_id = ""
 			last_room_id = ""
@@ -204,5 +223,8 @@ func _handle_packet(raw_message: String):
 			has_room_state = false
 			last_map_id = MapCatalog.DEFAULT_MAP_ID
 			last_game_started = false
+			last_turn_order_active = false
+			last_turn_order_state = {}
+			last_turn_order_complete = {}
 			left_room.emit()
 		"error": server_error.emit(str(message.get("message", "Unknown server error")))

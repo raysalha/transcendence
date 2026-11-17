@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { createGuest } from "../api/auth";
 import { getMyProfile, type ProfileData } from "../api/users";
-import { ButtonLink } from "../components/ui/Button";
+import Alert from "../components/ui/Alert";
+import Button, { ButtonLink } from "../components/ui/Button";
 import { PageContainer } from "../components/ui/Page";
 import { LoadingState } from "../components/ui/States";
 
@@ -119,11 +121,17 @@ function PartyMark() {
 }
 
 export default function Home() {
-  const { accessToken, user, loading } = useAuth();
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const { accessToken, user, loading } = auth;
   const [profile, setProfile] = useState<MyProfile | null>(null);
+  const [guestLoading, setGuestLoading] = useState(false);
+  const [guestError, setGuestError] = useState("");
+
+  const isGuest = user?.isGuest === true;
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || isGuest) {
       setProfile(null);
       return;
     }
@@ -141,7 +149,22 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, isGuest]);
+
+  async function handleGuestPlay() {
+    setGuestError("");
+    setGuestLoading(true);
+
+    try {
+      const result = await createGuest();
+      auth.login(result.accessToken, result.sessionId, result.user);
+      navigate("/game");
+    } catch (error) {
+      setGuestError(error instanceof Error ? error.message : "Could not start a guest session");
+    } finally {
+      setGuestLoading(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -152,7 +175,19 @@ export default function Home() {
   }
 
   const isSignedIn = Boolean(accessToken);
-  const playerName = profile?.displayName || profile?.username || user?.email?.split("@")[0] || "player";
+  const playerName =
+    profile?.displayName || profile?.username || user?.displayName || user?.username || user?.email?.split("@")[0] || "player";
+  const visibleQuickLinks = isGuest
+    ? [
+        {
+          to: "/game",
+          title: "Play",
+          description: "Local matches, join a room, or solo minigames.",
+          icon: "play" as IconKind,
+          accent: "bg-player-blue/15 text-player-blue",
+        },
+      ]
+    : quickLinks;
 
   return (
     <PageContainer>
@@ -172,9 +207,11 @@ export default function Home() {
             </h1>
 
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-muted sm:text-base">
-              {isSignedIn
-                ? "Start a board, invite your friends, and battle through minigames for the most stars. Your next party is one click away."
-                : "42 Party is a board game you can play in your browser. Create an account, join a room, and compete in real time."}
+              {isGuest
+                ? "Play a local match, join an existing online room, or jump into a solo minigame. Guest accounts keep things quick — no sign-up required."
+                : isSignedIn
+                  ? "Start a board, invite your friends, and battle through minigames for the most stars. Your next party is one click away."
+                  : "42 Party is a board game you can play in your browser. Create an account, join a room, and compete in real time."}
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
@@ -183,18 +220,26 @@ export default function Home() {
                   <ButtonLink to="/game" variant="gold" size="lg">
                     Play now →
                   </ButtonLink>
-                  <ButtonLink to="/friends" variant="secondary" size="lg">
-                    Invite friends
-                  </ButtonLink>
-                  {user?.surveyCompleted === false && (
-                    <ButtonLink to="/survey" variant="secondary" size="lg">
-                      Take survey
+                  {isGuest ? (
+                    <ButtonLink to="/register" variant="secondary" size="lg">
+                      Create account
                     </ButtonLink>
-                  )}
-                  {user?.isAdmin && (
-                    <ButtonLink to="/admin/survey" variant="secondary" size="lg">
-                      Survey results
-                    </ButtonLink>
+                  ) : (
+                    <>
+                      <ButtonLink to="/friends" variant="secondary" size="lg">
+                        Invite friends
+                      </ButtonLink>
+                      {user?.surveyCompleted === false && (
+                        <ButtonLink to="/survey" variant="secondary" size="lg">
+                          Take survey
+                        </ButtonLink>
+                      )}
+                      {user?.isAdmin && (
+                        <ButtonLink to="/admin/survey" variant="secondary" size="lg">
+                          Survey results
+                        </ButtonLink>
+                      )}
+                    </>
                   )}
                 </>
               ) : (
@@ -202,20 +247,35 @@ export default function Home() {
                   <ButtonLink to="/register" variant="gold" size="lg">
                     Create account
                   </ButtonLink>
-                  <ButtonLink to="/login" variant="secondary" size="lg">
+                  <Button variant="secondary" size="lg" loading={guestLoading} onClick={() => void handleGuestPlay()}>
+                    Play as guest
+                  </Button>
+                  <ButtonLink to="/login" variant="ghost" size="lg">
                     Sign in
                   </ButtonLink>
                 </>
               )}
             </div>
+
+            {guestError && (
+              <Alert variant="danger" className="mt-4">
+                {guestError}
+              </Alert>
+            )}
+
+            {isGuest && (
+              <p className="mt-4 text-xs text-ink-faint">
+                Guest accounts can join rooms but cannot host them. Social features require a full account.
+              </p>
+            )}
           </div>
 
           <PartyMark />
         </div>
       </section>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {quickLinks.map((link) => (
+      <div className={isGuest ? "mt-6 grid gap-4" : "mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
+        {visibleQuickLinks.map((link) => (
           <QuickLink key={link.to} {...link} />
         ))}
       </div>
@@ -227,18 +287,27 @@ export default function Home() {
             One board. Four players. All the chaos.
           </h2>
           <p className="mt-2 text-sm text-ink-muted">
-            Roll the dice, buy items, collect stars, and survive the minigames. Play locally or host an online room
-            and invite friends from your list.
+            {isGuest
+              ? "Roll the dice, buy items, collect stars, and survive the minigames. Pick a local match, ask a friend for a room code, or tackle a minigame solo."
+              : "Roll the dice, buy items, collect stars, and survive the minigames. Play locally or host an online room and invite friends from your list."}
           </p>
         </div>
 
         <ol className="grid gap-3 text-sm text-ink-soft">
-          {[
-            "Create your account and pick a username.",
-            "Host or join an online room from the Play screen.",
-            "Roll, race, and win minigames to earn stars.",
-            "Climb the board and finish with the most stars.",
-          ].map((step, index) => (
+          {(isGuest
+            ? [
+                "Open the Play screen as a guest.",
+                "Play locally, join a room by code, or pick a solo minigame.",
+                "Roll, race, and win minigames to earn stars.",
+                "Create an account later if you want to host or use social features.",
+              ]
+            : [
+                "Create your account and pick a username.",
+                "Host or join an online room from the Play screen.",
+                "Roll, race, and win minigames to earn stars.",
+                "Climb the board and finish with the most stars.",
+              ]
+          ).map((step, index) => (
             <li key={step} className="flex items-start gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-xs font-bold text-brand-200">
                 {index + 1}

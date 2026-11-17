@@ -51,6 +51,12 @@ export function refresh() {
   return apiFetch("/auth/refresh", { method: "POST" });
 }
 
+export function createGuest() {
+  return apiFetch("/auth/guest", {
+    method: "POST",
+  });
+}
+
 export function logout() {
   return apiFetch("/auth/logout", { method: "POST" });
 }

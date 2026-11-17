@@ -29,6 +29,7 @@ jobs:
           PROD_ENV_FILE: ${{ vars.PROD_ENV_FILE || '/home/ray/Desktop/42/core/transcendence/.env.prod' }}
         run: |
           test -r "$PROD_ENV_FILE"
+          cp "$PROD_ENV_FILE" .env.prod
           make prod
 
       - name: Verify containers

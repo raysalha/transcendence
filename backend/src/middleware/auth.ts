@@ -3,6 +3,7 @@ import { verifyAccessToken } from "../utils/jwt.js";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
+  isGuest?: boolean;
 }
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -13,14 +14,30 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     return;
   }
 
-  const userId = verifyAccessToken(authorization.slice("Bearer ".length));
+  const identity = verifyAccessToken(authorization.slice("Bearer ".length));
 
-  if (!userId) {
+  if (!identity) {
     res.status(401).json({ error: "Invalid or expired token" });
     return;
   }
 
-  req.userId = userId;
+  req.userId = identity.userId;
+  req.isGuest = identity.isGuest;
 
   next();
+}
+
+export function requireAccount(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+) {
+  requireAuth(req, res, () => {
+    if (req.isGuest) {
+      res.status(403).json({ error: "Guest accounts cannot use this feature" });
+      return;
+    }
+
+    next();
+  });
 }

@@ -23,13 +23,16 @@ const REQ_UPDATE_BOT := "update_bot"
 const REQ_SET_CHARACTER := "set_character"
 const REQ_LEAVE_ROOM := "leave_room"
 const REQ_START_GAME := "start_game"
+const REQ_ROLL_TURN_ORDER := "roll_turn_order"
+const REQ_GET_TURN_ORDER := "get_turn_order"
 const REQ_ATTACH := "attach"
 
 # Server -> Client events
 const EVT_CONNECTED := "connected"
 const EVT_ROOM_CREATED := "room_created"
 const EVT_ROOM_STATE := "room_state"
-const EVT_GAME_STARTING := "game_starting"
+const EVT_TURN_ORDER_STATE := "turn_order_state"
+const EVT_TURN_ORDER_COMPLETE := "turn_order_complete"
 const EVT_GAME_STATE := "game_state"
 const EVT_DICE_ROLLED := "dice_rolled"
 const EVT_PLAYER_MOVED := "player_moved"
@@ -56,6 +59,7 @@ const DICE_CURSED_DOUBLE := "CURSED_DOUBLE"
 
 # Game constants
 const PLAYER_COUNT := 4
+const DICE_MAX := 10
 const STAR_COST := 20
 const MUSHROOM_BONUS := 3
 const MAX_ITEMS := 3

@@ -13,6 +13,7 @@ interface User {
   hasGoogle?: boolean;
   isAdmin?: boolean;
   surveyCompleted?: boolean;
+  isGuest?: boolean;
 }
 
 interface AuthContextType {
@@ -28,6 +29,23 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+// Account and guest auth responses carry slightly different flag sets; normalize
+// them so every consumer sees the same shape.
+function normalizeUser(raw: User): User {
+  return {
+    id: raw.id,
+    email: raw.email,
+    displayName: raw.displayName,
+    username: raw.username,
+    avatarUrl: raw.avatarUrl,
+    hasPassword: raw.hasPassword,
+    hasGoogle: raw.hasGoogle,
+    isAdmin: raw.isAdmin ?? false,
+    surveyCompleted: raw.surveyCompleted,
+    isGuest: raw.isGuest ?? false,
+  };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -48,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (result) {
           setAccessToken(result.accessToken);
           setSessionId(result.sessionId);
-          setUser(result.user);
+          setUser(normalizeUser(result.user));
         }
       })
       .catch(() => {
@@ -60,9 +78,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Maintain one shared Socket.IO connection while authenticated.
+  // Maintain one shared Socket.IO connection for full accounts. Guests have no
+  // social features and the server rejects guest chat connections.
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || user?.isGuest) {
       setSocket(null);
       return;
     }
@@ -78,12 +97,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       newSocket.disconnect();
     };
-  }, [accessToken]);
+  }, [accessToken, user?.isGuest]);
 
   const login = useCallback((token: string, newSessionId: string, nextUser: User) => {
     setAccessToken(token);
     setSessionId(newSessionId);
-    setUser(nextUser);
+    setUser(normalizeUser(nextUser));
     localStorage.setItem("hasSession", "true");
     sessionStorage.removeItem("surveyDeferred");
   }, []);

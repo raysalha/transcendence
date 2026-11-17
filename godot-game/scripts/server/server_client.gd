@@ -12,6 +12,7 @@ var id: int
 var peer: WebSocketPeer
 var opened := false
 var user_id := "" # Set exactly once, by the trusted Node gateway.
+var is_guest := false # Guest accounts can join rooms but cannot host.
 var _created_at := Time.get_ticks_msec()
 var _rate_started_at := Time.get_ticks_msec()
 var _message_count := 0

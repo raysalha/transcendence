@@ -5,18 +5,26 @@ const JWT_SECRET = process.env.JWT_SECRET ?? "";
 // Fail fast when the secret is missing.
 if (!JWT_SECRET) throw new Error("JWT_SECRET is not set");
 
-export function createAccessToken(userId: string): string {
-  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "15m" });
+export interface AccessTokenIdentity {
+  userId: string;
+  isGuest: boolean;
 }
 
-// Verify an access token and return its user id, or null when invalid/expired.
-export function verifyAccessToken(token: string): string | null {
+export function createAccessToken(userId: string, isGuest = false): string {
+  return jwt.sign({ sub: userId, isGuest }, JWT_SECRET, { expiresIn: "15m" });
+}
+
+// Verify an access token and return the identity it carries, or null when invalid/expired.
+export function verifyAccessToken(token: string): AccessTokenIdentity | null {
   try {
     const payload = jwt.verify(token, JWT_SECRET);
 
     if (typeof payload === "string" || typeof payload.sub !== "string") return null;
 
-    return payload.sub;
+    return {
+      userId: payload.sub,
+      isGuest: payload.isGuest === true,
+    };
   } catch {
     return null;
   }

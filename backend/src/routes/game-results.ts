@@ -105,7 +105,10 @@ router.post("/internal/game-results", async (req, res) => {
   }
 
   const registeredUsers = await prisma.user.findMany({
-    where: { id: { in: humanPlayers.map((player) => player.userId) } },
+    where: {
+      id: { in: humanPlayers.map((player) => player.userId) },
+      isGuest: false,
+    },
     select: { id: true },
   });
   const registeredIds = new Set(registeredUsers.map((user) => user.id));

@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { prisma } from "../../prisma.js";
-import { AuthenticatedRequest, requireAuth } from "../../middleware/auth.js";
-import { changePasswordSchema } from "../../schemas/auth.js";
 import bcrypt from "bcrypt";
+import { prisma } from "../../prisma.js";
+import { AuthenticatedRequest, requireAccount } from "../../middleware/auth.js";
+import { changePasswordSchema } from "../../schemas/auth.js";
 
 const router = Router();
 
-router.get("/sessions", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/sessions", requireAccount, async (req: AuthenticatedRequest, res) => {
   const sessions = await prisma.refreshToken.findMany({
     where: { userId: req.userId },
     select: {
@@ -21,7 +21,7 @@ router.get("/sessions", requireAuth, async (req: AuthenticatedRequest, res) => {
   res.json(sessions);
 });
 
-router.delete("/sessions/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.delete("/sessions/:id", requireAccount, async (req: AuthenticatedRequest, res) => {
   const result = await prisma.refreshToken.deleteMany({
     where: {
       id: Array.isArray(req.params.id) ? req.params.id[0] : req.params.id,
@@ -37,7 +37,7 @@ router.delete("/sessions/:id", requireAuth, async (req: AuthenticatedRequest, re
   res.sendStatus(204);
 });
 
-router.post("/change-password", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/change-password", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const parsed = changePasswordSchema.safeParse(req.body);
 
@@ -62,7 +62,8 @@ router.post("/change-password", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
-    // Existing password account
+    // Existing password accounts must prove the current password; Google-only
+    // accounts have none and can set an initial password directly.
     if (user.passwordHash) {
       if (typeof currentPassword !== "string") {
         res.status(400).json({ error: "Current password is required" });

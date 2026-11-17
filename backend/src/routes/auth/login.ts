@@ -51,7 +51,12 @@ router.post("/login", async (req, res) => {
       return;
     }
 
-    const { accessToken, sessionId } = await createSession(res, user.id, sessionLabel(req.body.sessionLabel));
+    const { accessToken, sessionId } = await createSession(
+      res,
+      user.id,
+      sessionLabel(req.body.sessionLabel),
+      user.isGuest,
+    );
 
     res.json({ accessToken, user: toPublicUser(user), sessionId });
   } catch (error) {
@@ -113,7 +118,12 @@ router.post("/login/2fa", async (req, res) => {
       return;
     }
 
-    const { accessToken, sessionId } = await createSession(res, user.id, sessionLabel(req.body.sessionLabel, null));
+    const { accessToken, sessionId } = await createSession(
+      res,
+      user.id,
+      sessionLabel(req.body.sessionLabel, null),
+      user.isGuest,
+    );
 
     res.json({ accessToken, user: toPublicUser(user), sessionId });
   } catch (error) {
