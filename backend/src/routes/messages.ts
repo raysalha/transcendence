@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAccount } from "../middleware/auth.js";
 
 const router = Router();
 
-router.get("/messages/:userId", requireAuth, async (req, res) => {
+router.get("/messages/:userId", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
     const otherUserId = req.params.userId;

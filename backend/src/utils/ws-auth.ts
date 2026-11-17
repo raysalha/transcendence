@@ -6,7 +6,12 @@ if (!JWT_SECRET) {
   throw new Error("JWT_SECRET is not set");
 }
 
-export function verifyAccessToken(token: string): string | null {
+export interface AccessTokenIdentity {
+  userId: string;
+  isGuest: boolean;
+}
+
+export function verifyAccessToken(token: string): AccessTokenIdentity | null {
   try {
     const payload = jwt.verify(token, JWT_SECRET);
 
@@ -14,7 +19,10 @@ export function verifyAccessToken(token: string): string | null {
       return null;
     }
 
-    return payload.sub;
+    return {
+      userId: payload.sub,
+      isGuest: payload.isGuest === true,
+    };
   } catch {
     return null;
   }

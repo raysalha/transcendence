@@ -11,6 +11,7 @@ interface User {
   avatarUrl?: string | null;
   hasPassword?: boolean;
   hasGoogle?: boolean;
+  isGuest?: boolean;
 }
 
 interface AuthContextType {
@@ -58,9 +59,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Maintain one shared Socket.IO connection while authenticated.
+  // Maintain one shared Socket.IO connection for full accounts. Guests have no
+  // social features and the server rejects guest chat connections.
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || user?.isGuest) {
       setSocket(null);
       return;
     }
@@ -76,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       newSocket.disconnect();
     };
-  }, [accessToken]);
+  }, [accessToken, user?.isGuest]);
 
   const login = useCallback((token: string, newSessionId: string, nextUser: User) => {
     setAccessToken(token);

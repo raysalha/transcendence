@@ -19,6 +19,7 @@ var room_id := ""
 var players: Array = []
 var host_user_id := ""
 var _updating_ui := false
+var _navigating_to_game := false
 
 const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
 
@@ -90,6 +91,24 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 		room_code_label.text = "Room Code: " + str(room_id)
 	_update_ui()
 
+	# The host receives the same room_state as everyone else. Move on game start
+	# here too instead of relying only on turn_order_state, which can arrive before
+	# this scene has been fully entered on one of the clients.
+	if NetworkManager.last_game_started:
+		_start_online_game_scene()
+
+
+func _start_online_game_scene() -> void:
+	if _navigating_to_game or not is_inside_tree():
+		return
+	_navigating_to_game = true
+	get_tree().set_meta("online_mode", true)
+	get_tree().set_meta("map_id", NetworkManager.last_map_id)
+	var next_scene := "res://scenes/turn_order.tscn"
+	if not NetworkManager.last_turn_order_active and not NetworkManager.last_turn_order_complete.is_empty():
+		next_scene = "res://scenes/main.tscn"
+	get_tree().change_scene_to_file.call_deferred(next_scene)
+
 
 func _update_ui():
 	if host_label:
@@ -107,8 +126,8 @@ func _update_ui():
 	for i in range(slots.size()):
 		_render_slot(slots[i], i + 1, by_number.get(i + 1, {}))
 
-	start_button.visible = is_host
-	start_button.disabled = players.size() < 4
+	start_button.visible = is_host and not NetworkManager.last_game_started
+	start_button.disabled = players.size() < 4 or NetworkManager.last_game_started
 
 
 func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -> void:
@@ -149,10 +168,12 @@ func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -
 	elif not connected:
 		info_label.text = "Disconnected"
 	elif is_me:
-		info_label.text = "You" + (" (Host)" if is_host else "")
+		var guest_tag := " (Guest)" if bool(player.get("isGuest", false)) else ""
+		info_label.text = "You" + guest_tag + (" (Host)" if is_host else "")
 		_add_character_controls(controls, character_id)
 	else:
-		info_label.text = "Human" + (" (Host)" if str(player.get("userId", "")) == host_user_id else "")
+		var kind := "Guest" if bool(player.get("isGuest", false)) else "Human"
+		info_label.text = kind + (" (Host)" if str(player.get("userId", "")) == host_user_id else "")
 
 
 func _add_bot_controls(controls: VBoxContainer, player: Dictionary) -> void:
@@ -223,9 +244,7 @@ func _on_leave_pressed():
 
 
 func _on_turn_order_updated(_state: Dictionary):
-	get_tree().set_meta("online_mode", true)
-	get_tree().set_meta("map_id", NetworkManager.last_map_id)
-	get_tree().change_scene_to_file("res://scenes/turn_order.tscn")
+	_start_online_game_scene()
 
 
 func _on_server_error(msg: String):

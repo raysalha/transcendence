@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAccount } from "../middleware/auth.js";
 
 const router = Router();
 
 // Search users by username
-router.get("/users/search", requireAuth, async (req, res) => {
+router.get("/users/search", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
     const username = String(req.query.username ?? "").trim();
@@ -23,6 +23,7 @@ router.get("/users/search", requireAuth, async (req, res) => {
     const users = await prisma.user.findMany({
       where: {
         id: { not: currentUserId },
+        isGuest: false,
         username: {
           contains: username,
           mode: "insensitive",
@@ -45,7 +46,7 @@ router.get("/users/search", requireAuth, async (req, res) => {
 });
 
 // Send a friend request
-router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
+router.post("/friends/requests/:userId", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
     const receiverId = req.params.userId;
@@ -60,8 +61,8 @@ router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
       return;
     }
 
-    const receiver = await prisma.user.findUnique({
-      where: { id: receiverId },
+    const receiver = await prisma.user.findFirst({
+      where: { id: receiverId, isGuest: false },
       select: { id: true },
     });
 
@@ -131,7 +132,7 @@ router.post("/friends/requests/:userId", requireAuth, async (req, res) => {
 });
 
 // Get incoming friend requests
-router.get("/friends/requests/incoming", requireAuth, async (req, res) => {
+router.get("/friends/requests/incoming", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -166,7 +167,7 @@ router.get("/friends/requests/incoming", requireAuth, async (req, res) => {
 });
 
 // Get outgoing friend requests
-router.get("/friends/requests/outgoing", requireAuth, async (req, res) => {
+router.get("/friends/requests/outgoing", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -201,7 +202,7 @@ router.get("/friends/requests/outgoing", requireAuth, async (req, res) => {
 });
 
 // Accept a friend request
-router.patch("/friends/requests/:requestId/accept", requireAuth, async (req, res) => {
+router.patch("/friends/requests/:requestId/accept", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
     const requestId = req.params.requestId;
@@ -238,7 +239,7 @@ router.patch("/friends/requests/:requestId/accept", requireAuth, async (req, res
 });
 
 // Decline a friend request
-router.patch("/friends/requests/:requestId/decline", requireAuth, async (req, res) => {
+router.patch("/friends/requests/:requestId/decline", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
     const requestId = req.params.requestId;
@@ -275,7 +276,7 @@ router.patch("/friends/requests/:requestId/decline", requireAuth, async (req, re
 });
 
 // List accepted friends
-router.get("/friends", requireAuth, async (req, res) => {
+router.get("/friends", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -322,7 +323,7 @@ router.get("/friends", requireAuth, async (req, res) => {
 });
 
 // Remove a friend
-router.delete("/friends/:userId", requireAuth, async (req, res) => {
+router.delete("/friends/:userId", requireAccount, async (req, res) => {
   try {
     const currentUserId = req.userId;
     const otherUserId = req.params.userId;

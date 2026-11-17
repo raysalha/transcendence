@@ -10,10 +10,11 @@ const AUTH_TIMEOUT_MS = 5000;
 const CONNECT_TIMEOUT_MS = 5000;
 
 const CLIENT_REQUESTS = new Set([
-  "create_room", "join_room", "get_state", "roll_dice", "move_player",
-  "choose_path", "use_item", "buy_item", "leave_shop", "buy_star",
-  "leave_star", "end_turn", "set_room_settings", "add_bot", "remove_bot",
-  "update_bot", "set_character", "leave_room", "start_game", "minigame_input", "ping",
+  "create_room", "join_room", "get_state", "roll_turn_order", "get_turn_order",
+  "roll_dice", "move_player", "choose_path", "use_item", "buy_item",
+  "leave_shop", "boo_steal", "leave_boo", "buy_star", "leave_star", "end_turn",
+  "set_room_settings", "add_bot", "remove_bot", "update_bot", "set_character",
+  "leave_room", "start_game", "minigame_input", "ping",
 ]);
 
 function parseMessage(data: RawData, binary: boolean): Record<string, unknown> | null {
@@ -122,8 +123,8 @@ export function registerGameSocket(server: Server): void {
           return;
         }
 
-        const userId = verifyAccessToken(message.token);
-        if (!userId) {
+        const identity = verifyAccessToken(message.token);
+        if (!identity) {
           fail(1008, "Invalid or expired token");
           return;
         }
@@ -142,7 +143,11 @@ export function registerGameSocket(server: Server): void {
             upstream?.terminate();
             return;
           }
-          upstream?.send(JSON.stringify({ type: "attach", userId }));
+          upstream?.send(JSON.stringify({
+            type: "attach",
+            userId: identity.userId,
+            isGuest: identity.isGuest,
+          }));
         });
 
         upstream.on("message", (reply, replyBinary) => {
@@ -157,7 +162,7 @@ export function registerGameSocket(server: Server): void {
             return;
           }
           if (!attached) {
-            if (packet.type !== "connected" || packet.userId !== userId) {
+            if (packet.type !== "connected" || packet.userId !== identity.userId) {
               unavailable();
               return;
             }

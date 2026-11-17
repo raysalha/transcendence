@@ -50,7 +50,7 @@ app.get("/health", async (_req, res) => {
 });
 
 app.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
-  res.json({ userId: req.userId });
+  res.json({ userId: req.userId, isGuest: req.isGuest === true });
 });
 
 app.use("/auth", authRouter);
@@ -74,6 +74,10 @@ io.use((socket, next) => {
 
     if (typeof payload === "string" || typeof payload.sub !== "string") {
       return next(new Error("Invalid token"));
+    }
+
+    if (payload.isGuest === true) {
+      return next(new Error("Guest accounts cannot use chat"));
     }
 
     socket.data.userId = payload.sub;

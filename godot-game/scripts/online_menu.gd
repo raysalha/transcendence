@@ -3,8 +3,10 @@ extends Control
 @onready var server_url: LineEdit = $VBoxContainer/ServerUrl
 @onready var room_id_input: LineEdit = $VBoxContainer/RoomId
 @onready var status_label: Label = $VBoxContainer/StatusLabel
+@onready var host_button: Button = $VBoxContainer/Buttons/HostButton
 
 var _online_action := ""
+var _is_guest := false
 
 
 func _ready() -> void:
@@ -12,6 +14,11 @@ func _ready() -> void:
 
 	if OS.has_feature("web"):
 		server_url.hide()
+
+	_is_guest = _is_guest_session()
+	if _is_guest:
+		host_button.hide()
+		status_label.text = "Guests can join an existing room. Ask the host for a room code."
 
 	if get_tree().has_meta("online_error"):
 		status_label.text = str(get_tree().get_meta("online_error"))
@@ -35,6 +42,9 @@ func _exit_tree() -> void:
 
 
 func _on_host_button_pressed() -> void:
+	if _is_guest:
+		status_label.text = "Guests can join an existing room. Ask the host for a room code."
+		return
 	_begin_online("create_room")
 
 
@@ -93,6 +103,12 @@ func _resolve_online_player_name() -> String:
 	return str(JavaScriptBridge.eval(
 		"window.parent.__GAME_PLAYER_NAME || window.parent.__GAME_DISPLAY_NAME || window.parent.__GAME_USERNAME || ''"
 	)).strip_edges()
+
+
+func _is_guest_session() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("window.parent.__GAME_IS_GUEST === true"))
 
 
 func _get_embedded_access_token() -> String:

@@ -6,7 +6,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { AVATAR_DIR } from "../config/uploads.js";
 import { prisma } from "../prisma.js";
-import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { avatarUrlFromFilename, deleteLocalAvatar } from "../utils/avatars.js";
 
 const router = Router();
@@ -69,7 +69,7 @@ async function safeUnlink(filePath: string) {
   }
 }
 
-router.post("/users/me/avatar", requireAuth, uploadSingleAvatar, async (req: AuthenticatedRequest, res) => {
+router.post("/users/me/avatar", requireAccount, uploadSingleAvatar, async (req: AuthenticatedRequest, res) => {
   const userId = req.userId;
 
   if (!userId) {
@@ -130,7 +130,7 @@ router.post("/users/me/avatar", requireAuth, uploadSingleAvatar, async (req: Aut
   }
 });
 
-router.delete("/users/me/avatar", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.delete("/users/me/avatar", requireAccount, async (req: AuthenticatedRequest, res) => {
   const userId = req.userId;
 
   if (!userId) {

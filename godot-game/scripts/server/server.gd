@@ -180,6 +180,9 @@ func _handle_message(client: ServerClient, text: String) -> void:
 		return
 
 	if type == "create_room":
+		if client.is_guest:
+			_error(client, "Guest accounts can join rooms but cannot host them")
+			return
 		var room := _room_registry.create_room(client.user_id)
 		if room.has("error"):
 			_error(client, room.error)
@@ -190,7 +193,7 @@ func _handle_message(client: ServerClient, text: String) -> void:
 		return
 	if type == "join_room":
 		var room_id: String = msg.get("roomId", "").strip_edges().to_upper()
-		var result := _room_registry.join_room(room_id, client.user_id, msg.get("playerName", ""), int(msg.get("characterId", 0)))
+		var result := _room_registry.join_room(room_id, client.user_id, msg.get("playerName", ""), int(msg.get("characterId", 0)), client.is_guest)
 		if result.has("error"):
 			_error(client, result.error)
 		else:
@@ -221,8 +224,8 @@ func _handle_message(client: ServerClient, text: String) -> void:
 				return
 			_broadcast_to_room(room.id, _room_registry.get_room_state(room.id))
 		"add_bot", "remove_bot", "update_bot", "set_room_settings", "start_game":
-			if room.hostUserId != client.user_id:
-				_error(client, "Only host can change the room or start the game")
+			if client.is_guest or room.hostUserId != client.user_id:
+				_error(client, "Only the host can change the room or start the game")
 				return
 			if room.gameStarted:
 				_error(client, "Game already started")
@@ -269,12 +272,17 @@ func _attach(client: ServerClient, msg: Dictionary) -> void:
 	if not user_id is String or user_id.is_empty() or user_id.length() > 128 or user_id.begins_with("BOT_"):
 		_error(client, "Invalid userId")
 		return
+	var is_guest: Variant = msg.get("isGuest", false)
+	if not is_guest is bool:
+		_error(client, "Invalid guest flag")
+		return
 
 	var old: ServerClient = _user_to_client.get(user_id)
 	if old != null:
 		old.peer.close(4001, "Connected from another session")
 
 	client.user_id = user_id
+	client.is_guest = is_guest
 	_user_to_client[user_id] = client
 	_disconnected_until.erase(user_id)
 	client.send({"type": "connected", "userId": user_id})

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "../prisma.js";
-import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { requireAccount, requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 import { isUserOnline } from "../presence.js";
 import { deleteAccountSchema, updateProfileSchema } from "../schemas/auth.js";
 import { forceDisconnectUser } from "../utils/cleanup.js";
@@ -26,6 +26,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
         displayName: true,
         avatarUrl: true,
         passwordHash: true,
+        isGuest: true,
         sentFriendRequests: {
           where: { status: "ACCEPTED" },
           select: {
@@ -71,11 +72,14 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
       hasPassword: user.passwordHash !== null,
+      isGuest: user.isGuest,
       isOnline: isUserOnline(user.id),
-      friends: friends.map((friend) => ({
-        ...friend,
-        isOnline: isUserOnline(friend.id),
-      })),
+      friends: user.isGuest
+        ? []
+        : friends.map((friend) => ({
+            ...friend,
+            isOnline: isUserOnline(friend.id),
+          })),
       relationship: {
         isOwnProfile: true,
         areFriends: false,
@@ -89,7 +93,7 @@ router.get("/users/me/profile", requireAuth, async (req: AuthenticatedRequest, r
   }
 });
 
-router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/users/:username/profile", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
     const username = req.params.username;
@@ -99,8 +103,8 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
       return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { username },
+    const user = await prisma.user.findFirst({
+      where: { username, isGuest: false },
       select: {
         id: true,
         username: true,
@@ -188,10 +192,10 @@ router.get("/users/:username/profile", requireAuth, async (req: AuthenticatedReq
   }
 });
 
-router.get("/users/:username", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/users/:username", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
-    const user = await prisma.user.findUnique({
-      where: { username: req.params.username },
+    const user = await prisma.user.findFirst({
+      where: { username: req.params.username, isGuest: false },
       select: {
         id: true,
         username: true,
@@ -213,7 +217,7 @@ router.get("/users/:username", requireAuth, async (req: AuthenticatedRequest, re
   }
 });
 
-router.patch("/users/me", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.patch("/users/me", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 
@@ -290,7 +294,7 @@ router.patch("/users/me", requireAuth, async (req: AuthenticatedRequest, res) =>
   }
 });
 
-router.delete("/users/me", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.delete("/users/me", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const currentUserId = req.userId;
 

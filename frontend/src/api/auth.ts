@@ -26,6 +26,12 @@ export async function login(data: LoginRequest) {
   });
 }
 
+export async function createGuest() {
+  return apiFetch("/auth/guest", {
+    method: "POST",
+  });
+}
+
 export async function refresh() {
   return await apiFetch("/auth/refresh", {
     method: "POST",

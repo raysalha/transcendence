@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "../../prisma.js";
-import { AuthenticatedRequest, requireAuth } from "../../middleware/auth.js";
+import { AuthenticatedRequest, requireAccount } from "../../middleware/auth.js";
 import { verify, generateSecret, generateURI } from "otplib";
 import QRCode from "qrcode";
 
@@ -9,7 +9,7 @@ const APP_NAME = "42 Party";
 
 const router = Router();
 
-router.post("/2fa/isenabled", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/2fa/isenabled", requireAccount, async (req: AuthenticatedRequest, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.userId },
     select: {
@@ -25,7 +25,7 @@ router.post("/2fa/isenabled", requireAuth, async (req: AuthenticatedRequest, res
   res.json({ isEnabled: user.twoFactorEnabled });
 });
 
-router.post("/2fa/disable", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/2fa/disable", requireAccount, async (req: AuthenticatedRequest, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.userId },
     select: {
@@ -75,7 +75,7 @@ router.post("/2fa/disable", requireAuth, async (req: AuthenticatedRequest, res) 
   res.json({ success: true });
 });
 
-router.post("/2fa/setup", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/2fa/setup", requireAccount, async (req: AuthenticatedRequest, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.userId },
     select: {
@@ -109,7 +109,7 @@ router.post("/2fa/setup", requireAuth, async (req: AuthenticatedRequest, res) =>
   res.json({ secret, qrCode });
 });
 
-router.post("/2fa/verify", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/2fa/verify", requireAccount, async (req: AuthenticatedRequest, res) => {
   const { token, secret } = req.body;
 
   const result = await verify({

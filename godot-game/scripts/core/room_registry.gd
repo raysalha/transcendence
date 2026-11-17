@@ -24,7 +24,7 @@ func get_room(room_id: String) -> Dictionary:
 	return rooms.get(room_id, {})
 
 
-func join_room(room_id: String, user_id: String, player_name: String, character_id: int) -> Dictionary:
+func join_room(room_id: String, user_id: String, player_name: String, character_id: int, is_guest: bool = false) -> Dictionary:
 	if not rooms.has(room_id):
 		return {"error": "Room not found"}
 
@@ -48,7 +48,7 @@ func join_room(room_id: String, user_id: String, player_name: String, character_
 	room.players.append({
 		"userId": user_id, "playerName": player_name,
 		"characterId": clampi(character_id, 1, 4), "playerNumber": player_num,
-		"isBot": false, "connected": true,
+		"isBot": false, "isGuest": is_guest, "connected": true,
 	})
 	room_updated.emit(room_id)
 	return room
@@ -226,7 +226,16 @@ func leave_room(room_id: String, user_id: String) -> Dictionary:
 		return {"deleted": true}
 
 	if room.hostUserId == user_id:
-		room.hostUserId = room.players[0].userId
+		var next_host := ""
+		for player in room.players:
+			if not bool(player.get("isGuest", false)):
+				next_host = str(player.userId)
+				break
+		if next_host.is_empty() and not room.gameStarted:
+			# Guests cannot host, so a lobby with only guests cannot continue.
+			rooms.erase(room_id)
+			return {"deleted": true}
+		room.hostUserId = next_host
 	if room.gameStarted:
 		# Active sessions keep their original seats. Reindexing would let the next
 		# human submit requests on behalf of the departed player's character.

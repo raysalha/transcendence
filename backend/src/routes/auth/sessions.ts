@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { prisma } from "../../prisma.js";
-import { AuthenticatedRequest, requireAuth } from "../../middleware/auth.js";
+import { AuthenticatedRequest, requireAccount } from "../../middleware/auth.js";
 import { changePasswordSchema } from "../../schemas/auth.js";
 import bcrypt from "bcrypt";
 
 const router = Router();
 
-router.get("/sessions", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/sessions", requireAccount, async (req: AuthenticatedRequest, res) => {
   const sessions = await prisma.refreshToken.findMany({
     where: { userId: req.userId },
     select: {
@@ -23,7 +23,7 @@ router.get("/sessions", requireAuth, async (req: AuthenticatedRequest, res) => {
 
 router.delete(
   "/sessions/:id",
-  requireAuth,
+  requireAccount,
   async (req: AuthenticatedRequest, res) => {
     const result = await prisma.refreshToken.deleteMany({
       where: {
@@ -43,7 +43,7 @@ router.delete(
 
 router.post(
   "/change-password",
-  requireAuth,
+  requireAccount,
   async (req: AuthenticatedRequest, res) => {
     try {
       const parsed = changePasswordSchema.safeParse(req.body);

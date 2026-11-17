@@ -9,6 +9,7 @@ if (!JWT_SECRET) {
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
+  isGuest?: boolean;
 }
 
 export function requireAuth(
@@ -34,9 +35,25 @@ export function requireAuth(
     }
 
     req.userId = payload.sub;
+    req.isGuest = payload.isGuest === true;
 
     next();
   } catch {
     res.status(401).json({ error: "Invalid or expired token" });
   }
+}
+
+export function requireAccount(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+) {
+  requireAuth(req, res, () => {
+    if (req.isGuest) {
+      res.status(403).json({ error: "Guest accounts cannot use this feature" });
+      return;
+    }
+
+    next();
+  });
 }

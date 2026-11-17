@@ -56,7 +56,7 @@ router.post("/login", async (req, res) => {
       return;
     }
 
-    const accessToken = createAccessToken(user.id);
+    const accessToken = createAccessToken(user.id, user.isGuest);
     const refreshToken = generateRefreshToken();
     const refreshHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshExpiration();
@@ -93,6 +93,7 @@ router.post("/login", async (req, res) => {
         avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
+        isGuest: user.isGuest,
       },
       sessionId: token_data.id,
     });
@@ -160,7 +161,7 @@ router.post("/login/2fa", async (req, res) => {
       return;
     }
 
-    const accessToken = createAccessToken(user.id);
+    const accessToken = createAccessToken(user.id, user.isGuest);
     const refreshToken = generateRefreshToken();
     const refreshHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshExpiration();
@@ -196,6 +197,7 @@ router.post("/login/2fa", async (req, res) => {
         avatarUrl: user.avatarUrl,
         hasPassword: user.passwordHash !== null,
         hasGoogle: user.googleId !== null,
+        isGuest: user.isGuest,
       },
       sessionId: token_data.id,
     });

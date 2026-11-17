@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
-import RequireAuth from "./components/RequireAuth";
+import RequireAccount from "./components/RequireAccount";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
@@ -25,19 +25,19 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/game" element={<Game />} />
-          <Route path="/leaderboards" element={<Leaderboard />} />
+          <Route path="/leaderboards" element={<RequireAccount><Leaderboard /></RequireAccount>} />
           <Route path="/login" element={<Login />} />
           <Route path="/login/2fa" element={<Login2FA />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
-          <Route path="/settings/2fa" element={<RequireAuth><Setup2FA /></RequireAuth>} />
-          <Route path="/settings/password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
-          <Route path="/settings/sessions" element={<RequireAuth><Sessions /></RequireAuth>} />
+          <Route path="/settings" element={<RequireAccount><Settings /></RequireAccount>} />
+          <Route path="/settings/2fa" element={<RequireAccount><Setup2FA /></RequireAccount>} />
+          <Route path="/settings/password" element={<RequireAccount><ChangePassword /></RequireAccount>} />
+          <Route path="/settings/sessions" element={<RequireAccount><Sessions /></RequireAccount>} />
           <Route path="/oauth/success" element={<OAuthSuccess />} />
-          <Route path="/chat" element={<Chat />} />
-          <Route path="/friends" element={<Friends />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/profile/:username" element={<Profile />} />
+          <Route path="/chat" element={<RequireAccount><Chat /></RequireAccount>} />
+          <Route path="/friends" element={<RequireAccount><Friends /></RequireAccount>} />
+          <Route path="/profile" element={<RequireAccount><Profile /></RequireAccount>} />
+          <Route path="/profile/:username" element={<RequireAccount><Profile /></RequireAccount>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AppShell>

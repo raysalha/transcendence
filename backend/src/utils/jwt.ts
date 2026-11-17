@@ -6,8 +6,8 @@ if (!JWT_SECRET) {
   throw new Error("JWT_SECRET is not set");
 }
 
-export function createAccessToken(userId: string): string {
-  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "15m" });
+export function createAccessToken(userId: string, isGuest = false): string {
+  return jwt.sign({ sub: userId, isGuest }, JWT_SECRET, { expiresIn: "15m" });
 }
 
 export function getRefreshExpiration() {
