@@ -103,13 +103,7 @@ static func _apply_bank_pass(session, player: PlayerState) -> String:
 
 
 static func request_buy_star(session, player_number: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ENCOUNTER:
-		return
-	if session.pending_encounter.get("kind") != "star":
+	if not session.can_request(player_number, session.Phase.AWAITING_ENCOUNTER, "star"):
 		return
 
 	var player = session.get_current_player()
@@ -128,13 +122,7 @@ static func request_buy_star(session, player_number: int) -> void:
 
 
 static func request_leave_star(session, player_number: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ENCOUNTER:
-		return
-	if session.pending_encounter.get("kind") != "star":
+	if not session.can_request(player_number, session.Phase.AWAITING_ENCOUNTER, "star"):
 		return
 
 	var player = session.get_current_player()
@@ -146,13 +134,7 @@ static func request_leave_star(session, player_number: int) -> void:
 
 
 static func request_buy_item(session, player_number: int, item_name: String) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ENCOUNTER:
-		return
-	if session.pending_encounter.get("kind") != "shop":
+	if not session.can_request(player_number, session.Phase.AWAITING_ENCOUNTER, "shop"):
 		return
 
 	var player = session.get_current_player()
@@ -183,13 +165,7 @@ static func request_buy_item(session, player_number: int, item_name: String) -> 
 
 
 static func request_leave_shop(session, player_number: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ENCOUNTER:
-		return
-	if session.pending_encounter.get("kind") != "shop":
+	if not session.can_request(player_number, session.Phase.AWAITING_ENCOUNTER, "shop"):
 		return
 
 	var player = session.get_current_player()
@@ -200,13 +176,7 @@ static func request_leave_shop(session, player_number: int) -> void:
 
 
 static func request_boo_steal(session, player_number: int, action: String, target_player: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ENCOUNTER:
-		return
-	if session.pending_encounter.get("kind") != "boo":
+	if not session.can_request(player_number, session.Phase.AWAITING_ENCOUNTER, "boo"):
 		return
 
 	var player = session.get_current_player()
@@ -257,13 +227,7 @@ static func request_boo_steal(session, player_number: int, action: String, targe
 
 
 static func request_leave_boo(session, player_number: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ENCOUNTER:
-		return
-	if session.pending_encounter.get("kind") != "boo":
+	if not session.can_request(player_number, session.Phase.AWAITING_ENCOUNTER, "boo"):
 		return
 
 	var player = session.get_current_player()

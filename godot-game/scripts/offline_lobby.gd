@@ -50,6 +50,8 @@ func _ready():
 		player_options[i].select(1)
 
 	for i in range(4):
+		character_options[i].item_selected.connect(_on_character_selected.bind(i))
+		player_options[i].item_selected.connect(_on_player_type_selected.bind(i))
 		character_options[i].select(i)
 		difficulty_options[i].select(1)
 		_update_difficulty_control(i)
@@ -106,36 +108,12 @@ func _update_character_preview(player_index: int):
 	)
 
 
-func _on_character_selected_1(_index: int):
-	_update_character_preview(0)
+func _on_character_selected(_index: int, player_index: int):
+	_update_character_preview(player_index)
 
 
-func _on_character_selected_2(_index: int):
-	_update_character_preview(1)
-
-
-func _on_character_selected_3(_index: int):
-	_update_character_preview(2)
-
-
-func _on_character_selected_4(_index: int):
-	_update_character_preview(3)
-
-
-func _on_player_type_selected_1(_index: int):
-	_update_difficulty_control(0)
-
-
-func _on_player_type_selected_2(_index: int):
-	_update_difficulty_control(1)
-
-
-func _on_player_type_selected_3(_index: int):
-	_update_difficulty_control(2)
-
-
-func _on_player_type_selected_4(_index: int):
-	_update_difficulty_control(3)
+func _on_player_type_selected(_index: int, player_index: int):
+	_update_difficulty_control(player_index)
 
 
 func _on_turns_option_item_selected(index: int) -> void:

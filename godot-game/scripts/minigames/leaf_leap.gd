@@ -1,11 +1,6 @@
-extends Node2D
-
-signal input_requested(player_number: int, input: Dictionary)
+extends MinigameView
 
 const Layout = preload("res://scripts/core/minigames/leaf_leap_layout.gd")
-const PLAYER_SCENE = preload("res://scenes/player.tscn")
-
-const COLORS := [Color.YELLOW, Color.RED, Color.DODGER_BLUE, Color.GREEN]
 
 const SCREEN_WIDTH := 1152.0
 const SCREEN_HEIGHT := 648.0
@@ -29,29 +24,14 @@ const LEAF_CURRENT := Color(0.45, 0.92, 0.38)
 	$UI/Lane4 as Label,
 ]
 
-var board_players: Array = []
-var local_player_number := 0
-var state: Dictionary = {}
-
 var _display_heights: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _display_sides: Array[float] = [1.0, 1.0, 1.0, 1.0]
 var _last_jump_count: Array[int] = [0, 0, 0, 0]
 var _display_ready := false
-var _player_nodes: Array[Node2D] = []
-
-
-func configure_players(players_from_board: Array, online_player_number: int = 0) -> void:
-	board_players = players_from_board
-	local_player_number = online_player_number
 
 
 func _ready() -> void:
-	$Players.z_index = 2
-	ControlHints.for_minigame(self, board_players, local_player_number, "jump")
-	var camera := get_node_or_null("Camera2D") as Camera2D
-	if camera != null:
-		camera.position = Vector2(576, 324)
-		camera.make_current()
+	_init_minigame_view("jump")
 
 
 func _process(delta: float) -> void:
@@ -152,45 +132,6 @@ func _sync_player_nodes(entries: Array) -> void:
 		elif sprite.animation != "idle":
 			sprite.play("idle")
 		sprite.flip_h = _display_sides[i] > 0.0
-
-
-func _ensure_player_nodes() -> void:
-	var entries: Array = state.get("players", [])
-	while _player_nodes.size() < entries.size():
-		var index := _player_nodes.size()
-		var p: Dictionary = entries[index]
-		var player_node = PLAYER_SCENE.instantiate()
-		player_node.player_number = int(p.get("player_number", index + 1))
-		player_node.character_id = _character_id_for(index, p)
-		player_node.player_name = ""
-		player_node.player_color = COLORS[index % COLORS.size()]
-		player_node.is_bot = bool(p.get("isBot", false))
-		$Players.add_child(player_node)
-		player_node.setup()
-		player_node.z_index = 1
-		_player_nodes.append(player_node)
-
-	for i in range(entries.size()):
-		var character_id := _character_id_for(i, entries[i])
-		if _player_nodes[i].character_id != character_id:
-			_player_nodes[i].character_id = character_id
-			_player_nodes[i].setup()
-
-
-func _character_id_for(index: int, entry: Dictionary) -> int:
-	if entry.has("characterId"):
-		return clampi(int(entry["characterId"]), 1, 4)
-	if index < board_players.size():
-		return clampi(int(board_players[index].character_id), 1, 4)
-	return clampi(index + 1, 1, 4)
-
-
-func _controls_player(player_number: int) -> bool:
-	if local_player_number != 0:
-		return local_player_number == player_number
-	if player_number < 1 or player_number > board_players.size():
-		return false
-	return not board_players[player_number - 1].is_bot
 
 
 func _update_ui() -> void:

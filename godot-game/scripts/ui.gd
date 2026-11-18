@@ -67,10 +67,6 @@ func _on_restart_button_pressed() -> void:
 	restart_pressed.emit()
 
 
-func set_dice_result(result: int):
-	show_dice_roll("ROLL", [result], result)
-
-
 func show_dice_roll(kind: String, parts: Array, total: int):
 	var detail = ""
 	var is_double := kind == "DOUBLE" or kind == "CURSED DOUBLE"
@@ -218,10 +214,6 @@ func show_game_over(players: Array):
 	MinigameUI.show_results_panel($GameOverPanel, $GameOverPanel/ResultsLabel, "Game Over!", results)
 	$GameOverPanel/ResultsLabel.offset_bottom = -144.0
 	$GameOverPanel/RestartButton.grab_focus()
-
-
-func hide_game_over():
-	$GameOverPanel.visible = false
 
 
 func set_dice_enabled(enabled: bool):

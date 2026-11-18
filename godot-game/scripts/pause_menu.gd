@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-signal resume_requested
 signal exit_requested
 
 @onready var _resume_button: Button = $Backdrop/CenterContainer/Panel/Margin/VBoxContainer/ResumeButton
@@ -36,7 +35,6 @@ func is_open() -> bool:
 
 func _on_resume_button_pressed() -> void:
 	close()
-	resume_requested.emit()
 
 
 func _on_exit_button_pressed() -> void:

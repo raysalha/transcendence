@@ -515,7 +515,7 @@ alignment = 0
 layout_mode = 2
 theme_override_constants/icon_max_width = 30
 text = "Move Star - 5 Coins
-(move Star to a random spot)"
+(move star)"
 icon = ExtResource("3_yev5y")
 alignment = 0
 

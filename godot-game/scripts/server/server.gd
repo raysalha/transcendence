@@ -546,6 +546,7 @@ func _get_player_number(room: Dictionary, user_id: String) -> int:
 	return 0
 
 
+# Rejects malformed optional fields by type, range and length.
 func _valid_fields(msg: Dictionary) -> bool:
 	for field in ["playerName", "roomId", "botUserId", "itemName", "mode", "mapId"]:
 		if msg.has(field) and (not msg[field] is String or msg[field].length() > 128):

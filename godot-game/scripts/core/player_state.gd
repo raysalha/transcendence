@@ -22,22 +22,6 @@ var pending_dice_mode: String = ""
 const MAX_ITEMS := 3
 
 
-func copy_from_node(player) -> void:
-	player_name = player.player_name
-	character_id = player.character_id
-	is_bot = player.is_bot
-	bot_difficulty = player.bot_difficulty
-	space_id = player.space_id
-	coins = player.coins
-	stars = player.stars
-	items.clear()
-	for item in player.items:
-		items.append(str(item))
-	cursed_dice_next_roll = player.cursed_dice_next_roll
-	item_used_this_turn = player.item_used_this_roll if player.has_method("get") and "item_used_this_roll" in player else false
-	pending_dice_mode = player.pending_dice_mode if "pending_dice_mode" in player else ""
-
-
 func to_dict() -> Dictionary:
 	return {
 		"userId": user_id,

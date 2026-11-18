@@ -189,6 +189,7 @@ func clear_paths() -> void:
 	_arrows.clear()
 
 
+# Spreads players that share a space around the tile center.
 func update_player_positions():
 	var players_by_space := {}
 	for player in players:

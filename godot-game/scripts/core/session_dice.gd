@@ -4,11 +4,7 @@ extends RefCounted
 
 
 static func request_roll(session, player_number: int, custom_value: int = -1, _mode: String = "") -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_ROLL:
+	if not session.can_request(player_number, session.Phase.AWAITING_ROLL):
 		return
 
 	var player = session.get_current_player()

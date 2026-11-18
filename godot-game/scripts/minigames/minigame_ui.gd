@@ -32,15 +32,6 @@ static func show_results_panel(backdrop: ColorRect, label: Label, game_title: St
 	label.text = format_results(game_title, results)
 
 
-static func hide_results(host: Node) -> void:
-	var backdrop := host.get_node_or_null("UI/ResultsBackdrop") as ColorRect
-	if backdrop != null:
-		backdrop.visible = false
-	var label := host.get_node_or_null("UI/WinnerLabel") as Label
-	if label != null:
-		label.visible = false
-
-
 static func format_results(game_title: String, results: Array) -> String:
 	var lines: PackedStringArray = [game_title.to_upper(), ""]
 	var rank := 1

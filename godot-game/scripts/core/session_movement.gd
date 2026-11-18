@@ -4,11 +4,7 @@ extends RefCounted
 
 
 static func request_move(session, player_number: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_MOVE:
+	if not session.can_request(player_number, session.Phase.AWAITING_MOVE):
 		return
 
 	var player = session.get_current_player()
@@ -100,11 +96,7 @@ static func _finish_movement(session, player: PlayerState) -> void:
 
 
 static func request_choose_path(session, player_number: int, space_id: int) -> void:
-	if session.game_over_state or not session.game_started or session.minigame_active:
-		return
-	if session.current_player + 1 != player_number:
-		return
-	if session.phase != session.Phase.AWAITING_PATH_CHOICE:
+	if not session.can_request(player_number, session.Phase.AWAITING_PATH_CHOICE):
 		return
 
 	var player = session.get_current_player()

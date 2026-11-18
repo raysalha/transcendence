@@ -141,9 +141,7 @@ func _roll_bots(token: int) -> void:
 		var player: Dictionary = _players[i]
 		if not player.isBot or player.hasRolled:
 			continue
-		player.roll = _rng.randi_range(1, GameProtocol.DICE_MAX)
-		player.tiebreak = _rng.randi_range(1, TIEBREAK_MAX)
-		player.hasRolled = true
+		_roll_for(player)
 		_render_players()
 		await get_tree().create_timer(0.22).timeout
 	_check_local_complete()
@@ -160,11 +158,21 @@ func _on_roll_pressed(index: int) -> void:
 	var player: Dictionary = _players[index]
 	if player.isBot or player.hasRolled:
 		return
+	_roll_for(player)
+	_render_players()
+	_check_local_complete()
+
+
+func _roll_for(player: Dictionary) -> void:
 	player.roll = _rng.randi_range(1, GameProtocol.DICE_MAX)
 	player.tiebreak = _rng.randi_range(1, TIEBREAK_MAX)
 	player.hasRolled = true
-	_render_players()
-	_check_local_complete()
+
+
+func _rebuild_ranks() -> void:
+	_rank_by_user.clear()
+	for i in range(_players.size()):
+		_rank_by_user[str(_players[i].userId)] = i + 1
 
 
 func _on_online_roll(index: int) -> void:
@@ -200,9 +208,7 @@ func _finish_local_round() -> void:
 		return int(a.playerNumber) < int(b.playerNumber)
 	)
 	_players = ordered
-	_rank_by_user.clear()
-	for i in range(_players.size()):
-		_rank_by_user[str(_players[i].userId)] = i + 1
+	_rebuild_ranks()
 	_render_players()
 	_set_status("Turn order: " + _ordered_names())
 	await get_tree().create_timer(FINAL_DELAY).timeout
@@ -263,9 +269,7 @@ func _on_turn_order_finished(state: Dictionary) -> void:
 	_resolving = true
 	_pending_roll = false
 	_players = _parse_players(state.get("players", []), false)
-	_rank_by_user.clear()
-	for i in range(_players.size()):
-		_rank_by_user[str(_players[i].userId)] = i + 1
+	_rebuild_ranks()
 	_render_players()
 	_set_status("Turn order: " + _ordered_names())
 

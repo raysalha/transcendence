@@ -4,9 +4,7 @@ signal event_received(event: Dictionary)
 signal connected(user_id: String)
 signal connection_failed(message: String)
 signal disconnected
-signal room_created(room_id: String)
 signal room_state(room_id: String, players: Array, host_user_id: String)
-signal left_room
 signal turn_order_updated(state: Dictionary)
 signal turn_order_finished(state: Dictionary)
 signal server_error(message: String)
@@ -193,7 +191,6 @@ func _handle_packet(raw_message: String):
 			connected.emit(user_id)
 		"room_created":
 			room_id = str(message.get("roomId", ""))
-			room_created.emit(room_id)
 		"room_state":
 			room_id = str(message.get("roomId", ""))
 			last_room_id = room_id
@@ -226,5 +223,4 @@ func _handle_packet(raw_message: String):
 			last_turn_order_active = false
 			last_turn_order_state = {}
 			last_turn_order_complete = {}
-			left_room.emit()
 		"error": server_error.emit(str(message.get("message", "Unknown server error")))

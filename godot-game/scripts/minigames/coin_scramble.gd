@@ -1,34 +1,16 @@
-extends Node2D
+extends MinigameView
 
-signal input_requested(player_number: int, input: Dictionary)
-
-const COLORS := [Color.YELLOW, Color.RED, Color.DODGER_BLUE, Color.GREEN]
-const PLAYER_SCENE = preload("res://scenes/player.tscn")
 const INPUT_INTERVAL := 1.0 / 30.0
 const DISPLAY_SMOOTHING := 30.0
 const DISPLAY_SNAP_DISTANCE_SQUARED := 400.0 * 400.0
 const PLAYER_MOVING_THRESHOLD_SQUARED := 1.0
-var board_players: Array = []
-var local_player_number := 0
-var state: Dictionary = {}
 var _input_elapsed := 0.0
 var _display_positions: Array[Vector2] = []
 var _display_ready := false
-var _player_nodes: Array[Node2D] = []
-
-
-func configure_players(players_from_board: Array, online_player_number: int = 0):
-	board_players = players_from_board
-	local_player_number = online_player_number
 
 
 func _ready() -> void:
-	$Players.z_index = 2
-	ControlHints.for_minigame(self, board_players, local_player_number, "move")
-	var camera := get_node_or_null("Camera2D") as Camera2D
-	if camera != null:
-		camera.position = Vector2(576, 324)
-		camera.make_current()
+	_init_minigame_view("move")
 
 
 func _process(delta: float) -> void:
@@ -107,37 +89,8 @@ func _direction(control: int) -> Vector2:
 	return GameInput.direction(control)
 
 
-func _ensure_player_nodes() -> void:
-	var entries: Array = state.get("players", [])
-	while _player_nodes.size() < entries.size():
-		var index := _player_nodes.size()
-		var p: Dictionary = entries[index]
-		var player_node = PLAYER_SCENE.instantiate()
-		player_node.player_number = int(p.get("player_number", index + 1))
-		player_node.character_id = _character_id_for(index, p)
-		player_node.player_name = ""
-		player_node.player_color = COLORS[index % COLORS.size()]
-		player_node.is_bot = bool(p.get("isBot", false))
-		$Players.add_child(player_node)
-		player_node.setup()
-		player_node.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)))
-		player_node.z_index = 1
-		_player_nodes.append(player_node)
-
-	for i in range(entries.size()):
-		var p: Dictionary = entries[i]
-		var character_id := _character_id_for(i, p)
-		if _player_nodes[i].character_id != character_id:
-			_player_nodes[i].character_id = character_id
-			_player_nodes[i].setup()
-
-
-func _character_id_for(index: int, entry: Dictionary) -> int:
-	if entry.has("characterId"):
-		return clampi(int(entry["characterId"]), 1, 4)
-	if index < board_players.size():
-		return clampi(int(board_players[index].character_id), 1, 4)
-	return clampi(index + 1, 1, 4)
+func _place_player_node(player_node: Node2D, _index: int, entry: Dictionary) -> void:
+	player_node.position = Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0)))
 
 
 func apply_state(snapshot: Dictionary) -> void:

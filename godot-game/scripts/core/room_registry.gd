@@ -1,7 +1,5 @@
 class_name RoomRegistry extends RefCounted
 
-signal room_updated(room_id: String)
-
 var rooms: Dictionary = {}
 var _next_bot_id := 1
 
@@ -50,7 +48,6 @@ func join_room(room_id: String, user_id: String, player_name: String, character_
 		"characterId": clampi(character_id, 1, 4), "playerNumber": player_num,
 		"isBot": false, "isGuest": is_guest, "connected": true,
 	})
-	room_updated.emit(room_id)
 	return room
 
 
@@ -59,7 +56,6 @@ func set_connected(room_id: String, user_id: String, connected: bool) -> void:
 	for player in room.get("players", []):
 		if player.userId == user_id:
 			player.connected = connected
-			room_updated.emit(room_id)
 			return
 
 
@@ -83,7 +79,6 @@ func add_bot(room_id: String, difficulty: int = 1, character_id: int = 0) -> Dic
 		"isBot": true, "botDifficulty": clampi(difficulty, 0, 2),
 	})
 	_next_bot_id += 1
-	room_updated.emit(room_id)
 	return room
 
 
@@ -111,7 +106,6 @@ func remove_bot(room_id: String, bot_user_id: String = "") -> Dictionary:
 
 	room.bots.remove_at(index)
 	_reassign_numbers(room)
-	room_updated.emit(room_id)
 	return room
 
 
@@ -131,7 +125,6 @@ func update_bot(room_id: String, bot_user_id: String, difficulty: int = -1, char
 				bot.botDifficulty = clampi(difficulty, 0, 2)
 			if character_id > 0:
 				bot.characterId = clampi(character_id, 1, 4)
-			room_updated.emit(room_id)
 			return room
 	return {"error": "Bot not found"}
 
@@ -146,7 +139,6 @@ func set_player_character(room_id: String, user_id: String, character_id: int) -
 	for player in room.players:
 		if player.userId == user_id:
 			player.characterId = clampi(character_id, 1, 4)
-			room_updated.emit(room_id)
 			return room
 	return {"error": "Player not found"}
 
@@ -167,7 +159,6 @@ func start_game(room_id: String) -> Dictionary:
 			return {"error": "Wait for disconnected players to reconnect or leave"}
 
 	room.gameStarted = true
-	room_updated.emit(room_id)
 	return room
 
 
@@ -202,7 +193,6 @@ func apply_turn_order(room_id: String, ordered_user_ids: Array) -> bool:
 	for i in range(ordered.size()):
 		ordered[i].playerNumber = i + 1
 
-	room_updated.emit(room_id)
 	return true
 
 
@@ -245,7 +235,6 @@ func leave_room(room_id: String, user_id: String) -> Dictionary:
 		room.bots.append(leaving)
 	else:
 		_reassign_numbers(room)
-	room_updated.emit(room_id)
 	return room
 
 

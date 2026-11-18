@@ -281,6 +281,10 @@ func _apply_game_state(event: Dictionary) -> void:
 		board.set_map(state_map_id)
 	get_tree().set_meta("map_id", board.map_id)
 
+	var previous_space_ids: Array = []
+	for game_player in game_manager.players:
+		previous_space_ids.append(game_player.space_id)
+
 	var local_user_id: String = NetworkManager.user_id if online_mode else ""
 	game_manager.apply_state(snapshot, local_user_id)
 	game_manager.update_player_positions()
@@ -293,11 +297,18 @@ func _apply_game_state(event: Dictionary) -> void:
 
 	var player = game_manager.players[game_manager.current_player]
 	ui.set_turn(player.player_number, player.player_name)
-	if _last_turn != game_manager.current_player:
+	var turn_changed: bool = _last_turn != game_manager.current_player
+	var player_changed_space := false
+	if game_manager.current_player < previous_space_ids.size():
+		player_changed_space = player.space_id != int(previous_space_ids[game_manager.current_player])
+	if turn_changed:
 		_last_turn = game_manager.current_player
 		ui.hide_item_menu()
 		ui.hide_custom_dice_prompt()
 		game_manager.waiting_for_custom_dice = false
+
+	# Teleport items (Gold Pipe, Swap Block) move the current player without a walk animation.
+	if turn_changed or player_changed_space:
 		await game_manager.focus_on_player(player)
 
 	_sync_prompts()

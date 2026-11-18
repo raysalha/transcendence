@@ -217,6 +217,7 @@ func get_map_bounds() -> Rect2:
 	return Rect2(min_position, max_position - min_position)
 
 
+# Breadth-first search over the board's next-space links.
 func get_distance(from_space_id: int, to_space_id: int) -> int:
 	if from_space_id == to_space_id:
 		return 0

@@ -32,10 +32,6 @@ func is_open() -> bool:
 	return get_state() == WebSocketPeer.STATE_OPEN
 
 
-func get_close_info() -> String:
-	return "code=%d reason=%s" % [peer.get_close_code(), peer.get_close_reason()]
-
-
 func poll() -> Array[String]:
 	peer.poll()
 

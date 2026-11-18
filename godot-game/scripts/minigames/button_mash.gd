@@ -1,14 +1,9 @@
-extends Node2D
+extends MinigameView
 
 # Client-side view for the server-authoritative ButtonMashSession. Every
 # player mashes at once; each lane has a ten-segment target that loses one
 # block every ten punches. Characters play their attack animation on hits.
 
-signal input_requested(player_number: int, input: Dictionary)
-
-const PLAYER_SCENE = preload("res://scenes/player.tscn")
-
-const COLORS := [Color.YELLOW, Color.RED, Color.DODGER_BLUE, Color.GREEN]
 const SKY_TOP := Color(0.55, 0.8, 0.98)
 const SKY_BOTTOM := Color(0.3, 0.58, 0.85)
 const GRASS := Color(0.33, 0.68, 0.28)
@@ -45,11 +40,6 @@ const DEFAULT_PRESSES_TO_WIN := 100
 	$UI/Player4 as Label,
 ]
 
-var board_players: Array = []
-var local_player_number := 0
-var state: Dictionary = {}
-
-var _player_nodes: Array[Node2D] = []
 var _last_scores: Array[int] = [0, 0, 0, 0]
 var _last_blocks: Array[int] = [DEFAULT_BLOCK_COUNT, DEFAULT_BLOCK_COUNT, DEFAULT_BLOCK_COUNT, DEFAULT_BLOCK_COUNT]
 var _scores_ready := false
@@ -62,22 +52,12 @@ var _prompt_pop := 0.0
 var _clock := 0.0
 
 
-func configure_players(players_from_board: Array, online_player_number: int = 0) -> void:
-	board_players = players_from_board
-	local_player_number = online_player_number
-
-
 func _ready() -> void:
-	$Players.z_index = 2
+	_init_minigame_view("mash")
 	space_key.hide()
 	for label in _player_labels:
 		label.offset_top -= 40
 		label.offset_bottom -= 40
-	ControlHints.for_minigame(self, board_players, local_player_number, "mash")
-	var camera := get_node_or_null("Camera2D") as Camera2D
-	if camera != null:
-		camera.position = Vector2(SCREEN_WIDTH / 2.0, SCREEN_HEIGHT / 2.0)
-		camera.make_current()
 
 	timer_label.text = ""
 	turn_label.text = ""
@@ -139,14 +119,6 @@ func _local_player_indices() -> Array[int]:
 	return indices
 
 
-func _controls_player(player_number: int) -> bool:
-	if local_player_number != 0:
-		return local_player_number == player_number
-	if player_number < 1 or player_number > board_players.size():
-		return false
-	return not board_players[player_number - 1].is_bot
-
-
 func _player_name(player_number: int) -> String:
 	var infos: Array = state.get("players", [])
 	for info in infos:
@@ -157,40 +129,12 @@ func _player_name(player_number: int) -> String:
 	return "Player %d" % player_number
 
 
-func _ensure_player_nodes() -> void:
-	var entries: Array = state.get("players", [])
-	while _player_nodes.size() < entries.size():
-		var index := _player_nodes.size()
-		var entry: Dictionary = entries[index]
-		var player_node = PLAYER_SCENE.instantiate()
-		player_node.player_number = int(entry.get("playerNumber", index + 1))
-		player_node.character_id = _character_id_for(index, entry)
-		player_node.player_name = ""
-		player_node.player_color = COLORS[index % COLORS.size()]
-		player_node.is_bot = bool(entry.get("isBot", false))
-		$Players.add_child(player_node)
-		player_node.setup()
-		player_node.z_index = 1
-		var lane_center := index * LANE_WIDTH + LANE_WIDTH / 2.0
-		player_node.position = Vector2(lane_center + PLAYER_OFFSET_X, GROUND_Y - 24.0 * PLAYER_SCALE)
-		player_node.scale = Vector2(PLAYER_SCALE, PLAYER_SCALE)
-		var sprite: AnimatedSprite2D = player_node.get_node("AnimatedSprite2D")
-		sprite.flip_h = false
-		_player_nodes.append(player_node)
-
-	for i in range(entries.size()):
-		var character_id := _character_id_for(i, entries[i])
-		if _player_nodes[i].character_id != character_id:
-			_player_nodes[i].character_id = character_id
-			_player_nodes[i].setup()
-
-
-func _character_id_for(index: int, entry: Dictionary) -> int:
-	if entry.has("characterId"):
-		return clampi(int(entry["characterId"]), 1, 4)
-	if index < board_players.size():
-		return clampi(int(board_players[index].character_id), 1, 4)
-	return clampi(index + 1, 1, 4)
+func _place_player_node(player_node: Node2D, index: int, _entry: Dictionary) -> void:
+	var lane_center := index * LANE_WIDTH + LANE_WIDTH / 2.0
+	player_node.position = Vector2(lane_center + PLAYER_OFFSET_X, GROUND_Y - 24.0 * PLAYER_SCALE)
+	player_node.scale = Vector2(PLAYER_SCALE, PLAYER_SCALE)
+	var sprite: AnimatedSprite2D = player_node.get_node("AnimatedSprite2D")
+	sprite.flip_h = false
 
 
 func _update_player_motion(delta: float) -> void:

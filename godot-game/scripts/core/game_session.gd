@@ -169,6 +169,20 @@ func get_current_player() -> PlayerState:
 	return null
 
 
+# Shared guard for client requests: active game, matching player and phase,
+# plus an optional expected encounter kind.
+func can_request(player_number: int, required_phase: int, encounter_kind: String = "") -> bool:
+	if game_over_state or not game_started or minigame_active:
+		return false
+	if current_player + 1 != player_number:
+		return false
+	if phase != required_phase:
+		return false
+	if not encounter_kind.is_empty() and str(pending_encounter.get("kind", "")) != encounter_kind:
+		return false
+	return true
+
+
 # Advances bot turns. Safe to call every frame for human turns too
 # it does nothing until a bot owns the turn.
 func tick(delta: float) -> void:
@@ -315,11 +329,7 @@ func request_use_item(player_number: int, item_name: String) -> void:
 
 
 func request_end_turn(player_number: int) -> void:
-	if game_over_state or not game_started or minigame_active:
-		return
-	if current_player + 1 != player_number:
-		return
-	if phase != Phase.AWAITING_END_TURN:
+	if not can_request(player_number, Phase.AWAITING_END_TURN):
 		return
 
 	_end_turn()
@@ -527,18 +537,6 @@ func _finish_game() -> void:
 		result.append(p.to_dict())
 	state_changed.emit()
 	game_over.emit(result)
-
-
-func get_winner() -> Dictionary:
-	if players.is_empty():
-		return {}
-	var winner = players[0]
-	for p in players:
-		if p.stars > winner.stars:
-			winner = p
-		elif p.stars == winner.stars and p.coins > winner.coins:
-			winner = p
-	return winner.to_dict()
 
 
 func to_state_dict() -> Dictionary:
