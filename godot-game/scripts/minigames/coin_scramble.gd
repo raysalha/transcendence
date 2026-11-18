@@ -24,7 +24,7 @@ func _process(delta: float) -> void:
 	_input_elapsed = 0.0
 	for player in board_players:
 		if player.is_bot or (local_player_number != 0 and player.player_number != local_player_number): continue
-		var control_number: int = 1 if local_player_number != 0 else player.player_number
+		var control_number := _slot_for(player.player_number)
 		var direction := _direction(control_number)
 		input_requested.emit(player.player_number, {"x": direction.x, "y": direction.y})
 

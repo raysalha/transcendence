@@ -100,6 +100,10 @@ func apply_state(snapshot: Dictionary, local_user_id: String = "") -> void:
 	game_over_state = bool(state.get("gameOver", false))
 
 
+func input_slot_for(player_number: int) -> int:
+	return GameInput.slot_for_player(player_number, players, online_local_player_number if online_mode else 0)
+
+
 func controls_player(player_number: int) -> bool:
 	if player_number < 1 or player_number > players.size():
 		return false

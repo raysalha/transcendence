@@ -46,7 +46,7 @@ func _input(event: InputEvent) -> void:
 		return
 	for player_number in range(1, 5):
 		if not _controls_player(player_number): continue
-		var slot := GameInput.slot_for(player_number, local_player_number)
+		var slot := _slot_for(player_number)
 		var direction := 0
 		if event is InputEventKey:
 			if GameInput.matches(event, slot, "left"): direction = -1

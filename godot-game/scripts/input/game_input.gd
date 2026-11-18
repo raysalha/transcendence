@@ -55,6 +55,23 @@ func slot_for(player_number: int, online_player_number: int = 0) -> int:
 	return 1 if online_player_number > 0 else clampi(player_number, 1, 4)
 
 
+# Offline humans take keyboard slots in seat order so a lone human keeps WASD
+# after the turn-order roll-off reorders seats. Online local players use slot 1.
+func slot_for_player(player_number: int, players: Array, online_player_number: int = 0) -> int:
+	if online_player_number > 0:
+		return 1
+
+	var slot := 0
+	for i in range(players.size()):
+		if players[i].is_bot:
+			continue
+		slot += 1
+		if i + 1 == player_number:
+			return slot
+
+	return 1
+
+
 func device_for(slot: int) -> int:
 	return devices[clampi(slot - 1, 0, 3)]
 

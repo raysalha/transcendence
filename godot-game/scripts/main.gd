@@ -296,7 +296,7 @@ func _apply_game_state(event: Dictionary) -> void:
 	_update_star_distance()
 
 	var player = game_manager.players[game_manager.current_player]
-	ui.set_turn(player.player_number, player.player_name)
+	ui.set_turn(player.player_number, player.player_name, game_manager.input_slot_for(player.player_number))
 	var turn_changed: bool = _last_turn != game_manager.current_player
 	var player_changed_space := false
 	if game_manager.current_player < previous_space_ids.size():
@@ -486,7 +486,7 @@ func _on_exit_to_main_menu():
 
 
 func input_slot() -> int:
-	return GameInput.slot_for(game_manager.current_player + 1, game_manager.online_local_player_number if online_mode else 0)
+	return game_manager.input_slot_for(game_manager.current_player + 1)
 
 
 func accepts_controller(slot: int) -> bool:

@@ -72,3 +72,7 @@ func _controls_player(player_number: int) -> bool:
 	if player_number < 1 or player_number > board_players.size():
 		return false
 	return not board_players[player_number - 1].is_bot
+
+
+func _slot_for(player_number: int) -> int:
+	return GameInput.slot_for_player(player_number, board_players, local_player_number)

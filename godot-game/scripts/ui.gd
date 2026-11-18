@@ -38,6 +38,7 @@ const ITEM_ICONS := {
 
 var custom_dice_value := 1
 var current_player_number := 1
+var current_input_slot := 1
 var boo_selected_action := ""
 var boo_targets: Array = []
 var boo_coins := 0
@@ -82,8 +83,13 @@ func set_dice_remaining(remaining: int):
 		$DiceResult.text = lines[0] + "\n" + str(remaining)
 
 
-func set_turn(player_number: int, player_name: String):
+func set_turn(player_number: int, player_name: String, slot: int = -1):
 	current_player_number = player_number
+	if slot >= 0:
+		current_input_slot = slot
+	else:
+		var online_mode := bool(get_tree().get_meta("online_mode", false))
+		current_input_slot = GameInput.slot_for(player_number, 1 if online_mode else 0)
 	_update_control_hints()
 	$TurnLabel.text = player_name + "'s Turn"
 
@@ -112,7 +118,7 @@ func update_player(
 	var inventory_row = card.get_node("VBoxContainer/InventoryRow")
 	var rank_label = inventory_row.get_node("RankLabel")
 
-	name_label.text = "● " + player_name
+	name_label.text = player_name
 	name_label.modulate = player_color
 
 	coins_label.text = str(coins)
@@ -487,8 +493,7 @@ func set_use_item_enabled(enabled: bool):
 
 
 func _update_control_hints() -> void:
-	var online_mode := bool(get_tree().get_meta("online_mode", false))
-	var slot := GameInput.slot_for(current_player_number, 1 if online_mode else 0)
+	var slot := current_input_slot
 
 	for entry in [["DiceButton", "roll"], ["UseItemButton", "item"], ["ViewMapButton", "map"]]:
 		var button: Button = $ActionButtons.get_node(entry[0])

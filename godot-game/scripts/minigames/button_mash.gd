@@ -103,7 +103,7 @@ func _input(event: InputEvent) -> void:
 	if GameInput.gameplay_blocked():
 		return
 	for index in _local_player_indices():
-		var slot := GameInput.slot_for(index + 1, local_player_number)
+		var slot := _slot_for(index + 1)
 		if GameInput.matches(event, slot, "primary"):
 			input_requested.emit(index + 1, {"button": "space"})
 			_play_punch(index)

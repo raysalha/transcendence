@@ -76,7 +76,7 @@ static func for_minigame(host: Node, players: Array, local_number: int, kind: St
 		if player.is_bot or (local_number > 0 and player.player_number != local_number):
 			continue
 
-		var slot := GameInput.slot_for(player.player_number, local_number)
+		var slot := GameInput.slot_for_player(player.player_number, players, local_number)
 
 		var actions: Array = []
 		if kind == "move":

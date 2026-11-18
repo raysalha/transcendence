@@ -45,7 +45,7 @@ offset_bottom = 40.0
 
 [node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=1691125892]
 layout_mode = 2
-text = "● PLAYER 1"
+text = "PLAYER 1"
 
 [node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard1/VBoxContainer" unique_id=874211089]
 layout_mode = 2
@@ -123,7 +123,7 @@ offset_bottom = 40.0
 
 [node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=388644465]
 layout_mode = 2
-text = "● PLAYER 2"
+text = "PLAYER 2"
 
 [node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard2/VBoxContainer" unique_id=1417858330]
 layout_mode = 2
@@ -201,7 +201,7 @@ offset_bottom = 40.0
 
 [node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=344360622]
 layout_mode = 2
-text = "● PLAYER 3"
+text = "PLAYER 3"
 
 [node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard3/VBoxContainer" unique_id=974719342]
 layout_mode = 2
@@ -282,7 +282,7 @@ offset_bottom = 40.0
 
 [node name="NameLabel" type="Label" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=9060383]
 layout_mode = 2
-text = "● PLAYER 4"
+text = "PLAYER 4"
 
 [node name="CoinsRow" type="HBoxContainer" parent="PlayersPanel/VBoxContainer/PlayerCard4/VBoxContainer" unique_id=1963699369]
 layout_mode = 2
