@@ -29,6 +29,13 @@ func _ready() -> void:
 	NetworkManager.connection_failed.connect(_on_online_failure)
 	NetworkManager.server_error.connect(_on_online_failure)
 
+	var join_code := _get_invite_join_code()
+	if not join_code.is_empty():
+		room_id_input.text = join_code
+		status_label.text = "Joining room " + join_code + "…"
+		_consume_invite_join_code()
+		call_deferred("_begin_online", "join_room")
+
 
 func _exit_tree() -> void:
 	if NetworkManager.connected.is_connected(_on_online_connected):
@@ -134,3 +141,19 @@ func _get_game_server_url() -> String:
 	if OS.has_feature("web"):
 		return str(JavaScriptBridge.eval("window.parent.__GAME_SERVER_URL || ''"))
 	return server_url.text.strip_edges()
+
+
+func _get_invite_join_code() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var code := str(JavaScriptBridge.eval("window.parent.__GAME_JOIN_ROOM || ''")).strip_edges().to_upper()
+	if code.is_empty():
+		code = str(JavaScriptBridge.eval(
+			"new URLSearchParams(window.location.search).get('join') || ''"
+		)).strip_edges().to_upper()
+	return code
+
+
+func _consume_invite_join_code() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.parent.__GAME_JOIN_ROOM = ''; window.history.replaceState({}, '', window.location.pathname)")

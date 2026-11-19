@@ -90,7 +90,6 @@ static func _finish_movement(session, player: PlayerState) -> void:
 	session.pending_path_choice = {}
 	_emit_movement(session, player, true)
 	if message != "":
-		session._bot_pacing_delay += 1.5
 		session.event_message.emit(message)
 	session.state_changed.emit()
 

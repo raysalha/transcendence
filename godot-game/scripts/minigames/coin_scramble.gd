@@ -4,6 +4,8 @@ const INPUT_INTERVAL := 1.0 / 30.0
 const DISPLAY_SMOOTHING := 30.0
 const DISPLAY_SNAP_DISTANCE_SQUARED := 400.0 * 400.0
 const PLAYER_MOVING_THRESHOLD_SQUARED := 1.0
+const COIN_TEXTURE = preload("res://assets/iconpack/coin.png")
+const COIN_SIZE := Vector2(24, 24)
 var _input_elapsed := 0.0
 var _display_positions: Array[Vector2] = []
 var _display_ready := false
@@ -100,7 +102,10 @@ func apply_state(snapshot: Dictionary) -> void:
 	$UI/TimerLabel.text = "Ready: %d" % ceili(ready) if ready > 0 else "Time: %02d" % ceili(float(state.get("timeLeft", 0)))
 	var entries: Array = state.get("players", [])
 	while $UI/Scoreboard.get_child_count() < entries.size():
-		$UI/Scoreboard.add_child(Label.new())
+		var score_label := Label.new()
+		score_label.add_theme_color_override("font_outline_color", Color(0.04, 0.08, 0.04))
+		score_label.add_theme_constant_override("outline_size", 5)
+		$UI/Scoreboard.add_child(score_label)
 	for i in range(entries.size()):
 		var p: Dictionary = entries[i]
 		var label: Label = $UI/Scoreboard.get_child(i)
@@ -110,10 +115,9 @@ func apply_state(snapshot: Dictionary) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(176, 24, 800, 600), Color(0.15, 0.45, 0.2))
-	draw_rect(Rect2(176, 24, 800, 600), Color.WHITE, false, 8.0)
 	for coin in state.get("coins", []):
-		draw_circle(Vector2(float(coin.x), float(coin.y)), 9, Color.GOLD)
+		var center := Vector2(float(coin.x), float(coin.y))
+		draw_texture_rect(COIN_TEXTURE, Rect2(center - COIN_SIZE / 2.0, COIN_SIZE), false)
 
 
 func show_results(results: Array) -> void:

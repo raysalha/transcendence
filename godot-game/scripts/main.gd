@@ -256,7 +256,7 @@ func _play_event(event: Dictionary) -> void:
 			_show_encounter(player_number, encounter)
 		"event_message":
 			ui.show_event_message(str(event.get("message", "")))
-			await get_tree().create_timer(0.8).timeout
+			await get_tree().create_timer(GameProtocol.EVENT_MESSAGE_DURATION).timeout
 			ui.hide_event_message()
 		"game_over":
 			_close_prompts()
@@ -282,8 +282,11 @@ func _apply_game_state(event: Dictionary) -> void:
 	get_tree().set_meta("map_id", board.map_id)
 
 	var previous_space_ids: Array = []
+	var previous_visual := {"coins": [], "items": []}
 	for game_player in game_manager.players:
 		previous_space_ids.append(game_player.space_id)
+		previous_visual["coins"].append(game_player.coins)
+		previous_visual["items"].append(game_player.items.duplicate())
 
 	var local_user_id: String = NetworkManager.user_id if online_mode else ""
 	game_manager.apply_state(snapshot, local_user_id)
@@ -307,9 +310,15 @@ func _apply_game_state(event: Dictionary) -> void:
 		ui.hide_custom_dice_prompt()
 		game_manager.waiting_for_custom_dice = false
 
+	var feedback_duration := 0.0
+	if not event.get("resync", false):
+		feedback_duration = _play_state_feedback(previous_visual, snapshot)
+
 	# Teleport items (Gold Pipe, Swap Block) move the current player without a walk animation.
 	if turn_changed or player_changed_space:
 		await game_manager.focus_on_player(player)
+	if feedback_duration > 0.0:
+		await get_tree().create_timer(feedback_duration).timeout
 
 	_sync_prompts()
 	if bool(game_manager.state.get("minigameActive", false)):
@@ -319,6 +328,31 @@ func _apply_game_state(event: Dictionary) -> void:
 
 	if game_manager.game_over_state:
 		ui.show_game_over(game_manager.players)
+
+
+# Compare the authoritative snapshot with the last visual state so coins and
+# consumed items get feedback in both offline and online play.
+func _play_state_feedback(previous_visual: Dictionary, snapshot: Dictionary) -> float:
+	var remote_players: Array = snapshot.get("players", [])
+	var previous_coins: Array = previous_visual.get("coins", [])
+	var previous_items: Array = previous_visual.get("items", [])
+	var duration := 0.0
+
+	for i in range(mini(game_manager.players.size(), remote_players.size())):
+		var player = game_manager.players[i]
+		var remote_player: Dictionary = remote_players[i]
+		var before_coins: int = int(previous_coins[i]) if i < previous_coins.size() else int(remote_player.get("coins", 0))
+		var coin_delta := int(remote_player.get("coins", before_coins)) - before_coins
+		if coin_delta != 0:
+			duration = maxf(duration, player.play_coins_changed(coin_delta))
+
+		var old_items: Array = previous_items[i] if i < previous_items.size() else []
+		var new_items: Array = remote_player.get("items", [])
+		for item in old_items:
+			if not new_items.has(item):
+				duration = maxf(duration, player.play_item_used(str(item)))
+
+	return duration
 
 
 func _sync_prompts() -> void:
@@ -489,9 +523,20 @@ func input_slot() -> int:
 	return game_manager.input_slot_for(game_manager.current_player + 1)
 
 
-func accepts_controller(slot: int) -> bool:
+func accepts_controller(slot: int, event: InputEvent = null) -> bool:
 	if game_manager.game_over_state: return true
+	if game_manager.players[game_manager.current_player].is_bot and _is_map_input(event):
+		return true
 	return slot == input_slot() and game_manager.controls_player(game_manager.current_player + 1)
+
+
+func _is_map_input(event: InputEvent) -> bool:
+	if event == null or is_instance_valid(minigame):
+		return false
+	var slot := input_slot()
+	if event is InputEventJoypadButton and game_manager.players[game_manager.current_player].is_bot:
+		slot = GameInput.devices.find(event.device) + 1
+	return slot > 0 and GameInput.matches(event, slot, "map")
 
 
 func _input_panel() -> Control:
@@ -515,6 +560,8 @@ func input_controls() -> Array[Control]:
 			arrows.append(arrow)
 
 	if not arrows.is_empty():
+		# add the map button in the focus scope
+		arrows.append_array(GameInput.collect_controls(ui.get_node("ActionButtons/ViewMapButton")))
 		return arrows
 
 	return GameInput.collect_controls(ui.get_node("ActionButtons"))
@@ -526,7 +573,7 @@ func handle_game_input(event: InputEvent) -> bool:
 
 	var slot := input_slot()
 
-	if GameInput.matches(event, slot, "map"):
+	if _is_map_input(event):
 		_toggle_map_view()
 		return true
 

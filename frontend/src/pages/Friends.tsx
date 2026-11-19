@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
   getFriends, getIncomingFriendRequests, getOutgoingFriendRequests,
   respondToFriendRequest, searchUsers, sendFriendRequest,
   removeFriend as apiRemoveFriend, type FriendRequest, type PublicUser,
 } from "../api/users";
+import { cn } from "../lib/cn";
+import { profilePath } from "../lib/routes";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
@@ -15,6 +18,40 @@ import Input from "../components/ui/Input";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
 import SignInPrompt from "../components/SignInPrompt";
+
+type UserIdentityProps = {
+  user?: PublicUser;
+  fallbackLabel: string;
+  className?: string;
+};
+
+function UserIdentity({ user, fallbackLabel, className }: UserIdentityProps) {
+  const label = user ? user.displayName || user.username : fallbackLabel;
+  const wrapperClass = cn("flex min-w-0 items-center gap-3", className);
+  const identity = (
+    <>
+      <Avatar name={label} src={user?.avatarUrl} size="md" />
+      <div className="min-w-0">
+        <p className="truncate font-medium text-ink">{label}</p>
+        {user?.username && <p className="truncate text-sm text-ink-muted">@{user.username}</p>}
+      </div>
+    </>
+  );
+
+  if (!user?.username) {
+    return <div className={wrapperClass}>{identity}</div>;
+  }
+
+  return (
+    <Link
+      to={profilePath(user.username)}
+      aria-label={`View ${label}'s profile`}
+      className={cn(wrapperClass, "transition hover:opacity-80")}
+    >
+      {identity}
+    </Link>
+  );
+}
 
 export default function Friends() {
   const { accessToken } = useAuth();
@@ -225,13 +262,7 @@ export default function Friends() {
                         key={result.id}
                         className="flex flex-col gap-3 rounded-xl border border-line bg-canvas-soft p-4 sm:flex-row sm:items-center sm:justify-between"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <Avatar name={result.displayName || result.username} src={result.avatarUrl} size="md" />
-                          <div className="min-w-0">
-                            <p className="truncate font-medium text-ink">{result.displayName || result.username}</p>
-                            <p className="truncate text-sm text-ink-muted">@{result.username}</p>
-                          </div>
-                        </div>
+                        <UserIdentity user={result} fallbackLabel={result.username} />
 
                         {status === "Friends" ? (
                           <Badge variant="success" dot>
@@ -288,21 +319,7 @@ export default function Friends() {
                       key={request.id}
                       className="flex flex-col gap-3 rounded-xl border border-line bg-canvas-soft p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar
-                          name={request.sender?.displayName || request.sender?.username || "?"}
-                          src={request.sender?.avatarUrl}
-                          size="md"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-ink">
-                            {request.sender?.displayName || request.sender?.username || request.senderId}
-                          </p>
-                          {request.sender?.username && (
-                            <p className="truncate text-sm text-ink-muted">@{request.sender.username}</p>
-                          )}
-                        </div>
-                      </div>
+                      <UserIdentity user={request.sender} fallbackLabel={request.senderId} />
 
                       <div className="flex gap-2">
                         <Button variant="success" size="sm" onClick={() => void respondToRequest(request.id, "accept")}>
@@ -338,19 +355,11 @@ export default function Friends() {
                       key={request.id}
                       className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-4"
                     >
-                      <Avatar
-                        name={request.receiver?.displayName || request.receiver?.username || "?"}
-                        src={request.receiver?.avatarUrl}
-                        size="md"
+                      <UserIdentity
+                        user={request.receiver}
+                        fallbackLabel={request.receiverId}
+                        className="flex-1"
                       />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-ink">
-                          {request.receiver?.displayName || request.receiver?.username || request.receiverId}
-                        </p>
-                        {request.receiver?.username && (
-                          <p className="truncate text-sm text-ink-muted">@{request.receiver.username}</p>
-                        )}
-                      </div>
                       <Badge variant="warning">Pending</Badge>
                     </div>
                   ))}
@@ -382,14 +391,7 @@ export default function Friends() {
                 <div className="mt-5 space-y-3">
                   {friends.map((friend) => (
                     <div key={friend.id} className="rounded-xl border border-line bg-canvas-soft p-4">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="md" />
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium text-ink">{friend.displayName || friend.username}</p>
-                          <p className="truncate text-sm text-ink-muted">@{friend.username}</p>
-                        </div>
-                      </div>
+                      <UserIdentity user={friend} fallbackLabel={friend.username} />
 
                       <div className="mt-3 flex flex-wrap gap-2">
                         <ButtonLink

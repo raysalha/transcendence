@@ -482,6 +482,7 @@ func _start_game(room: Dictionary) -> void:
 	session.set_map(str(room.get("mapId", MapCatalog.DEFAULT_MAP_ID)))
 	session.max_turns = room.maxTurns
 	session.decision_timeout = 90.0
+	session.message_hold_enabled = true
 	add_child(session)
 	var configs: Array = []
 	var all_players := _all_room_players(room)

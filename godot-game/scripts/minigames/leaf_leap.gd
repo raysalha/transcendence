@@ -28,10 +28,12 @@ var _display_heights: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _display_sides: Array[float] = [1.0, 1.0, 1.0, 1.0]
 var _last_jump_count: Array[int] = [0, 0, 0, 0]
 var _display_ready := false
+var _stick_directions: Dictionary = {}
 
 
 func _ready() -> void:
 	_init_minigame_view("jump")
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
 func _process(delta: float) -> void:
@@ -40,21 +42,34 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if str(state.get("phase", "")) != "playing":
-		return
-	if GameInput.gameplay_blocked():
-		return
 	for player_number in range(1, 5):
 		if not _controls_player(player_number): continue
 		var slot := _slot_for(player_number)
-		var direction := 0
-		if event is InputEventKey:
-			if GameInput.matches(event, slot, "left"): direction = -1
-			elif GameInput.matches(event, slot, "right"): direction = 1
-		elif GameInput.matches(event, slot, "primary"):
-			direction = -1 if GameInput.direction(slot).x < -0.1 else 1
-		if direction != 0:
+		# Track stick edges even during countdown/pause so held input cannot
+		# turn into an extra jump when play resumes.
+		var direction := _jump_direction(event, slot)
+		if direction != 0 and str(state.get("phase", "")) == "playing" and not GameInput.gameplay_blocked():
 			input_requested.emit(player_number, {"direction": direction})
+
+
+func _jump_direction(event: InputEvent, slot: int) -> int:
+	if GameInput.matches(event, slot, "left"):
+		return -1
+	if GameInput.matches(event, slot, "right"):
+		return 1
+	if event is InputEventJoypadMotion and event.device == GameInput.device_for(slot) and event.axis == JOY_AXIS_LEFT_X:
+		if absf(event.axis_value) <= GameInput.DEADZONE:
+			_stick_directions.erase(event.device)
+		elif absf(event.axis_value) >= 0.55:
+			var direction := int(signf(event.axis_value))
+			if int(_stick_directions.get(event.device, 0)) != direction:
+				_stick_directions[event.device] = direction
+				return direction
+	return 0
+
+
+func _on_joy_connection_changed(device: int, _connected: bool) -> void:
+	_stick_directions.erase(device)
 
 
 func apply_state(snapshot: Dictionary) -> void:

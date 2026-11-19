@@ -43,10 +43,7 @@ func refresh() -> void:
 
 		var actions: Array = entry.get("actions", [])
 		if GameInput.using_pad[slot - 1] and entry.get("movement", false):
-			if entry.get("jump", false):
-				actions = ["move", "primary"]
-			else:
-				actions = ["move"]
+			actions = ["move"]
 
 		for action in actions:
 			var icon := TextureRect.new()
@@ -84,19 +81,15 @@ static func for_minigame(host: Node, players: Array, local_number: int, kind: St
 		elif kind == "jump":
 			actions = ["left", "right"]
 		else:
-			actions = ["primary"]
+			actions = ["online_mash"] if local_number > 0 and host.get_tree().get_meta("online_mode", false) else ["primary"]
 
 		var text: String = str({"move": "Move", "jump": "Jump", "mash": "Mash"}.get(kind, ""))
-		if kind == "jump":
-			# Gamepad aim + bottom button; keyboard left/right jumps directly.
-			text = "Aim / jump"
 
 		hints.entries.append({
 			"slot": slot,
 			"prefix": "P%d" % player.player_number,
 			"actions": actions,
 			"movement": kind != "mash",
-			"jump": kind == "jump",
 			"text": text,
 		})
 

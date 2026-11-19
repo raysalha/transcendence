@@ -1,9 +1,14 @@
 [gd_scene format=3 uid="uid://dj2j78ksmqanq"]
 
 [ext_resource type="Script" uid="uid://cl0367inqo6mf" path="res://scripts/minigames/coin_scramble.gd" id="1_yu1wq"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/coin_scramble_arena.tscn" id="2_arena"]
 
 [node name="CoinScramble" type="Node2D" unique_id=1904133466]
+texture_filter = 1
 script = ExtResource("1_yu1wq")
+
+[node name="Arena" parent="." instance=ExtResource("2_arena")]
+z_index = -1
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(576, 324)
@@ -15,8 +20,12 @@ position = Vector2(576, 324)
 [node name="TimerLabel" type="Label" parent="UI" unique_id=1055166382]
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 23.0
+offset_top = 4.0
+offset_bottom = 34.0
 grow_horizontal = 2
+theme_override_colors/font_outline_color = Color(0.06, 0.12, 0.06, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 24
 text = "00"
 horizontal_alignment = 1
 
@@ -24,6 +33,7 @@ horizontal_alignment = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
+offset_left = 12.0
 grow_vertical = 2
 
 [node name="WinnerLabel" type="Label" parent="UI" unique_id=1624580875]

@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { refresh } from "../api/auth";
-import { getMyProfile } from "../api/users";
+import { getFriends, getMyProfile, type PublicUser } from "../api/users";
 import Alert from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageContainer } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
+
+type GameInviteResult = {
+  ok: boolean;
+  message: string;
+};
 
 declare global {
   interface Window {
@@ -16,6 +22,9 @@ declare global {
     __GAME_DISPLAY_NAME?: string;
     __GAME_USERNAME?: string;
     __GAME_IS_GUEST?: boolean;
+    __GAME_JOIN_ROOM?: string;
+    __GAME_FRIENDS?: Array<Pick<PublicUser, "id" | "username" | "displayName">>;
+    __GAME_SEND_INVITE?: (username: string, roomId: string) => GameInviteResult;
   }
 }
 
@@ -24,7 +33,7 @@ function isWebGLSupported(): boolean {
     const canvas = document.createElement("canvas");
     return Boolean(
       window.WebGLRenderingContext &&
-        (canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
+      (canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl")),
     );
   } catch {
     return false;
@@ -33,9 +42,14 @@ function isWebGLSupported(): boolean {
 
 export default function Game() {
   const auth = useAuth();
+  const [searchParams] = useSearchParams();
   const [ready, setReady] = useState(false);
+  const [bridgeReady, setBridgeReady] = useState(false);
   const [sessionError, setSessionError] = useState(false);
   const [webglSupported] = useState(isWebGLSupported);
+  const friendsRef = useRef<PublicUser[]>([]);
+  const socketRef = useRef(auth.socket);
+  const joinRoom = (searchParams.get("join") || "").trim().toUpperCase();
 
   // Refresh the session and pass the player's name to the embedded Godot client.
   useEffect(() => {
@@ -99,6 +113,80 @@ export default function Game() {
     };
   }, [accessToken, auth.user?.isGuest]);
 
+  // Invite links open /game?join=CODE. Godot reads this bridge value (or the
+  // iframe URL below) and joins the room automatically after the socket opens.
+  useEffect(() => {
+    window.__GAME_JOIN_ROOM = joinRoom;
+    return () => {
+      delete window.__GAME_JOIN_ROOM;
+    };
+  }, [joinRoom]);
+
+  useEffect(() => {
+    socketRef.current = auth.socket;
+  }, [auth.socket]);
+
+  // The embedded lobby reads friends and sends invites through the parent page,
+  // which owns the authenticated REST + Socket.IO session.
+  useEffect(() => {
+    setBridgeReady(false);
+    if (!accessToken || auth.user?.isGuest === true) {
+      friendsRef.current = [];
+      window.__GAME_FRIENDS = [];
+      delete window.__GAME_SEND_INVITE;
+      setBridgeReady(true);
+      return;
+    }
+
+    let active = true;
+
+    getFriends(accessToken)
+      .then((friends) => {
+        if (!active) return;
+        friendsRef.current = friends;
+        window.__GAME_FRIENDS = friends.map(({ id, username, displayName }) => ({
+          id,
+          username,
+          displayName,
+        }));
+      })
+      .catch(() => {
+        if (!active) return;
+        friendsRef.current = [];
+        window.__GAME_FRIENDS = [];
+      })
+      .finally(() => {
+        if (active) setBridgeReady(true);
+      });
+
+    window.__GAME_SEND_INVITE = (username, roomId) => {
+      const target = friendsRef.current.find(
+        (friend) => friend.username.toLowerCase() === username.trim().toLowerCase(),
+      );
+
+      if (!target) return { ok: false, message: `${username} is not in your friends list.` };
+      if (!roomId) return { ok: false, message: "The room code is not ready yet." };
+
+      const socket = socketRef.current;
+      if (!socket || !socket.connected) {
+        return { ok: false, message: "Chat is reconnecting. Try again in a moment." };
+      }
+
+      const link = `${window.location.origin}/game?join=${encodeURIComponent(roomId)}`;
+      socket.emit("send_message", {
+        receiverId: target.id,
+        content: `Join my game: ${link}`,
+      });
+      return { ok: true, message: `Invite sent to ${target.displayName || target.username}.` };
+    };
+
+    return () => {
+      active = false;
+      delete window.__GAME_FRIENDS;
+      delete window.__GAME_SEND_INVITE;
+    };
+  }, [accessToken, auth.user?.isGuest]);
+
   if (sessionError) {
     return (
       <PageContainer>
@@ -112,7 +200,7 @@ export default function Game() {
     );
   }
 
-  if (!ready) {
+  if (!ready || (accessToken && !bridgeReady)) {
     return (
       <PageContainer className="flex flex-1 items-center">
         <Card className="w-full">
@@ -168,7 +256,7 @@ export default function Game() {
     <div className="h-[calc(100dvh-4rem)] w-full bg-black">
       <iframe
         title="Online board game"
-        src="/godot/index.html"
+        src={joinRoom ? `/godot/index.html?join=${encodeURIComponent(joinRoom)}` : "/godot/index.html"}
         className="h-full w-full border-0"
         allow="fullscreen; gamepad"
       />

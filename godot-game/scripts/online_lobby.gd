@@ -1,18 +1,20 @@
 extends Control
 
-@onready var room_code_label = $VBoxContainer/RoomInfo/RoomCodeLabel
-@onready var host_label = $VBoxContainer/RoomInfo/HostLabel
-@onready var turns_option = $VBoxContainer/Turns/TurnsOption
-@onready var eta_label = $VBoxContainer/Turns/ETALabel
-@onready var map_option = $VBoxContainer/Map/MapOption
-@onready var start_button = $VBoxContainer/Controls/StartButton
-@onready var leave_button = $VBoxContainer/Controls/LeaveButton
-@onready var status_label = $VBoxContainer/StatusLabel
+@onready var room_code_label = $MainLayout/VBoxContainer/RoomInfo/RoomCodeLabel
+@onready var host_label = $MainLayout/VBoxContainer/RoomInfo/HostLabel
+@onready var turns_option = $MainLayout/VBoxContainer/Turns/TurnsOption
+@onready var eta_label = $MainLayout/VBoxContainer/Turns/ETALabel
+@onready var map_option = $MainLayout/VBoxContainer/Map/MapOption
+@onready var start_button = $MainLayout/VBoxContainer/Controls/StartButton
+@onready var leave_button = $MainLayout/VBoxContainer/Controls/LeaveButton
+@onready var status_label = $MainLayout/VBoxContainer/StatusLabel
+@onready var friends_rows = $MainLayout/FriendsPanel/FriendsMargin/FriendsList/FriendsScroll/FriendsRows
+@onready var friends_hint = $MainLayout/FriendsPanel/FriendsMargin/FriendsList/FriendsHint
 @onready var slots = [
-	$VBoxContainer/Players/Slot1,
-	$VBoxContainer/Players/Slot2,
-	$VBoxContainer/Players/Slot3,
-	$VBoxContainer/Players/Slot4,
+	$MainLayout/VBoxContainer/Players/Slot1,
+	$MainLayout/VBoxContainer/Players/Slot2,
+	$MainLayout/VBoxContainer/Players/Slot3,
+	$MainLayout/VBoxContainer/Players/Slot4,
 ]
 
 const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
@@ -54,6 +56,84 @@ func _ready():
 	if NetworkManager.has_room_state:
 		_on_room_state(NetworkManager.last_room_id, NetworkManager.last_room_players, NetworkManager.last_host_user_id)
 	_update_ui()
+	_populate_friends()
+
+
+func _populate_friends() -> void:
+	if not friends_rows:
+		return
+	for child in friends_rows.get_children():
+		child.queue_free()
+
+	var friends := _get_embedded_friends()
+	if friends.is_empty():
+		friends_hint.text = "Sign in with an account to invite friends."
+		return
+
+	friends_hint.text = "Invites are sent as chat messages."
+	for entry in friends:
+		if not entry is Dictionary:
+			continue
+		var friend: Dictionary = entry
+		var username := str(friend.get("username", "")).strip_edges()
+		if username.is_empty():
+			continue
+		var display_name := str(friend.get("displayName", "")).strip_edges()
+		if display_name.is_empty():
+			display_name = "@" + username
+		friends_rows.add_child(_create_friend_invite_row(display_name, "@" + username, username))
+
+
+func _create_friend_invite_row(display_text: String, tooltip_text: String, username: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size = Vector2(0, 34)
+
+	var name_label := Label.new()
+	name_label.text = display_text
+	name_label.tooltip_text = tooltip_text
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = 3
+
+	var invite_button := Button.new()
+	invite_button.text = "Invite"
+	invite_button.tooltip_text = "Send this room's link in chat"
+	invite_button.pressed.connect(_on_invite_pressed.bind(username))
+
+	row.add_child(name_label)
+	row.add_child(invite_button)
+	return row
+
+
+func _get_embedded_friends() -> Array:
+	if not OS.has_feature("web"):
+		return []
+	var raw := str(JavaScriptBridge.eval("JSON.stringify(window.parent.__GAME_FRIENDS || [])"))
+	var parsed = JSON.parse_string(raw)
+	if parsed is Array:
+		return parsed
+	return []
+
+
+func _on_invite_pressed(username: String) -> void:
+	if room_id.is_empty():
+		status_label.text = "The room code is not ready yet."
+		return
+	if not OS.has_feature("web"):
+		status_label.text = "Invites are available in the web client."
+		return
+
+	var js := "window.parent.__GAME_SEND_INVITE ? JSON.stringify(window.parent.__GAME_SEND_INVITE(%s, %s)) : JSON.stringify({ok:false,message:'Chat is unavailable in this client.'})" % [
+		JSON.stringify(username), JSON.stringify(room_id)
+	]
+	var raw := str(JavaScriptBridge.eval(js))
+	var result = JSON.parse_string(raw)
+	if result is Dictionary and bool(result.get("ok", false)):
+		status_label.text = str(result.get("message", "Invite sent."))
+		return
+	if result is Dictionary:
+		status_label.text = str(result.get("message", "Invite could not be sent."))
+		return
+	status_label.text = "Invite could not be sent."
 
 
 func _populate_maps() -> void:

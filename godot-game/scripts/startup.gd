@@ -6,6 +6,7 @@ extends Node
 # - Dedicated-server export -> game server
 
 const MAIN_SCENE := "res://scenes/main_menu.tscn"
+const ONLINE_MENU_SCENE := "res://scenes/online_menu.tscn"
 const SERVER_SCENE := "res://scenes/server.tscn"
 
 
@@ -17,7 +18,10 @@ func _ready() -> void:
 
 func _route() -> void:
 	if OS.has_feature("web"):
-		get_tree().change_scene_to_file(MAIN_SCENE)
+		var next_scene := MAIN_SCENE
+		if not _get_invite_join_code().is_empty():
+			next_scene = ONLINE_MENU_SCENE
+		get_tree().change_scene_to_file(next_scene)
 		return
 
 	if OS.has_feature("dedicated_server"):
@@ -34,3 +38,14 @@ func _route() -> void:
 		return
 
 	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+func _get_invite_join_code() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var code := str(JavaScriptBridge.eval("window.parent.__GAME_JOIN_ROOM || ''")).strip_edges().to_upper()
+	if code.is_empty():
+		code = str(JavaScriptBridge.eval(
+			"new URLSearchParams(window.location.search).get('join') || ''"
+		)).strip_edges().to_upper()
+	return code

@@ -81,6 +81,12 @@ const BOT_ACTION_DELAY := 0.7
 var bot_action_delay: float = BOT_ACTION_DELAY
 var _bot_timer: float = 0.0
 var _bot_pacing_delay: float = 0.0
+
+# The dedicated server holds bot turns while clients display event messages.
+# Offline play already pauses its host while the client timeline is busy.
+var message_hold_enabled := false
+var _message_hold: float = 0.0
+
 # The online host enables deadlines; offline play can wait indefinitely.
 var decision_timeout: float = 0.0
 var _decision_elapsed: float = 0.0
@@ -99,6 +105,7 @@ func _init() -> void:
 	board_map = BoardMap.new()
 	set_map(MapCatalog.DEFAULT_MAP_ID)
 	rng = GameRNG.new()
+	event_message.connect(_on_event_message)
 
 	players.clear()
 	for i in range(PLAYER_COUNT):
@@ -198,6 +205,10 @@ func tick(delta: float) -> void:
 		minigame.tick(delta)
 		return
 
+	if _message_hold > 0.0:
+		_message_hold = maxf(0.0, _message_hold - delta)
+		return
+
 	var player := get_current_player()
 	if player == null:
 		return
@@ -223,6 +234,16 @@ func tick(delta: float) -> void:
 
 func _is_automated(player: PlayerState) -> bool:
 	return player.is_bot or not player.connected
+
+
+# Messages are broadcast immediately; this pause keeps the host from advancing
+# a bot turn before clients have finished reading them.
+func _on_event_message(_message: String) -> void:
+	if not message_hold_enabled:
+		return
+	_message_hold = GameProtocol.EVENT_MESSAGE_DURATION
+	_bot_timer = 0.0
+	_decision_elapsed = 0.0
 
 
 func set_player_connected(player_number: int, connected: bool) -> void:

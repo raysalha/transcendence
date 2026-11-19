@@ -11,52 +11,92 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_lobby")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1316660269]
+[node name="MainLayout" type="HBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -430.0
-offset_top = -280.0
-offset_right = 430.0
-offset_bottom = 280.0
-grow_horizontal = 2
-grow_vertical = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = -24.0
 theme_override_constants/separation = 20
 
-[node name="Title" type="Label" parent="VBoxContainer" unique_id=976640598]
+[node name="FriendsPanel" type="PanelContainer" parent="MainLayout"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="FriendsMargin" type="MarginContainer" parent="MainLayout/FriendsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="FriendsList" type="VBoxContainer" parent="MainLayout/FriendsPanel/FriendsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="FriendsTitle" type="Label" parent="MainLayout/FriendsPanel/FriendsMargin/FriendsList"]
+layout_mode = 2
+text = "Friends"
+horizontal_alignment = 1
+
+[node name="FriendsScroll" type="ScrollContainer" parent="MainLayout/FriendsPanel/FriendsMargin/FriendsList"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="FriendsRows" type="VBoxContainer" parent="MainLayout/FriendsPanel/FriendsMargin/FriendsList/FriendsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="FriendsHint" type="Label" parent="MainLayout/FriendsPanel/FriendsMargin/FriendsList"]
+layout_mode = 2
+text = "Invite friends to this room."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MainLayout" unique_id=1316660269]
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="MainLayout/VBoxContainer" unique_id=976640598]
 layout_mode = 2
 text = "Online Lobby"
 horizontal_alignment = 1
 
-[node name="RoomInfo" type="HBoxContainer" parent="VBoxContainer" unique_id=958254671]
+[node name="RoomInfo" type="HBoxContainer" parent="MainLayout/VBoxContainer" unique_id=958254671]
 layout_mode = 2
 alignment = 1
 
-[node name="RoomCodeLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=1782881498]
+[node name="RoomCodeLabel" type="Label" parent="MainLayout/VBoxContainer/RoomInfo" unique_id=1782881498]
 layout_mode = 2
 text = "Room Code: "
 
-[node name="Spacer" type="Control" parent="VBoxContainer/RoomInfo" unique_id=1930164976]
+[node name="Spacer" type="Control" parent="MainLayout/VBoxContainer/RoomInfo" unique_id=1930164976]
 custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
 
-[node name="HostLabel" type="Label" parent="VBoxContainer/RoomInfo" unique_id=487069387]
+[node name="HostLabel" type="Label" parent="MainLayout/VBoxContainer/RoomInfo" unique_id=487069387]
 layout_mode = 2
 text = "Host: "
 
-[node name="Players" type="HBoxContainer" parent="VBoxContainer" unique_id=1939975454]
+[node name="Players" type="HBoxContainer" parent="MainLayout/VBoxContainer" unique_id=1939975454]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="Slot1" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=1059500292]
+[node name="Slot1" type="VBoxContainer" parent="MainLayout/VBoxContainer/Players" unique_id=1059500292]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 
-[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Slot1" unique_id=1104486555]
+[node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=1104486555]
 layout_mode = 2
 item_count = 4
 popup/item_0/text = "Character 1"
@@ -68,20 +108,20 @@ popup/item_2/id = 2
 popup/item_3/text = "Character 4"
 popup/item_3/id = 3
 
-[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot1" unique_id=1207906327]
+[node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=1207906327]
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_horizontal = 4
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot1" unique_id=72718148]
+[node name="NameLabel" type="Label" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=72718148]
 layout_mode = 2
 text = "Player 1"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 
-[node name="TypeOption" type="OptionButton" parent="VBoxContainer/Players/Slot1" unique_id=1808304651]
+[node name="TypeOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=1808304651]
 layout_mode = 2
 item_count = 2
 popup/item_0/text = "Empty"
@@ -89,7 +129,7 @@ popup/item_0/id = 0
 popup/item_1/text = "CPU"
 popup/item_1/id = 1
 
-[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Slot1" unique_id=1400699146]
+[node name="DifficultyOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=1400699146]
 layout_mode = 2
 item_count = 3
 popup/item_0/text = "Easy CPU"
@@ -99,11 +139,11 @@ popup/item_1/id = 1
 popup/item_2/text = "Hard CPU"
 popup/item_2/id = 2
 
-[node name="Slot2" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=600940411]
+[node name="Slot2" type="VBoxContainer" parent="MainLayout/VBoxContainer/Players" unique_id=600940411]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 
-[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Slot2" unique_id=219187023]
+[node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=219187023]
 layout_mode = 2
 item_count = 4
 popup/item_0/text = "Character 1"
@@ -115,20 +155,20 @@ popup/item_2/id = 2
 popup/item_3/text = "Character 4"
 popup/item_3/id = 3
 
-[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot2" unique_id=2138491574]
+[node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=2138491574]
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_horizontal = 4
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot2" unique_id=1388963471]
+[node name="NameLabel" type="Label" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=1388963471]
 layout_mode = 2
 text = "Player 2"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 
-[node name="TypeOption" type="OptionButton" parent="VBoxContainer/Players/Slot2" unique_id=925252833]
+[node name="TypeOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=925252833]
 layout_mode = 2
 item_count = 2
 popup/item_0/text = "Empty"
@@ -136,7 +176,7 @@ popup/item_0/id = 0
 popup/item_1/text = "CPU"
 popup/item_1/id = 1
 
-[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Slot2" unique_id=1283095124]
+[node name="DifficultyOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=1283095124]
 layout_mode = 2
 item_count = 3
 popup/item_0/text = "Easy CPU"
@@ -146,11 +186,11 @@ popup/item_1/id = 1
 popup/item_2/text = "Hard CPU"
 popup/item_2/id = 2
 
-[node name="Slot3" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=1911087837]
+[node name="Slot3" type="VBoxContainer" parent="MainLayout/VBoxContainer/Players" unique_id=1911087837]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 
-[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Slot3" unique_id=650105083]
+[node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=650105083]
 layout_mode = 2
 item_count = 4
 popup/item_0/text = "Character 1"
@@ -162,20 +202,20 @@ popup/item_2/id = 2
 popup/item_3/text = "Character 4"
 popup/item_3/id = 3
 
-[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot3" unique_id=230315192]
+[node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=230315192]
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_horizontal = 4
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot3" unique_id=2009426548]
+[node name="NameLabel" type="Label" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=2009426548]
 layout_mode = 2
 text = "Player 3"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 
-[node name="TypeOption" type="OptionButton" parent="VBoxContainer/Players/Slot3" unique_id=618157689]
+[node name="TypeOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=618157689]
 layout_mode = 2
 item_count = 2
 popup/item_0/text = "Empty"
@@ -183,7 +223,7 @@ popup/item_0/id = 0
 popup/item_1/text = "CPU"
 popup/item_1/id = 1
 
-[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Slot3" unique_id=751092847]
+[node name="DifficultyOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=751092847]
 layout_mode = 2
 item_count = 3
 popup/item_0/text = "Easy CPU"
@@ -193,11 +233,11 @@ popup/item_1/id = 1
 popup/item_2/text = "Hard CPU"
 popup/item_2/id = 2
 
-[node name="Slot4" type="VBoxContainer" parent="VBoxContainer/Players" unique_id=92788679]
+[node name="Slot4" type="VBoxContainer" parent="MainLayout/VBoxContainer/Players" unique_id=92788679]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 
-[node name="CharacterOption" type="OptionButton" parent="VBoxContainer/Players/Slot4" unique_id=407358859]
+[node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=407358859]
 layout_mode = 2
 item_count = 4
 popup/item_0/text = "Character 1"
@@ -209,20 +249,20 @@ popup/item_2/id = 2
 popup/item_3/text = "Character 4"
 popup/item_3/id = 3
 
-[node name="CharacterPreview" type="TextureRect" parent="VBoxContainer/Players/Slot4" unique_id=106844415]
+[node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=106844415]
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_horizontal = 4
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="VBoxContainer/Players/Slot4" unique_id=102110923]
+[node name="NameLabel" type="Label" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=102110923]
 layout_mode = 2
 text = "Player 4"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 
-[node name="TypeOption" type="OptionButton" parent="VBoxContainer/Players/Slot4" unique_id=1730322986]
+[node name="TypeOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=1730322986]
 layout_mode = 2
 item_count = 2
 popup/item_0/text = "Empty"
@@ -230,7 +270,7 @@ popup/item_0/id = 0
 popup/item_1/text = "CPU"
 popup/item_1/id = 1
 
-[node name="DifficultyOption" type="OptionButton" parent="VBoxContainer/Players/Slot4" unique_id=940457196]
+[node name="DifficultyOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=940457196]
 layout_mode = 2
 item_count = 3
 popup/item_0/text = "Easy CPU"
@@ -240,49 +280,49 @@ popup/item_1/id = 1
 popup/item_2/text = "Hard CPU"
 popup/item_2/id = 2
 
-[node name="Turns" type="HBoxContainer" parent="VBoxContainer" unique_id=1669884160]
+[node name="Turns" type="HBoxContainer" parent="MainLayout/VBoxContainer" unique_id=1669884160]
 layout_mode = 2
 alignment = 1
 
-[node name="TurnsLabel" type="Label" parent="VBoxContainer/Turns" unique_id=740734101]
+[node name="TurnsLabel" type="Label" parent="MainLayout/VBoxContainer/Turns" unique_id=740734101]
 layout_mode = 2
 text = "Turns:"
 
-[node name="TurnsOption" type="OptionButton" parent="VBoxContainer/Turns" unique_id=397676296]
+[node name="TurnsOption" type="OptionButton" parent="MainLayout/VBoxContainer/Turns" unique_id=397676296]
 layout_mode = 2
 
-[node name="ETALabel" type="Label" parent="VBoxContainer/Turns" unique_id=1762631690]
+[node name="ETALabel" type="Label" parent="MainLayout/VBoxContainer/Turns" unique_id=1762631690]
 layout_mode = 2
 
-[node name="Map" type="HBoxContainer" parent="VBoxContainer" unique_id=1182618958]
+[node name="Map" type="HBoxContainer" parent="MainLayout/VBoxContainer" unique_id=1182618958]
 layout_mode = 2
 alignment = 1
 
-[node name="MapLabel" type="Label" parent="VBoxContainer/Map" unique_id=14097881]
+[node name="MapLabel" type="Label" parent="MainLayout/VBoxContainer/Map" unique_id=14097881]
 layout_mode = 2
 text = "Map:"
 
-[node name="MapOption" type="OptionButton" parent="VBoxContainer/Map" unique_id=196261875]
+[node name="MapOption" type="OptionButton" parent="MainLayout/VBoxContainer/Map" unique_id=196261875]
 layout_mode = 2
 
-[node name="Controls" type="HBoxContainer" parent="VBoxContainer" unique_id=1809779598]
+[node name="Controls" type="HBoxContainer" parent="MainLayout/VBoxContainer" unique_id=1809779598]
 layout_mode = 2
 alignment = 1
 
-[node name="StartButton" type="Button" parent="VBoxContainer/Controls" unique_id=1087858858]
+[node name="StartButton" type="Button" parent="MainLayout/VBoxContainer/Controls" unique_id=1087858858]
 layout_mode = 2
 text = "Start Game (need 4 total)"
 
-[node name="LeaveButton" type="Button" parent="VBoxContainer/Controls" unique_id=1921888769]
+[node name="LeaveButton" type="Button" parent="MainLayout/VBoxContainer/Controls" unique_id=1921888769]
 layout_mode = 2
 text = "Leave"
 
-[node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=1104252371]
+[node name="StatusLabel" type="Label" parent="MainLayout/VBoxContainer" unique_id=1104252371]
 layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[connection signal="item_selected" from="VBoxContainer/Turns/TurnsOption" to="." method="_on_turns_selected"]
-[connection signal="item_selected" from="VBoxContainer/Map/MapOption" to="." method="_on_map_selected"]
-[connection signal="pressed" from="VBoxContainer/Controls/StartButton" to="." method="_on_start_game_pressed"]
-[connection signal="pressed" from="VBoxContainer/Controls/LeaveButton" to="." method="_on_leave_pressed"]
+[connection signal="item_selected" from="MainLayout/VBoxContainer/Turns/TurnsOption" to="." method="_on_turns_selected"]
+[connection signal="item_selected" from="MainLayout/VBoxContainer/Map/MapOption" to="." method="_on_map_selected"]
+[connection signal="pressed" from="MainLayout/VBoxContainer/Controls/StartButton" to="." method="_on_start_game_pressed"]
+[connection signal="pressed" from="MainLayout/VBoxContainer/Controls/LeaveButton" to="." method="_on_leave_pressed"]

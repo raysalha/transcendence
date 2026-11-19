@@ -65,6 +65,7 @@ const MUSHROOM_BONUS := 3
 const MAX_ITEMS := 3
 const MAX_TURNS := 20
 const BANK_PASS_FEE := 5
+const EVENT_MESSAGE_DURATION := 1.5
 
 # Boo space
 const BOO_STAR_COST := 50
