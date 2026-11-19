@@ -66,6 +66,7 @@ const MAX_ITEMS := 3
 const MAX_TURNS := 20
 const BANK_PASS_FEE := 5
 const EVENT_MESSAGE_DURATION := 1.5
+const BANK_PAUSE_DURATION := 0.1
 
 # Boo space
 const BOO_STAR_COST := 50

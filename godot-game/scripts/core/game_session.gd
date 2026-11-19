@@ -86,6 +86,7 @@ var _bot_pacing_delay: float = 0.0
 # Offline play already pauses its host while the client timeline is busy.
 var message_hold_enabled := false
 var _message_hold: float = 0.0
+var _bank_pause_remaining: float = 0.0
 
 # The online host enables deadlines; offline play can wait indefinitely.
 var decision_timeout: float = 0.0
@@ -164,6 +165,7 @@ func start_game(player_configs: Array = []) -> void:
 	game_over_state = false
 	turn_in_progress = false
 	bank_coins = 0
+	_bank_pause_remaining = 0.0
 	phase = Phase.AWAITING_ROLL
 	players_updated.emit()
 	state_changed.emit()
@@ -209,6 +211,13 @@ func tick(delta: float) -> void:
 		_message_hold = maxf(0.0, _message_hold - delta)
 		return
 
+	if phase == Phase.AWAITING_ENCOUNTER and str(pending_encounter.get("kind", "")) == "bank":
+		_bank_pause_remaining -= delta
+		if _bank_pause_remaining <= 0.0:
+			_bank_pause_remaining = 0.0
+			MovementRules.resume_after_bank(self, get_current_player())
+		return
+
 	var player := get_current_player()
 	if player == null:
 		return
@@ -230,6 +239,14 @@ func tick(delta: float) -> void:
 	_bot_timer = 0.0
 	_bot_pacing_delay = 0.0
 	_take_bot_action(player)
+
+
+# The movement rules call this after a player lands on the bank while passing.
+# The short hold lets clients finish the coin feedback before walking again.
+func enter_bank_pause(_player: PlayerState, _space_id: int) -> void:
+	_bank_pause_remaining = GameProtocol.BANK_PAUSE_DURATION
+	_bot_timer = 0.0
+	_bot_pacing_delay = 0.0
 
 
 func _is_automated(player: PlayerState) -> bool:

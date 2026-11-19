@@ -40,7 +40,17 @@ static func _advance(session, player: PlayerState) -> void:
 		player.space_id = next_space
 		session._steps_moved_count += 1
 		session._steps_visited.append(next_space)
-		_apply_bank_pass(session, player, next_space)
+
+		# Passing the bank stops the player on the tile so the coin deposit can
+		# be shown there before movement continues.
+		if _is_bank_pass(session, next_space):
+			_emit_movement(session, player, false)
+			var message: String = session._apply_bank_pass(player)
+			_enter_bank_pause(session, player, next_space)
+			if message != "":
+				session.event_message.emit(message)
+			session.state_changed.emit()
+			return
 
 		# Check for encounter while passing/landing on space
 		var encounter = session._check_encounter_at(player, next_space)
@@ -51,19 +61,35 @@ static func _advance(session, player: PlayerState) -> void:
 	_finish_movement(session, player)
 
 
-static func _apply_bank_pass(session, player: PlayerState, space_id: int) -> void:
+static func _is_bank_pass(session, space_id: int) -> bool:
 	# Only passing through the bank charges the fee. Landing collects it later
 	# when the movement finishes and _apply_landed_space runs.
 	if session._steps_moved_count >= session._last_roll_value:
-		return
+		return false
 	if session.board_map.get_space_next(space_id).is_empty():
-		return
+		return false
 	var space = session.board_map.get_space_by_id(space_id)
-	if space == null or space.get("type") != "bank":
+	return space != null and space.get("type") == "bank"
+
+
+static func _enter_bank_pause(session, player: PlayerState, space_id: int) -> void:
+	session.pending_encounter = {
+		"kind": "bank",
+		"space_id": space_id,
+		"coins": player.coins,
+	}
+	session._encounter_resumes_movement = true
+	session.phase = session.Phase.AWAITING_ENCOUNTER
+	session.enter_bank_pause(player, space_id)
+	session.encounter_required.emit(player.player_number, session.pending_encounter.duplicate(true))
+
+
+static func resume_after_bank(session, player: PlayerState) -> void:
+	if player == null or session.phase != session.Phase.AWAITING_ENCOUNTER:
 		return
-	var message: String = session._apply_bank_pass(player)
-	if message != "":
-		session.event_message.emit(message)
+	if str(session.pending_encounter.get("kind", "")) != "bank":
+		return
+	_clear_encounter_and_resume(session, player)
 
 
 static func _emit_movement(session, player: PlayerState, finished: bool) -> void:
@@ -110,7 +136,15 @@ static func request_choose_path(session, player_number: int, space_id: int) -> v
 	player.space_id = space_id
 	session._steps_moved_count += 1
 	session._steps_visited.append(space_id)
-	_apply_bank_pass(session, player, space_id)
+
+	if _is_bank_pass(session, space_id):
+		_emit_movement(session, player, false)
+		var message: String = session._apply_bank_pass(player)
+		_enter_bank_pause(session, player, space_id)
+		if message != "":
+			session.event_message.emit(message)
+		session.state_changed.emit()
+		return
 
 	# Check for encounter
 	var encounter = session._check_encounter_at(player, space_id)
