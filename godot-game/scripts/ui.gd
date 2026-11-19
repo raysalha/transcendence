@@ -26,6 +26,8 @@ signal close_item_menu_pressed
 signal view_map_pressed
 signal custom_dice_confirmed(value: int)
 
+const EVENT_LOG_LIMIT := 6
+
 const ITEM_ICONS := {
 	"mushroom": preload("res://assets/iconpack/mushroom.png"),
 	"move_star": preload("res://assets/iconpack/star.png"),
@@ -42,10 +44,16 @@ var current_input_slot := 1
 var boo_selected_action := ""
 var boo_targets: Array = []
 var boo_coins := 0
+var _event_log: Array[String] = []
+var _event_log_rows: Array[Label] = []
 
 
 func _ready():
 	_set_mouse_passthrough($PlayersPanel)
+	var messages := $PlayersPanel/Messages
+	for i in range(EVENT_LOG_LIMIT):
+		_event_log_rows.append(messages.get_node("Message" + str(i + 1)))
+	_render_event_log()
 	GameInput.hints_changed.connect(_update_control_hints)
 	_update_control_hints()
 	for i in range(4):
@@ -110,7 +118,7 @@ func update_player(
 	items: Array,
 	rank: int,
 ):
-	var card = get_node("PlayersPanel/VBoxContainer/PlayerCard" + str(player_number))
+	var card = get_node("PlayersPanel/PlayerCard" + str(player_number))
 
 	var name_label = card.get_node("VBoxContainer/NameLabel")
 	var coins_label = card.get_node("VBoxContainer/CoinsRow/CoinsLabel")
@@ -183,7 +191,7 @@ func _rank_text(rank: int) -> String:
 
 func highlight_player(player_number: int):
 	for i in range(4):
-		var card = get_node("PlayersPanel/VBoxContainer/PlayerCard" + str(i + 1))
+		var card = get_node("PlayersPanel/PlayerCard" + str(i + 1))
 
 		if i + 1 == player_number:
 			card.modulate = Color(1.0, 1.0, 0.6)
@@ -246,10 +254,31 @@ func show_event_message(message: String):
 
 	label.text = message
 	panel.visible = true
+	_push_event_log(message)
 
 
 func hide_event_message():
 	$EventMessage.visible = false
+
+
+func _push_event_log(message: String) -> void:
+	if message.strip_edges().is_empty():
+		return
+	_event_log.append(message)
+	while _event_log.size() > EVENT_LOG_LIMIT:
+		_event_log.pop_front()
+	_render_event_log()
+
+
+func _render_event_log() -> void:
+	for i in range(_event_log_rows.size()):
+		var row := _event_log_rows[i]
+		if i < _event_log.size():
+			row.text = _event_log[i]
+			row.modulate = Color.WHITE if i == _event_log.size() - 1 else Color(1.0, 1.0, 1.0, 0.72)
+		else:
+			row.text = ""
+			row.modulate = Color.WHITE
 
 
 func show_shop(coins: int, inventory_full: bool = false):
