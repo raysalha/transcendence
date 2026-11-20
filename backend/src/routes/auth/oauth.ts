@@ -65,6 +65,8 @@ router.get("/google/callback", async (req, res) => {
       return;
     }
 
+    const email = data.email.toLowerCase();
+
     // Find user by Google ID
     let user = await prisma.user.findUnique({
       where: { googleId: data.id },
@@ -73,8 +75,8 @@ router.get("/google/callback", async (req, res) => {
     // Google account doesn't exist yet
     if (!user) {
       // Check whether an account already exists with this email
-      user = await prisma.user.findUnique({
-        where: { email: data.email },
+      user = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
       });
 
       if (user) {
@@ -91,7 +93,7 @@ router.get("/google/callback", async (req, res) => {
         const username = (await generateUsername(data.email)).toLowerCase();
         user = await prisma.user.create({
           data: {
-            email: data.email,
+            email,
             googleId: data.id,
             username: username,
             avatarUrl: data.picture ?? null,
