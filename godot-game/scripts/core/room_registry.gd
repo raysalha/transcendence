@@ -40,14 +40,14 @@ func join_room(room_id: String, user_id: String, player_name: String, character_
 	player_name = player_name.strip_edges().left(32)
 	if player_name.is_empty():
 		player_name = "Player %d" % player_num
-	if character_id <= 0:
-		character_id = player_num
+	var choice := CharacterVariants.clamp_choice(character_id) if character_id > 0 else CharacterVariants.clamp_choice(player_num)
 
 	room.players.append({
 		"userId": user_id, "playerName": player_name,
-		"characterId": clampi(character_id, 1, 4), "playerNumber": player_num,
+		"characterChoice": choice, "characterId": choice, "playerNumber": player_num,
 		"isBot": false, "isGuest": is_guest, "connected": true,
 	})
+	_refresh_character_ids(room)
 	return room
 
 
@@ -71,14 +71,14 @@ func add_bot(room_id: String, difficulty: int = 1, character_id: int = 0) -> Dic
 	if player_num > GameProtocol.PLAYER_COUNT:
 		return {"error": "Room is full"}
 
-	if character_id <= 0:
-		character_id = player_num
+	var choice := CharacterVariants.clamp_choice(character_id) if character_id > 0 else CharacterVariants.clamp_choice(player_num)
 	room.bots.append({
 		"userId": "BOT_%d" % _next_bot_id, "playerName": "Bot %d" % player_num,
-		"characterId": clampi(character_id, 1, 4), "playerNumber": player_num,
+		"characterChoice": choice, "characterId": choice, "playerNumber": player_num,
 		"isBot": true, "botDifficulty": clampi(difficulty, 0, 2),
 	})
 	_next_bot_id += 1
+	_refresh_character_ids(room)
 	return room
 
 
@@ -124,7 +124,8 @@ func update_bot(room_id: String, bot_user_id: String, difficulty: int = -1, char
 			if difficulty >= 0:
 				bot.botDifficulty = clampi(difficulty, 0, 2)
 			if character_id > 0:
-				bot.characterId = clampi(character_id, 1, 4)
+				bot.characterChoice = CharacterVariants.clamp_choice(character_id)
+			_refresh_character_ids(room)
 			return room
 	return {"error": "Bot not found"}
 
@@ -138,7 +139,8 @@ func set_player_character(room_id: String, user_id: String, character_id: int) -
 		return {"error": "Game already started"}
 	for player in room.players:
 		if player.userId == user_id:
-			player.characterId = clampi(character_id, 1, 4)
+			player.characterChoice = CharacterVariants.clamp_choice(character_id)
+			_refresh_character_ids(room)
 			return room
 	return {"error": "Player not found"}
 
@@ -243,6 +245,24 @@ func _reassign_numbers(room: Dictionary) -> void:
 	all_players.sort_custom(func(a, b): return a.playerNumber < b.playerNumber)
 	for i in range(all_players.size()):
 		all_players[i].playerNumber = i + 1
+	_refresh_character_ids(room)
+
+
+func _refresh_character_ids(room: Dictionary) -> void:
+	var all_players: Array = room.players + room.bots
+	all_players.sort_custom(func(a, b): return a.playerNumber < b.playerNumber)
+
+	var choices: Array[int] = []
+	for player in all_players:
+		var choice := int(player.get("characterChoice", 0))
+		if choice <= 0:
+			choice = CharacterVariants.archetype_for_asset(int(player.get("characterId", 1)))
+		player.characterChoice = CharacterVariants.clamp_choice(choice)
+		choices.append(player.characterChoice)
+
+	var resolved := CharacterVariants.resolve_many(choices)
+	for i in range(all_players.size()):
+		all_players[i].characterId = resolved[i]
 
 
 func find_room_for_user(user_id: String) -> Dictionary:

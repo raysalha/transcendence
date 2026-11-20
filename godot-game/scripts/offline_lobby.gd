@@ -52,10 +52,10 @@ func _ready():
 	for i in range(4):
 		character_options[i].item_selected.connect(_on_character_selected.bind(i))
 		player_options[i].item_selected.connect(_on_player_type_selected.bind(i))
-		character_options[i].select(i)
+		character_options[i].select(i % 3)
 		difficulty_options[i].select(1)
 		_update_difficulty_control(i)
-		_update_character_preview(i)
+	_refresh_character_previews()
 
 
 func _on_start_button_pressed():
@@ -64,12 +64,11 @@ func _on_start_button_pressed():
 	get_tree().set_meta("online_mode", false)
 	var player_types := []
 	var names := []
-	var character_ids := []
+	var character_ids := _resolved_character_ids()
 	var bot_difficulties := []
 
 	for i in range(4):
 		player_types.append(player_options[i].selected == 1)
-		character_ids.append(character_options[i].selected + 1)
 		bot_difficulties.append(difficulty_options[i].selected)
 
 		var player_name = player_names[i].text.strip_edges()
@@ -101,15 +100,29 @@ func _update_difficulty_control(player_index: int):
 	difficulty_options[player_index].disabled = player_options[player_index].selected == 0
 
 
-func _update_character_preview(player_index: int):
-	var character_id = character_options[player_index].selected + 1
-	character_previews[player_index].texture = load(
-		"res://assets/characters/%d/character.png" % character_id
-	)
+func _selected_character_choices() -> Array[int]:
+	var choices: Array[int] = []
+	for option in character_options:
+		choices.append(option.selected + 1)
+	return choices
 
 
-func _on_character_selected(_index: int, player_index: int):
-	_update_character_preview(player_index)
+func _resolved_character_ids() -> Array[int]:
+	return CharacterVariants.resolve_many(_selected_character_choices())
+
+
+func _refresh_character_previews() -> void:
+	var ids := _resolved_character_ids()
+	for i in range(character_previews.size()):
+		var tex_path := "res://assets/characters/%d/character.png" % ids[i]
+		if ResourceLoader.exists(tex_path):
+			character_previews[i].texture = load(tex_path)
+		else:
+			character_previews[i].texture = null
+
+
+func _on_character_selected(_index: int, _player_index: int):
+	_refresh_character_previews()
 
 
 func _on_player_type_selected(_index: int, player_index: int):

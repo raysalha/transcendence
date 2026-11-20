@@ -56,7 +56,7 @@ func start(player_configs: Array, random_source: GameRNG = null) -> void:
 			"id": i,
 			"player_number": i + 1,
 			"name": cfg.get("name", "Player %d" % (i + 1)),
-			"characterId": clampi(int(cfg.get("characterId", i + 1)), 1, 4),
+			"characterId": clampi(int(cfg.get("characterId", i + 1)), 1, 12),
 			"isBot": bool(cfg.get("isBot", i >= 2)),
 			"botDifficulty": difficulty,
 			"x": pos.x,

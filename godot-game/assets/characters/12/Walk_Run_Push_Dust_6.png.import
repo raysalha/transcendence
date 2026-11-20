@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxamdokbp4xag"
-path="res://.godot/imported/Walk_Run_Push_Dust_6.png-4635b4c7c3de66e4093e3a5863dcd4d4.ctex"
+path="res://.godot/imported/Walk_Run_Push_Dust_6.png-f2bf8f4393c36bc29c538811606fcb7c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/3/Walk_Run_Push_Dust_6.png"
-dest_files=["res://.godot/imported/Walk_Run_Push_Dust_6.png-4635b4c7c3de66e4093e3a5863dcd4d4.ctex"]
+source_file="res://assets/characters/12/Walk_Run_Push_Dust_6.png"
+dest_files=["res://.godot/imported/Walk_Run_Push_Dust_6.png-f2bf8f4393c36bc29c538811606fcb7c.ctex"]
 
 [params]
 

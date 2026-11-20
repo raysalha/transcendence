@@ -61,7 +61,7 @@ func start(player_configs: Array, rng: GameRNG = null) -> void:
 		player_infos.append({
 			"playerNumber": i + 1,
 			"playerName": str(cfg.get("name", "Player %d" % (i + 1))),
-			"characterId": clampi(int(cfg.get("characterId", i + 1)), 1, 4),
+			"characterId": clampi(int(cfg.get("characterId", i + 1)), 1, 12),
 			"isBot": automated[i],
 		})
 

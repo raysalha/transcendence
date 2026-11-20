@@ -9,6 +9,7 @@ var _returning := false
 var _return_time_left := -1.0
 
 const BOT_NAMES := ["Easy Bot", "Normal Bot", "Hard Bot"]
+const TEST_CHARACTER_IDS := [1, 4, 5, 6]
 
 
 func _ready() -> void:
@@ -35,7 +36,7 @@ func _ready() -> void:
 		var player_name: String = BOT_NAMES[bot_difficulty] if is_bot else "Player %d" % (i + 1)
 		configs.append({
 			"name": player_name,
-			"characterId": i + 1,
+			"characterId": TEST_CHARACTER_IDS[i],
 			"isBot": is_bot,
 			"botDifficulty": bot_difficulty,
 			"playerNumber": i + 1,
@@ -53,7 +54,7 @@ func _ready() -> void:
 		var p := PlayerState.new()
 		p.player_number = i + 1
 		p.player_name = BOT_NAMES[i - 1] if i >= 1 else "Player %d" % (i + 1)
-		p.character_id = i + 1
+		p.character_id = TEST_CHARACTER_IDS[i]
 		p.is_bot = i >= 1
 		p.bot_difficulty = clampi(i - 1, 0, 2)
 		board_players.append(p)

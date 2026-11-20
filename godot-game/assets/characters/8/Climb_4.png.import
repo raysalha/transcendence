@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cucmkdrh6j2fc"
-path="res://.godot/imported/Climb_4.png-54efc51293f8eff3fc5a4f49f30cf509.ctex"
+path="res://.godot/imported/Climb_4.png-db0a9efa89cc9ffb9095ce71e3fc846c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/2/Climb_4.png"
-dest_files=["res://.godot/imported/Climb_4.png-54efc51293f8eff3fc5a4f49f30cf509.ctex"]
+source_file="res://assets/characters/8/Climb_4.png"
+dest_files=["res://.godot/imported/Climb_4.png-db0a9efa89cc9ffb9095ce71e3fc846c.ctex"]
 
 [params]
 

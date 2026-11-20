@@ -60,10 +60,10 @@ func _place_player_node(_player_node: Node2D, _index: int, _entry: Dictionary) -
 
 func _character_id_for(index: int, entry: Dictionary) -> int:
 	if entry.has("characterId"):
-		return clampi(int(entry["characterId"]), 1, 4)
+		return clampi(int(entry["characterId"]), 1, 12)
 	if index < board_players.size():
-		return clampi(int(board_players[index].character_id), 1, 4)
-	return clampi(index + 1, 1, 4)
+		return clampi(int(board_players[index].character_id), 1, 12)
+	return clampi(index + 1, 1, 12)
 
 
 func _controls_player(player_number: int) -> bool:

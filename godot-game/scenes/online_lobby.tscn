@@ -110,15 +110,13 @@ layout_mode = 2
 
 [node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=1104486555]
 layout_mode = 2
-item_count = 4
+item_count = 3
 popup/item_0/text = "Character 1"
 popup/item_0/id = 0
 popup/item_1/text = "Character 2"
 popup/item_1/id = 1
 popup/item_2/text = "Character 3"
 popup/item_2/id = 2
-popup/item_3/text = "Character 4"
-popup/item_3/id = 3
 
 [node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot1" unique_id=1207906327]
 custom_minimum_size = Vector2(64, 64)
@@ -157,15 +155,13 @@ layout_mode = 2
 
 [node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=219187023]
 layout_mode = 2
-item_count = 4
+item_count = 3
 popup/item_0/text = "Character 1"
 popup/item_0/id = 0
 popup/item_1/text = "Character 2"
 popup/item_1/id = 1
 popup/item_2/text = "Character 3"
 popup/item_2/id = 2
-popup/item_3/text = "Character 4"
-popup/item_3/id = 3
 
 [node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot2" unique_id=2138491574]
 custom_minimum_size = Vector2(64, 64)
@@ -204,15 +200,13 @@ layout_mode = 2
 
 [node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=650105083]
 layout_mode = 2
-item_count = 4
+item_count = 3
 popup/item_0/text = "Character 1"
 popup/item_0/id = 0
 popup/item_1/text = "Character 2"
 popup/item_1/id = 1
 popup/item_2/text = "Character 3"
 popup/item_2/id = 2
-popup/item_3/text = "Character 4"
-popup/item_3/id = 3
 
 [node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot3" unique_id=230315192]
 custom_minimum_size = Vector2(64, 64)
@@ -251,15 +245,13 @@ layout_mode = 2
 
 [node name="CharacterOption" type="OptionButton" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=407358859]
 layout_mode = 2
-item_count = 4
+item_count = 3
 popup/item_0/text = "Character 1"
 popup/item_0/id = 0
 popup/item_1/text = "Character 2"
 popup/item_1/id = 1
 popup/item_2/text = "Character 3"
 popup/item_2/id = 2
-popup/item_3/text = "Character 4"
-popup/item_3/id = 3
 
 [node name="CharacterPreview" type="TextureRect" parent="MainLayout/VBoxContainer/Players/Slot4" unique_id=106844415]
 custom_minimum_size = Vector2(64, 64)

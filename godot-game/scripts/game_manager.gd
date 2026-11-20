@@ -57,7 +57,7 @@ func create_players(parent: Node, player_types: Array, player_names: Array, char
 
 		player.player_color = colors[i]
 		player.player_number = i + 1
-		player.character_id = clampi(int(character_ids[i]), 1, 4)
+		player.character_id = clampi(int(character_ids[i]), 1, 12)
 		player.is_bot = player_types[i]
 		player.bot_difficulty = clampi(int(bot_difficulties[i]), 0, 2)
 		player.player_name = player_names[i]
@@ -77,7 +77,7 @@ func apply_state(snapshot: Dictionary, local_user_id: String = "") -> void:
 			continue
 		var player = players[index]
 		player.player_name = str(remote.get("playerName", player.player_name))
-		var character := clampi(int(remote.get("characterId", player.character_id)), 1, 4)
+		var character := clampi(int(remote.get("characterId", player.character_id)), 1, 12)
 		if player.character_id != character:
 			player.character_id = character
 			player.setup()

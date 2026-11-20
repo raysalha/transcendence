@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d072ofkudrdcg"
-path="res://.godot/imported/Rock1.png-977bebeb9e9fa13c3c7840593b9a79c7.ctex"
+path="res://.godot/imported/Rock1.png-7f2b65c9629b2270a2f5680b609e392a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/3/Rock1.png"
-dest_files=["res://.godot/imported/Rock1.png-977bebeb9e9fa13c3c7840593b9a79c7.ctex"]
+source_file="res://assets/characters/12/Rock1.png"
+dest_files=["res://.godot/imported/Rock1.png-7f2b65c9629b2270a2f5680b609e392a.ctex"]
 
 [params]
 

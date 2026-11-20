@@ -345,7 +345,7 @@ func _render_players() -> void:
 
 		name_label.text = str(player.playerName)
 		name_label.modulate = PLAYER_COLORS[i % PLAYER_COLORS.size()]
-		var character_id := clampi(int(player.characterId), 1, 4)
+		var character_id := clampi(int(player.characterId), 1, 12)
 		var tex_path := "res://assets/characters/%d/character.png" % character_id
 		preview.texture = load(tex_path) if ResourceLoader.exists(tex_path) else null
 

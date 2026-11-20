@@ -20,8 +20,9 @@ extends Control
 const TURN_OPTIONS := [5, 10, 15, 20, 25, 30]
 const SLOT_EMPTY := 0
 const SLOT_CPU := 1
-const CHARACTER_COUNT := 4
+const CHARACTER_OPTION_COUNT := 3
 
+var _preview_character_ids: Array[int] = []
 var is_host := false
 var room_id := ""
 var players: Array = []
@@ -231,6 +232,8 @@ func _update_ui():
 		by_number[int(p.get("playerNumber", 0))] = p
 	_by_number = by_number
 
+	_refresh_character_previews(_current_character_choices())
+
 	for i in range(slots.size()):
 		_render_slot(slots[i], i + 1, by_number.get(i + 1, {}))
 
@@ -251,15 +254,21 @@ func _render_slot(slot: VBoxContainer, player_number: int, player: Dictionary) -
 	var connected := not is_empty and bool(player.get("connected", true))
 	var can_add_bot := is_empty and is_host and player_number == players.size() + 1
 
-	var character_id := clampi(int(player.get("characterId", player_number)) if not is_empty else player_number, 1, CHARACTER_COUNT)
-	character_option.select(character_id - 1)
+	var choice := clampi(player_number, 1, CHARACTER_OPTION_COUNT)
+	if not is_empty:
+		choice = CharacterVariants.archetype_for_asset(int(player.get("characterId", choice)))
+	character_option.select(choice - 1)
 	if is_empty:
 		character_option.disabled = not can_add_bot
 	elif is_bot:
 		character_option.disabled = not is_host
 	else:
 		character_option.disabled = not is_me
-	_update_character_preview(preview, character_id)
+
+	var preview_id := choice
+	if player_number <= _preview_character_ids.size():
+		preview_id = _preview_character_ids[player_number - 1]
+	_update_character_preview(preview, preview_id)
 
 	if is_empty:
 		name_label.text = "Empty"
@@ -301,6 +310,29 @@ func _update_character_preview(preview: TextureRect, character_id: int) -> void:
 		preview.texture = null
 
 
+func _current_character_choices() -> Array[int]:
+	var choices: Array[int] = []
+	for i in range(slots.size()):
+		var player: Dictionary = _by_number.get(i + 1, {})
+		if player.is_empty():
+			choices.append(clampi(i + 1, 1, CHARACTER_OPTION_COUNT))
+		else:
+			choices.append(CharacterVariants.archetype_for_asset(
+				int(player.get("characterId", i + 1))
+			))
+	return choices
+
+
+func _refresh_character_previews(choices: Array) -> void:
+	_preview_character_ids = CharacterVariants.resolve_many(choices)
+	for i in range(slots.size()):
+		if i >= _preview_character_ids.size():
+			break
+		var preview := slots[i].get_node("CharacterPreview") as TextureRect
+		if preview != null:
+			_update_character_preview(preview, _preview_character_ids[i])
+
+
 func _player_at(player_number: int) -> Dictionary:
 	return _by_number.get(player_number, {})
 
@@ -308,8 +340,9 @@ func _player_at(player_number: int) -> Dictionary:
 func _on_slot_character_selected(index: int, player_number: int) -> void:
 	if _updating_ui:
 		return
-	var slot: VBoxContainer = slots[player_number - 1]
-	_update_character_preview(slot.get_node("CharacterPreview"), index + 1)
+	var choices := _current_character_choices()
+	choices[player_number - 1] = index + 1
+	_refresh_character_previews(choices)
 
 	var player := _player_at(player_number)
 	if player.is_empty():
