@@ -50,7 +50,7 @@ var _event_log_rows: Array[Label] = []
 
 func _ready():
 	_set_mouse_passthrough($PlayersPanel)
-	var messages := $PlayersPanel/Messages
+	var messages := $Messages
 	for i in range(EVENT_LOG_LIMIT):
 		_event_log_rows.append(messages.get_node("Message" + str(i + 1)))
 	_render_event_log()
