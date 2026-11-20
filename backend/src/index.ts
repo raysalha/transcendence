@@ -11,6 +11,7 @@ import statsRouter from "./routes/stats.js";
 import surveyRouter from "./routes/survey.js";
 import usersRouter from "./routes/users.js";
 import { UPLOAD_DIR } from "./config/uploads.js";
+import { cleanupExpiredGuestUsers } from "./utils/guests.js";
 import { prisma } from "./prisma.js";
 import { startGameServerProxy } from "./game/game-proxy.js";
 import { createSocketServer } from "./socket.js";
@@ -50,4 +51,13 @@ startGameServerProxy(server);
 
 server.listen(3000, () => {
   console.log("Server running on port 3000");
+
+  const sweepGuests = () => {
+    cleanupExpiredGuestUsers().catch((error) => {
+      console.error("Guest cleanup failed", error);
+    });
+  };
+
+  sweepGuests();
+  setInterval(sweepGuests, 60 * 60 * 1000).unref();
 });

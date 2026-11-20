@@ -1,14 +1,14 @@
 import { Router } from "express";
 
 import { prisma } from "../prisma.js";
-import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { formatZodError, surveySchema } from "../schemas/auth.js";
 import { getInGameUserCount } from "../game/game-proxy.js";
 import { getOnlineUserCount } from "../presence.js";
 
 const router = Router();
 
-router.post("/survey", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/survey", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.userId;
     if (!userId) {
@@ -68,7 +68,7 @@ router.post("/survey", requireAuth, async (req: AuthenticatedRequest, res) => {
   }
 });
 
-router.get("/admin/survey/results", requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get("/admin/survey/results", requireAccount, async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.userId;
     if (!userId) {
@@ -102,6 +102,7 @@ router.get("/admin/survey/results", requireAuth, async (req: AuthenticatedReques
       usersLast7d,
     ] = await Promise.all([
       prisma.user.findMany({
+        where: { isGuest: false },
         select: {
           id: true,
           username: true,
@@ -114,14 +115,38 @@ router.get("/admin/survey/results", requireAuth, async (req: AuthenticatedReques
         },
         orderBy: { createdAt: "asc" },
       }),
-      prisma.gameMatch.count(),
-      prisma.minigameResult.count(),
-      prisma.refreshToken.count({ where: { expiresAt: { gt: now } } }),
-      prisma.friendRequest.count({ where: { status: "ACCEPTED" } }),
-      prisma.friendRequest.count({ where: { status: "PENDING" } }),
-      prisma.message.count(),
-      prisma.user.count({ where: { createdAt: { gte: dayAgo } } }),
-      prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
+      prisma.gameMatch.count({
+        where: { players: { some: { user: { isGuest: false } } } },
+      }),
+      prisma.minigameResult.count({
+        where: { user: { isGuest: false } },
+      }),
+      prisma.refreshToken.count({
+        where: { expiresAt: { gt: now }, user: { isGuest: false } },
+      }),
+      prisma.friendRequest.count({
+        where: {
+          status: "ACCEPTED",
+          sender: { isGuest: false },
+          receiver: { isGuest: false },
+        },
+      }),
+      prisma.friendRequest.count({
+        where: {
+          status: "PENDING",
+          sender: { isGuest: false },
+          receiver: { isGuest: false },
+        },
+      }),
+      prisma.message.count({
+        where: { sender: { isGuest: false }, receiver: { isGuest: false } },
+      }),
+      prisma.user.count({
+        where: { isGuest: false, createdAt: { gte: dayAgo } },
+      }),
+      prisma.user.count({
+        where: { isGuest: false, createdAt: { gte: weekAgo } },
+      }),
     ]);
 
     const marioParty = {

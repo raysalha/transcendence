@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
-import { createAccessToken } from "../../utils/jwt.js";
+import { createAccessToken, verifyAccessToken } from "../../utils/jwt.js";
+import { deleteGuestUser } from "../../utils/guests.js";
 import { hashRefreshToken } from "../../utils/refresh.js";
 import { publicUserSelect, toPublicUser } from "../../utils/user.js";
 
@@ -28,9 +29,16 @@ router.post("/refresh", async (req, res) => {
     }
 
     if (refreshToken.expiresAt < new Date()) {
-      await prisma.refreshToken.delete({
-        where: { id: refreshToken.id },
-      });
+      try {
+        const deletedGuest = await deleteGuestUser(refreshToken.userId);
+        if (!deletedGuest) {
+          await prisma.refreshToken.deleteMany({
+            where: { id: refreshToken.id },
+          });
+        }
+      } catch (error) {
+        console.error(error);
+      }
 
       res.status(401).json({ error: "Refresh token expired" });
       return;
@@ -60,14 +68,34 @@ router.post("/refresh", async (req, res) => {
 });
 
 router.post("/logout", async (req, res) => {
-  const token = req.cookies.refreshToken;
+  try {
+    const token = req.cookies.refreshToken;
 
-  if (token) {
-    const hash = hashRefreshToken(token);
+    if (token) {
+      const hash = hashRefreshToken(token);
+      const session = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hash },
+        select: { userId: true },
+      });
 
-    await prisma.refreshToken.deleteMany({
-      where: { tokenHash: hash },
-    });
+      if (session && (await deleteGuestUser(session.userId))) {
+        // Deleting the guest cascades all of their refresh sessions.
+      } else {
+        await prisma.refreshToken.deleteMany({ where: { tokenHash: hash } });
+      }
+    } else {
+      // The cookie can be missing when only the in-memory access token remains.
+      const authorization = req.headers.authorization;
+      const identity = authorization?.startsWith("Bearer ")
+        ? verifyAccessToken(authorization.slice("Bearer ".length))
+        : null;
+
+      if (identity?.isGuest) {
+        await deleteGuestUser(identity.userId);
+      }
+    }
+  } catch (error) {
+    console.error(error);
   }
 
   res.clearCookie("refreshToken", refreshCookieOptions);
