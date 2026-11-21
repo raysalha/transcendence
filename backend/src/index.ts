@@ -1,6 +1,6 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import { createServer } from "node:http";
 import authRouter from "./routes/auth.js";
 import avatarRouter from "./routes/avatar.js";
@@ -12,6 +12,7 @@ import surveyRouter from "./routes/survey.js";
 import usersRouter from "./routes/users.js";
 import { UPLOAD_DIR } from "./config/uploads.js";
 import { cleanupExpiredGuestUsers } from "./utils/guests.js";
+import { softErrorHandler, softErrors } from "./middleware/soft-errors.js";
 import { prisma } from "./prisma.js";
 import { startGameServerProxy } from "./game/game-proxy.js";
 import { createSocketServer } from "./socket.js";
@@ -27,24 +28,40 @@ app.use(cookieParser());
 
 app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", immutable: true }));
 
+// The Godot game server consumes real HTTP status codes; browser APIs use soft errors.
+app.use(gameResultsRouter);
+const gameErrorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  console.error(error);
+  res.status(500).json({ error: "Internal server error" });
+};
+app.use("/internal", gameErrorHandler);
+
+// Health checks and the game server need real status codes.
 app.get("/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: "ok" });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ status: error });
+    res.status(500).json({ error: "Server unhealthy" });
   }
 });
 
+app.use(softErrors);
+
 app.use("/auth", authRouter);
-app.use(gameResultsRouter);
 app.use(messagesRouter);
 app.use(friendsRouter);
 app.use(statsRouter);
 app.use(surveyRouter);
 app.use(usersRouter);
 app.use(avatarRouter);
+
+app.use((_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+app.use(softErrorHandler);
 
 createSocketServer(server, corsSettings);
 startGameServerProxy(server);

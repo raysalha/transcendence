@@ -194,23 +194,16 @@ export default function Chat() {
                       selected ? "bg-brand-500/15 text-ink" : "text-ink-soft hover:bg-white/5 hover:text-ink",
                     )}
                   >
-                    <Link to={profilePath(friend.username)} className="flex min-w-0 flex-1 items-center gap-3">
+                    <Link
+                      to={chatPath}
+                      aria-label={`Message ${friend.displayName || friend.username}`}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
                       <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{friend.displayName || friend.username}</p>
                         <p className="truncate text-xs text-ink-faint">@{friend.username}</p>
                       </div>
-                    </Link>
-                    <Link
-                      to={chatPath}
-                      aria-label={`Message ${friend.displayName || friend.username}`}
-                      title="Message"
-                      className={cn(
-                        "shrink-0 rounded-lg px-1.5 py-1 transition",
-                        selected ? "text-brand-300" : "text-ink-faint hover:text-brand-300",
-                      )}
-                    >
-                      ✉
                     </Link>
                   </div>
                 );
