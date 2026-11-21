@@ -17,6 +17,16 @@ export const registerSchema = z.object({
     .string({ error: "Password is required" })
     .min(8, "Password must be at least 8 characters")
     .max(128, "Password must be at most 128 characters"),
+  acceptedLegal: z.literal(true, {
+    error: "You must accept the Terms of Service and Privacy Policy",
+  }),
+});
+
+export const googleCompleteSchema = z.object({
+  pendingToken: z.string({ error: "Missing Google sign-in token" }).min(1, "Missing Google sign-in token"),
+  acceptedLegal: z.literal(true, {
+    error: "You must accept the Terms of Service and Privacy Policy",
+  }),
 });
 
 // Format Zod issues into a single readable sentence.

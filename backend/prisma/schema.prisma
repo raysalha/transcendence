@@ -20,6 +20,7 @@ model User {
   twoFactorSecret       String?
   isAdmin               Boolean  @default(false)
   surveyCompleted       Boolean  @default(false)
+  termsAcceptedAt       DateTime?
   marioPartyFamiliarity String?
   is42Student           Boolean?
   intraUsername         String?

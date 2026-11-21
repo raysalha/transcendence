@@ -4,7 +4,8 @@ import AppShell from "./components/AppShell";
 import RequireAuth from "./components/RequireAuth";
 import RequireAccount from "./components/RequireAccount";
 import { useAuth } from "./auth/AuthContext";
-import { AUTH_ROUTES } from "./lib/routes";
+import { RegistrationFlowProvider } from "./auth/RegistrationFlowContext";
+import { AUTH_ROUTES, PUBLIC_LEGAL_ROUTES } from "./lib/routes";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
@@ -21,6 +22,9 @@ import Leaderboard from "./pages/Leaderboard";
 import Game from "./pages/Game";
 import Survey from "./pages/Survey";
 import AdminSurvey from "./pages/AdminSurvey";
+import AcceptTerms from "./pages/AcceptTerms";
+import TermsOfService from "./pages/TermsOfService";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
 import NotFound from "./pages/NotFound";
 
 function SurveyGate({ children }: { children: React.ReactNode }) {
@@ -33,7 +37,10 @@ function SurveyGate({ children }: { children: React.ReactNode }) {
   // or is a guest (guests are not part of the survey flow).
   if (accessToken && user && !user.isGuest && user.surveyCompleted === false) {
     const deferred = sessionStorage.getItem("surveyDeferred") === "true";
-    const exempt = location.pathname === "/survey" || AUTH_ROUTES.includes(location.pathname);
+    const exempt =
+      location.pathname === "/survey" ||
+      AUTH_ROUTES.includes(location.pathname) ||
+      PUBLIC_LEGAL_ROUTES.includes(location.pathname);
 
     if (!deferred && !exempt) {
       return <Navigate to="/survey" replace />;
@@ -46,30 +53,35 @@ function SurveyGate({ children }: { children: React.ReactNode }) {
 function App() {
   return (
     <BrowserRouter>
-      <AppShell>
-        <SurveyGate>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/game" element={<Game />} />
-            <Route path="/leaderboards" element={<RequireAccount><Leaderboard /></RequireAccount>} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/login/2fa" element={<Login2FA />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/survey" element={<RequireAuth><RequireAccount><Survey /></RequireAccount></RequireAuth>} />
-            <Route path="/admin/survey" element={<RequireAuth><RequireAccount><AdminSurvey /></RequireAccount></RequireAuth>} />
-            <Route path="/settings" element={<RequireAuth><RequireAccount><Settings /></RequireAccount></RequireAuth>} />
-            <Route path="/settings/2fa" element={<RequireAuth><RequireAccount><Setup2FA /></RequireAccount></RequireAuth>} />
-            <Route path="/settings/password" element={<RequireAuth><RequireAccount><ChangePassword /></RequireAccount></RequireAuth>} />
-            <Route path="/settings/sessions" element={<RequireAuth><RequireAccount><Sessions /></RequireAccount></RequireAuth>} />
-            <Route path="/oauth/success" element={<OAuthSuccess />} />
-            <Route path="/chat" element={<RequireAccount><Chat /></RequireAccount>} />
-            <Route path="/friends" element={<RequireAccount><Friends /></RequireAccount>} />
-            <Route path="/profile" element={<RequireAccount><Profile /></RequireAccount>} />
-            <Route path="/profile/:username" element={<RequireAccount><Profile /></RequireAccount>} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </SurveyGate>
-      </AppShell>
+      <RegistrationFlowProvider>
+        <AppShell>
+          <SurveyGate>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/game" element={<Game />} />
+              <Route path="/leaderboards" element={<RequireAccount><Leaderboard /></RequireAccount>} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/login/2fa" element={<Login2FA />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/accept-terms" element={<AcceptTerms />} />
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/survey" element={<RequireAuth><RequireAccount><Survey /></RequireAccount></RequireAuth>} />
+              <Route path="/admin/survey" element={<RequireAuth><RequireAccount><AdminSurvey /></RequireAccount></RequireAuth>} />
+              <Route path="/settings" element={<RequireAuth><RequireAccount><Settings /></RequireAccount></RequireAuth>} />
+              <Route path="/settings/2fa" element={<RequireAuth><RequireAccount><Setup2FA /></RequireAccount></RequireAuth>} />
+              <Route path="/settings/password" element={<RequireAuth><RequireAccount><ChangePassword /></RequireAccount></RequireAuth>} />
+              <Route path="/settings/sessions" element={<RequireAuth><RequireAccount><Sessions /></RequireAccount></RequireAuth>} />
+              <Route path="/oauth/success" element={<OAuthSuccess />} />
+              <Route path="/chat" element={<RequireAccount><Chat /></RequireAccount>} />
+              <Route path="/friends" element={<RequireAccount><Friends /></RequireAccount>} />
+              <Route path="/profile" element={<RequireAccount><Profile /></RequireAccount>} />
+              <Route path="/profile/:username" element={<RequireAccount><Profile /></RequireAccount>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </SurveyGate>
+        </AppShell>
+      </RegistrationFlowProvider>
     </BrowserRouter>
   );
 }

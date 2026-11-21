@@ -19,7 +19,7 @@ router.post("/register", async (req, res) => {
       return;
     }
 
-    const { displayName, username, email, password } = result.data;
+    const { displayName, username, email, password, acceptedLegal } = result.data;
     const normalizedUsername = username.trim().toLowerCase();
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -46,6 +46,7 @@ router.post("/register", async (req, res) => {
         username: normalizedUsername,
         email: normalizedEmail,
         passwordHash,
+        termsAcceptedAt: acceptedLegal ? new Date() : null,
       },
       select: publicUserSelect,
     });

@@ -1,8 +1,15 @@
 import { Router } from "express";
-import { prisma } from "../../prisma.js";
-import { createSession } from "../../utils/session.js";
-import { googleOAuth2Client } from "../../auth/google.js";
 import { google } from "googleapis";
+
+import { googleOAuth2Client } from "../../auth/google.js";
+import { prisma } from "../../prisma.js";
+import { formatZodError, googleCompleteSchema } from "../../schemas/auth.js";
+import { createSession } from "../../utils/session.js";
+import {
+  createPendingGoogleToken,
+  verifyPendingGoogleToken,
+  type PendingGoogleIdentity,
+} from "../../utils/jwt.js";
 
 // Generate a random four-digit suffix for usernames.
 function randomDigits() {
@@ -25,19 +32,66 @@ async function generateUsername(email: string) {
   }
 }
 
+// Create or link the Google account only after the user accepts the legal terms.
+async function findOrCreateGoogleUser(identity: PendingGoogleIdentity) {
+  let user = await prisma.user.findUnique({
+    where: { googleId: identity.googleId },
+  });
+
+  if (!user) {
+    user = await prisma.user.findFirst({
+      where: { email: { equals: identity.email, mode: "insensitive" } },
+    });
+
+    if (user) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          googleId: identity.googleId,
+          ...(user.avatarUrl ? {} : { avatarUrl: identity.picture ?? null }),
+        },
+      });
+    } else {
+      const username = (await generateUsername(identity.email)).toLowerCase();
+      user = await prisma.user.create({
+        data: {
+          email: identity.email,
+          googleId: identity.googleId,
+          username,
+          avatarUrl: identity.picture ?? null,
+        },
+      });
+    }
+  }
+
+  if (!user.termsAcceptedAt) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { termsAcceptedAt: new Date() },
+    });
+  }
+
+  return user;
+}
+
+function frontendUrl() {
+  return (process.env.FRONTEND_URL ?? "").replace(/\/$/, "");
+}
+
 const router = Router();
 
-// Start the Google OAuth flow.
+// Start the Google OAuth flow. The user picks an account before seeing the terms.
 router.get("/google", (_req, res) => {
   const url = googleOAuth2Client.generateAuthUrl({
     access_type: "offline",
     scope: ["openid", "email", "profile"],
+    prompt: "select_account",
   });
 
   res.redirect(url);
 });
 
-// Handle the Google OAuth callback and start a session.
+// Handle the Google callback, but do not create a session until legal acceptance.
 router.get("/google/callback", async (req, res) => {
   try {
     const { code } = req.query;
@@ -47,12 +101,10 @@ router.get("/google/callback", async (req, res) => {
       return;
     }
 
-    // Exchange authorization code for Google tokens
     const { tokens } = await googleOAuth2Client.getToken(code);
 
     googleOAuth2Client.setCredentials(tokens);
 
-    // Get Google account information
     const oauth2 = google.oauth2({
       auth: googleOAuth2Client,
       version: "v2",
@@ -65,51 +117,50 @@ router.get("/google/callback", async (req, res) => {
       return;
     }
 
-    const email = data.email.toLowerCase();
-
-    // Find user by Google ID
-    let user = await prisma.user.findUnique({
-      where: { googleId: data.id },
+    const pendingToken = createPendingGoogleToken({
+      googleId: data.id,
+      email: data.email.toLowerCase(),
+      picture: data.picture ?? null,
     });
 
-    // Google account doesn't exist yet
-    if (!user) {
-      // Check whether an account already exists with this email
-      user = await prisma.user.findFirst({
-        where: { email: { equals: email, mode: "insensitive" } },
-      });
-
-      if (user) {
-        // Link Google to existing account. Keep a custom avatar if one exists.
-        user = await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            googleId: data.id,
-            ...(user.avatarUrl ? {} : { avatarUrl: data.picture ?? null }),
-          },
-        });
-      } else {
-        // Create new account
-        const username = (await generateUsername(data.email)).toLowerCase();
-        user = await prisma.user.create({
-          data: {
-            email,
-            googleId: data.id,
-            username: username,
-            avatarUrl: data.picture ?? null,
-          },
-        });
-      }
-    }
-
-    await createSession(res, user.id, "Google login");
-
-    // Redirect to React
-    res.redirect(process.env.FRONTEND_URL + "/oauth/success");
+    // The token is in the fragment so it is never sent in this redirect's HTTP request.
+    res.redirect(`${frontendUrl()}/accept-terms#google=${encodeURIComponent(pendingToken)}`);
   } catch (error) {
     console.error(error);
 
     res.status(500).json({ error: "Google OAuth failed" });
+  }
+});
+
+// Finish Google signup after the acceptance screen.
+router.post("/google/complete", async (req, res) => {
+  try {
+    const result = googleCompleteSchema.safeParse(req.body);
+
+    if (!result.success) {
+      res.status(400).json({
+        error: formatZodError(result.error),
+        details: result.error.issues,
+      });
+      return;
+    }
+
+    const identity = verifyPendingGoogleToken(result.data.pendingToken);
+
+    if (!identity) {
+      res.status(400).json({ error: "Google sign-in expired. Please try again." });
+      return;
+    }
+
+    const user = await findOrCreateGoogleUser(identity);
+
+    await createSession(res, user.id, "Google login");
+
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({ error: "Google sign-in failed" });
   }
 });
 

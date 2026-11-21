@@ -8,29 +8,31 @@ import Button from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createGuest, register } from "../api/auth";
+import { createGuest } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
+import { useRegistrationFlow } from "../auth/RegistrationFlowContext";
 import { validateUsername } from "../lib/validation";
 
 export default function Register() {
   const navigate = useNavigate();
   const auth = useAuth();
+  const { pendingRegistration, startRegistration } = useRegistrationFlow();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confPassword, setConfPassword] = useState("");
-  const [displayName, setName] = useState("");
-  const [username, setUsername] = useState("");
+  const draft = pendingRegistration;
 
-  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState(draft?.email ?? "");
+  const [password, setPassword] = useState(draft?.password ?? "");
+  const [confPassword, setConfPassword] = useState(draft?.password ?? "");
+  const [displayName, setName] = useState(draft?.displayName ?? "");
+  const [username, setUsername] = useState(draft?.username ?? "");
+
   const [guestLoading, setGuestLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
-    setLoading(true);
 
     try {
       if (password !== confPassword) throw new Error("Passwords do not match");
@@ -38,18 +40,10 @@ export default function Register() {
       const { username: normalizedUsername, error: usernameError } = validateUsername(username);
       if (usernameError) throw new Error(usernameError);
 
-      const result = await register({ displayName, username: normalizedUsername, email, password });
-
-      if (result?.accessToken && result?.sessionId && result?.user) {
-        auth.login(result.accessToken, result.sessionId, result.user);
-        navigate("/");
-      } else {
-        navigate("/login");
-      }
+      startRegistration({ displayName, username: normalizedUsername, email, password });
+      navigate("/accept-terms");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Something went wrong");
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -127,8 +121,8 @@ export default function Register() {
 
           {error && <Alert variant="danger">{error}</Alert>}
 
-          <Button type="submit" size="lg" fullWidth loading={loading}>
-            {loading ? "Creating account..." : "Create account"}
+          <Button type="submit" size="lg" fullWidth>
+            Create account
           </Button>
         </form>
 
@@ -145,7 +139,7 @@ export default function Register() {
       </Card>
 
       <p className="mt-6 text-center text-xs text-ink-faint">
-        By creating an account, you agree to our Terms &amp; Privacy Policy.
+        On the next step you’ll review and accept our Terms &amp; Privacy Policy.
       </p>
     </AuthLayout>
   );

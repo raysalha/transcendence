@@ -5,6 +5,7 @@ export interface RegisterRequest {
   username: string;
   email: string;
   password: string;
+  acceptedLegal: true;
 }
 
 export interface LoginRequest {
@@ -37,6 +38,13 @@ export function register(data: RegisterRequest) {
   return apiFetch("/auth/register", {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+export function completeGoogleRegistration(pendingToken: string) {
+  return apiFetch("/auth/google/complete", {
+    method: "POST",
+    body: JSON.stringify({ pendingToken, acceptedLegal: true }),
   });
 }
 

@@ -4,6 +4,8 @@ import { useAuth } from "../auth/AuthContext";
 import { logout as apiLogout } from "../api/auth";
 import { cn } from "../lib/cn";
 import { AUTH_ROUTES } from "../lib/routes";
+import CookieNotice from "./CookieNotice";
+import SiteFooter from "./SiteFooter";
 import Avatar from "./ui/Avatar";
 import Brand from "./ui/Brand";
 import Button, { ButtonLink } from "./ui/Button";
@@ -177,6 +179,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <main className="relative z-10 flex flex-1 flex-col">{children}</main>
         </>
       )}
+
+      <SiteFooter />
+      <CookieNotice />
     </div>
   );
 }
