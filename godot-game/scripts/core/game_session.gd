@@ -99,7 +99,7 @@ var minigame_active := false
 var _round_minigame_pending := false
 var _minigame_rotation_index := 0
 
-const MINIGAME_ROTATION := ["leaf_leap", "coin_scramble", "button_mash"]
+const MINIGAME_ROTATION := ["speed_hockey", "leaf_leap", "coin_scramble", "button_mash"]
 
 
 func _init() -> void:
@@ -454,6 +454,8 @@ func start_minigame(name: String = "") -> bool:
 			"isBot": _is_automated(p),
 			"botDifficulty": p.bot_difficulty,
 			"characterId": p.character_id,
+			"stars": p.stars,
+			"coins": p.coins,
 		})
 	current_minigame = instance
 	current_minigame.state_updated.connect(func(s): minigame_state_updated.emit(s))

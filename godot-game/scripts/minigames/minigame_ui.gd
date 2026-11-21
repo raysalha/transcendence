@@ -71,6 +71,8 @@ static func _score_part(result: Dictionary) -> String:
 		return "%.2f s" % (float(ms) / 1000.0) if ms > 0 else ""
 	if result.has("yards"):
 		return "%d yd" % int(result.get("yards", 0))
+	if result.has("goals"):
+		return "%d goals" % int(result.get("goals", 0))
 	if result.has("score"):
 		var score := int(result.get("score", 0))
 		if result.has("presses") and score <= 0:

@@ -80,16 +80,18 @@ static func for_minigame(host: Node, players: Array, local_number: int, kind: St
 			actions = ["up", "left", "down", "right"]
 		elif kind == "jump":
 			actions = ["left", "right"]
+		elif kind == "updown":
+			actions = ["up", "down"]
 		else:
 			actions = ["online_mash"] if local_number > 0 and host.get_tree().get_meta("online_mode", false) else ["primary"]
 
-		var text: String = str({"move": "Move", "jump": "Jump", "mash": "Mash"}.get(kind, ""))
+		var text: String = str({"move": "Move", "jump": "Jump", "mash": "Mash", "updown": "Move"}.get(kind, ""))
 
 		hints.entries.append({
 			"slot": slot,
 			"prefix": "P%d" % player.player_number,
 			"actions": actions,
-			"movement": kind != "mash",
+			"movement": kind != "mash" and kind != "updown",
 			"text": text,
 		})
 

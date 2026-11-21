@@ -53,6 +53,10 @@ text = "Button Mash"
 layout_mode = 2
 text = "Leaf Leap"
 
+[node name="SpeedHockeyButton" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+text = "Speed Hockey"
+
 [node name="BackButton" type="Button" parent="VBoxContainer" unique_id=482986206]
 layout_mode = 2
 text = "Back"
@@ -60,4 +64,5 @@ text = "Back"
 [connection signal="pressed" from="VBoxContainer/CoinScrambleButton" to="." method="_on_coin_scramble_pressed"]
 [connection signal="pressed" from="VBoxContainer/ButtonMashButton" to="." method="_on_button_mash_pressed"]
 [connection signal="pressed" from="VBoxContainer/LeafLeapButton" to="." method="_on_leaf_leap_pressed"]
+[connection signal="pressed" from="VBoxContainer/SpeedHockeyButton" to="." method="_on_speed_hockey_pressed"]
 [connection signal="pressed" from="VBoxContainer/BackButton" to="." method="_on_back_button_pressed"]

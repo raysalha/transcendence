@@ -13,6 +13,10 @@ func _on_leaf_leap_pressed() -> void:
 	_launch("leaf_leap")
 
 
+func _on_speed_hockey_pressed() -> void:
+	_launch("speed_hockey")
+
+
 func _on_back_button_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 

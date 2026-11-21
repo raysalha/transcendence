@@ -1,4 +1,4 @@
-GODOT ?= godot
+GODOT ?= /home/rsalha/Downloads/godot.x86_64
 GODOT_PROJECT := $(CURDIR)/godot-game
 GODOT_BUILD := $(GODOT_PROJECT)/build
 

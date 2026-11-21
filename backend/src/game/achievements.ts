@@ -229,6 +229,30 @@ export const ACHIEVEMENTS: Achievement[] = [
     category: "MINIGAME",
     check: (context) => minigameWins(context, "button_mash") >= 1,
   },
+  {
+    id: "speed_hockey_win",
+    title: "Puck Champion",
+    description: "Win a round of Speed Hockey.",
+    icon: "🏒",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "speed_hockey") >= 1,
+  },
+  {
+    id: "speed_hockey_hat_trick",
+    title: "Hat Trick",
+    description: "Score 3 goals in a round of Speed Hockey.",
+    icon: "🎩",
+    category: "MINIGAME",
+    check: (context) => bestScore(context, "speed_hockey") >= 3,
+  },
+  {
+    id: "speed_hockey_five_wins",
+    title: "Puck Legend",
+    description: "Win 5 rounds of Speed Hockey.",
+    icon: "🥇",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "speed_hockey") >= 5,
+  },
 ];
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;

@@ -7,12 +7,14 @@ const SESSION_PATHS := {
 	"coin_scramble": "res://scripts/core/minigames/coin_scramble_session.gd",
 	"button_mash": "res://scripts/core/minigames/button_mash_session.gd",
 	"leaf_leap": "res://scripts/core/minigames/leaf_leap_session.gd",
+	"speed_hockey": "res://scripts/core/minigames/speed_hockey_session.gd",
 }
 
 const SCENE_PATHS := {
 	"coin_scramble": "res://scenes/minigames/coin_scramble.tscn",
 	"button_mash": "res://scenes/minigames/button_mash.tscn",
 	"leaf_leap": "res://scenes/minigames/leaf_leap.tscn",
+	"speed_hockey": "res://scenes/minigames/speed_hockey.tscn",
 }
 
 

@@ -29,6 +29,13 @@ export const MINIGAMES: MinigameDefinition[] = [
     scoreLabel: "Fastest time",
     scoreUnit: "s",
   },
+  {
+    id: "speed_hockey",
+    name: "Speed Hockey",
+    icon: "🏒",
+    scoreLabel: "Most goals",
+    scoreUnit: "goals",
+  },
 ];
 
 export const MINIGAME_IDS = MINIGAMES.map((minigame) => minigame.id);
