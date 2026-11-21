@@ -11,6 +11,7 @@ export const MINIGAME_TABS: MinigameTab[] = [
   { id: "leaf_leap", name: "Leaf Leap", icon: "🍃", scoreLabel: "Best height", scoreUnit: "yards" },
   { id: "coin_scramble", name: "Coin Scramble", icon: "🪙", scoreLabel: "Best haul", scoreUnit: "coins" },
   { id: "button_mash", name: "Button Mash", icon: "👊", scoreLabel: "Fastest time", scoreUnit: "s" },
+  { id: "pushy_penguins", name: "Minesweeper", icon: "💣", scoreLabel: "Best finish", scoreUnit: "pts" },
 ];
 
 export function findMinigameTab(id: string): MinigameTab | undefined {

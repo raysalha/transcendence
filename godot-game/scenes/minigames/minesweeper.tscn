@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://cq7pushy001"]
+
+[ext_resource type="Script" path="res://scripts/minigames/minesweeper.gd" id="1_minesweeper"]
+
+[node name="Minesweeper" type="Node2D" unique_id=1820001001]
+texture_filter = 1
+script = ExtResource("1_minesweeper")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1820001002]
+position = Vector2(576, 324)
+
+[node name="Players" type="Node2D" parent="." unique_id=1820001003]
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1820001004]
+
+[node name="TitleLabel" type="Label" parent="UI" unique_id=1820001005]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 10.0
+offset_bottom = 54.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+text = "MINESWEEPER"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="UI" unique_id=1820001006]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 56.0
+offset_bottom = 96.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "Get ready!"
+horizontal_alignment = 1
+
+[node name="ResultsBackdrop" type="ColorRect" parent="UI" unique_id=1820001007]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.08, 0.12, 0.72)
+
+[node name="WinnerLabel" type="Label" parent="UI" unique_id=1820001008]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 96.0
+offset_top = 72.0
+offset_right = -96.0
+offset_bottom = -72.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

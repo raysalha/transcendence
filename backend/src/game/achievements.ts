@@ -229,6 +229,30 @@ export const ACHIEVEMENTS: Achievement[] = [
     category: "MINIGAME",
     check: (context) => minigameWins(context, "button_mash") >= 1,
   },
+  {
+    id: "pushy_penguins_win",
+    title: "Last Penguin Standing",
+    description: "Finish 1st in Minesweeper.",
+    icon: "🐧",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "pushy_penguins") >= 1,
+  },
+  {
+    id: "pushy_penguins_three_wins",
+    title: "Penguin Dynamo",
+    description: "Finish 1st in Minesweeper 3 times.",
+    icon: "❄️",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "pushy_penguins") >= 3,
+  },
+  {
+    id: "pushy_penguins_ten_wins",
+    title: "Penguin Legend",
+    description: "Finish 1st in Minesweeper 10 times.",
+    icon: "🏆",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "pushy_penguins") >= 10,
+  },
 ];
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
