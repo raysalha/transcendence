@@ -253,6 +253,30 @@ export const ACHIEVEMENTS: Achievement[] = [
     category: "MINIGAME",
     check: (context) => minigameWins(context, "speed_hockey") >= 5,
   },
+  {
+    id: "pushy_penguins_win",
+    title: "Last Penguin Standing",
+    description: "Finish 1st in Minesweeper.",
+    icon: "🐧",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "pushy_penguins") >= 1,
+  },
+  {
+    id: "pushy_penguins_three_wins",
+    title: "Penguin Dynamo",
+    description: "Finish 1st in Minesweeper 3 times.",
+    icon: "❄️",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "pushy_penguins") >= 3,
+  },
+  {
+    id: "pushy_penguins_ten_wins",
+    title: "Penguin Legend",
+    description: "Finish 1st in Minesweeper 10 times.",
+    icon: "🏆",
+    category: "MINIGAME",
+    check: (context) => minigameWins(context, "pushy_penguins") >= 10,
+  },
 ];
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
@@ -333,7 +357,7 @@ export async function evaluateAchievements(db: DatabaseClient, userId: string, m
   };
 
   const unlockedIds = ACHIEVEMENTS.filter((achievement) => achievement.check(context)).map(
-    (achievement) => achievement.id,
+    (achievement) => achievement.id
   );
 
   if (unlockedIds.length === 0) return [];

@@ -36,6 +36,13 @@ export const MINIGAMES: MinigameDefinition[] = [
     scoreLabel: "Most goals",
     scoreUnit: "goals",
   },
+  {
+    id: "pushy_penguins",
+    name: "Minesweeper",
+    icon: "💣",
+    scoreLabel: "Best finish",
+    scoreUnit: "pts",
+  },
 ];
 
 export const MINIGAME_IDS = MINIGAMES.map((minigame) => minigame.id);

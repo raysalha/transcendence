@@ -8,6 +8,7 @@ const SESSION_PATHS := {
 	"button_mash": "res://scripts/core/minigames/button_mash_session.gd",
 	"leaf_leap": "res://scripts/core/minigames/leaf_leap_session.gd",
 	"speed_hockey": "res://scripts/core/minigames/speed_hockey_session.gd",
+	"pushy_penguins": "res://scripts/core/minigames/minesweeper_session.gd",
 }
 
 const SCENE_PATHS := {
@@ -15,6 +16,7 @@ const SCENE_PATHS := {
 	"button_mash": "res://scenes/minigames/button_mash.tscn",
 	"leaf_leap": "res://scenes/minigames/leaf_leap.tscn",
 	"speed_hockey": "res://scenes/minigames/speed_hockey.tscn",
+	"pushy_penguins": "res://scenes/minigames/minesweeper.tscn",
 }
 
 
