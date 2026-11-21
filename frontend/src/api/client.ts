@@ -47,7 +47,9 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
       response.statusText ??
       "Unknown Error";
 
-    throw new Error(message);
+    const error = new Error(message) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
   }
 
   if (payload !== null) return payload;

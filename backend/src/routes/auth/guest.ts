@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
+import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { createAccessToken, getRefreshExpiration } from "../../utils/jwt.js";
 import { generateRefreshToken, hashRefreshToken } from "../../utils/refresh.js";
@@ -50,9 +51,7 @@ router.post("/guest", async (_req, res) => {
     });
 
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      ...refreshCookieOptions,
       expires: expiresAt,
     });
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { refresh } from "../api/auth";
 import { getFriends, getMyProfile, type PublicUser } from "../api/users";
 import Alert from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/Button";
@@ -51,7 +50,7 @@ export default function Game() {
   const socketRef = useRef(auth.socket);
   const joinRoom = (searchParams.get("join") || "").trim().toUpperCase();
 
-  // Refresh the session and pass the player's name to the embedded Godot client.
+  // Ensure the access token is fresh and pass the player's name to Godot.
   useEffect(() => {
     if (auth.loading) return;
     if (!auth.accessToken) {
@@ -60,14 +59,14 @@ export default function Game() {
     }
 
     let active = true;
-    refresh()
+    auth
+      .ensureFreshToken()
       .then(async (session) => {
         if (!active) return;
         if (!session) {
           setSessionError(true);
           return;
         }
-        auth.login(session.accessToken, session.sessionId, session.user);
         try {
           const profile = await getMyProfile(session.accessToken);
           if (!active || !profile) return;
@@ -93,16 +92,23 @@ export default function Game() {
   const accessToken = auth.accessToken;
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      delete window.__GAME_ACCESS_TOKEN;
+      return;
+    }
 
     // The Godot export is served from this origin and reads the token from its
     // parent window. It is never included in the iframe URL or persisted.
+    // Keep the old value in place until the new one is assigned so a refresh
+    // cannot leave Godot with an empty bridge value mid-update.
     window.__GAME_ACCESS_TOKEN = accessToken;
     window.__GAME_IS_GUEST = auth.user?.isGuest === true;
     const configuredUrl = import.meta.env.VITE_GAME_SERVER_URL;
     window.__GAME_SERVER_URL =
       configuredUrl || `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:3000`;
+  }, [accessToken, auth.user?.isGuest]);
 
+  useEffect(() => {
     return () => {
       delete window.__GAME_ACCESS_TOKEN;
       delete window.__GAME_SERVER_URL;
@@ -111,7 +117,7 @@ export default function Game() {
       delete window.__GAME_USERNAME;
       delete window.__GAME_IS_GUEST;
     };
-  }, [accessToken, auth.user?.isGuest]);
+  }, []);
 
   // Invite links open /game?join=CODE. Godot reads this bridge value (or the
   // iframe URL below) and joins the room automatically after the socket opens.
