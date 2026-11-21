@@ -58,6 +58,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const isAuthRoute = AUTH_ROUTES.includes(location.pathname);
+  const isGameRoute = location.pathname === "/game";
   const isGuest = user?.isGuest === true;
   const hasAccount = Boolean(user) && !isGuest;
   const userLabel = user ? user.displayName || user.username || user.email : "";
@@ -180,8 +181,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </>
       )}
 
-      <SiteFooter />
-      <CookieNotice />
+      {!isGameRoute && <SiteFooter />}
+      {!isGameRoute && <CookieNotice />}
     </div>
   );
 }

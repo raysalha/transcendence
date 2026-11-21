@@ -259,7 +259,7 @@ export default function Game() {
   }
 
   return (
-    <div className="h-full min-h-[32rem] w-full bg-black">
+    <div className="h-[calc(100dvh-4rem)] w-full bg-black">
       <iframe
         title="Online board game"
         src={joinRoom ? `/godot/index.html?join=${encodeURIComponent(joinRoom)}` : "/godot/index.html"}
