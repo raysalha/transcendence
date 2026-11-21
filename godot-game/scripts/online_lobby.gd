@@ -56,8 +56,9 @@ func _ready():
 	_select_map(NetworkManager.last_map_id)
 	if NetworkManager.has_room_state:
 		_on_room_state(NetworkManager.last_room_id, NetworkManager.last_room_players, NetworkManager.last_host_user_id)
+	else:
+		_populate_friends()
 	_update_ui()
-	_populate_friends()
 
 
 func _populate_friends() -> void:
@@ -71,21 +72,32 @@ func _populate_friends() -> void:
 		friends_hint.text = "Sign in with an account to invite friends."
 		return
 
+	var lobby_ids := {}
+	for player in players:
+		lobby_ids[str(player.get("userId", ""))] = true
+
 	friends_hint.text = "Invites are sent as chat messages."
 	for entry in friends:
 		if not entry is Dictionary:
 			continue
 		var friend: Dictionary = entry
-		var username := str(friend.get("username", "")).strip_edges()
+		var username := _json_string(friend, "username")
 		if username.is_empty():
 			continue
-		var display_name := str(friend.get("displayName", "")).strip_edges()
+		var display_name := _json_string(friend, "displayName")
 		if display_name.is_empty():
-			display_name = "@" + username
-		friends_rows.add_child(_create_friend_invite_row(display_name, "@" + username, username))
+			display_name = username
+		var friend_id := _json_string(friend, "id")
+		var in_lobby := not friend_id.is_empty() and lobby_ids.has(friend_id)
+		friends_rows.add_child(_create_friend_invite_row(display_name, "@" + username, username, in_lobby))
 
 
-func _create_friend_invite_row(display_text: String, tooltip_text: String, username: String) -> HBoxContainer:
+func _json_string(entry: Dictionary, key: String) -> String:
+	var value = entry.get(key, null)
+	return "" if value == null else str(value).strip_edges()
+
+
+func _create_friend_invite_row(display_text: String, tooltip_text: String, username: String, in_lobby: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size = Vector2(0, 34)
 
@@ -96,9 +108,11 @@ func _create_friend_invite_row(display_text: String, tooltip_text: String, usern
 	name_label.text_overrun_behavior = 3
 
 	var invite_button := Button.new()
-	invite_button.text = "Invite"
-	invite_button.tooltip_text = "Send this room's link in chat"
-	invite_button.pressed.connect(_on_invite_pressed.bind(username))
+	invite_button.text = "In lobby" if in_lobby else "Invite"
+	invite_button.tooltip_text = "Already in this lobby" if in_lobby else "Send this room's link in chat"
+	invite_button.disabled = in_lobby
+	if not in_lobby:
+		invite_button.pressed.connect(_on_invite_pressed.bind(username))
 
 	row.add_child(name_label)
 	row.add_child(invite_button)
@@ -188,6 +202,7 @@ func _on_room_state(rid: String, plist: Array, h_uid: String):
 	room_id = rid
 	players = plist
 	host_user_id = h_uid
+	_populate_friends()
 	is_host = (host_user_id == NetworkManager.user_id)
 	_updating_ui = true
 	turns_option.disabled = not is_host

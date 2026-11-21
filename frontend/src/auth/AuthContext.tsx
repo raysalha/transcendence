@@ -214,11 +214,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const newSocket = createSocket(accessToken);
-
-    newSocket.on("connect_error", (err) => {
-      console.error("Socket connection error:", err.message);
-    });
-
     setSocket(newSocket);
 
     return () => {

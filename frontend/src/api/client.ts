@@ -30,7 +30,9 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
   const contentType = response.headers.get("content-type") ?? "";
   const payload = contentType.includes("application/json") ? await response.json().catch(() => null) : null;
 
-  if (!response.ok) {
+  // Expected failures come back as HTTP 200 with { error, status }; keep the
+  // original status on the error so callers can still react to 401s.
+  if (!response.ok || typeof payload?.error === "string") {
     // Prefer the first detailed Zod message, then the top-level error text.
     const detailMessage = Array.isArray(payload?.details)
       ? payload.details.find((detail: unknown) => {
@@ -48,7 +50,7 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
       "Unknown Error";
 
     const error = new Error(message) as Error & { status?: number };
-    error.status = response.status;
+    error.status = typeof payload?.status === "number" ? payload.status : response.status;
     throw error;
   }
 
