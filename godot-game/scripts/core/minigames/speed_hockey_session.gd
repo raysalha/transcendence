@@ -97,8 +97,14 @@ func start(player_configs: Array, rng: GameRNG = null) -> void:
 		return int(a["number"]) < int(b["number"])
 	)
 
+	var rank_by_seat := [0, 0, 0, 0]
 	for rank in range(PLAYER_COUNT):
-		var i := int(ranking[rank]["index"])
+		rank_by_seat[int(ranking[rank]["index"])] = rank
+
+	# Keep players in seat order. Inputs arrive as player_number - 1 and every
+	# per-player array is seat-indexed, so rank must only decide team and paddle.
+	for i in range(PLAYER_COUNT):
+		var rank := int(rank_by_seat[i])
 		var cfg: Dictionary = player_configs[i] if i < player_configs.size() else {}
 		var difficulty := clampi(int(cfg.get("botDifficulty", 1)), 0, 2)
 		var team := int(TEAM_BY_RANK[rank])
@@ -107,7 +113,7 @@ func start(player_configs: Array, rng: GameRNG = null) -> void:
 		_team_of[i] = team
 		_paddle_x[i] = float(PADDLE_X_BY_RANK[rank])
 		_bot_targets[i] = y
-		_team_players[team].append(int(ranking[rank]["number"]))
+		_team_players[team].append(i + 1)
 		players.append({
 			"player_number": i + 1,
 			"name": str(cfg.get("name", "Player %d" % (i + 1))),

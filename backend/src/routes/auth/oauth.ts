@@ -80,18 +80,18 @@ function frontendUrl() {
 
 const router = Router();
 
-// Start the Google OAuth flow. The user picks an account before seeing the terms.
+// Start the Google OAuth flow.
 router.get("/google", (_req, res) => {
   const url = googleOAuth2Client.generateAuthUrl({
     access_type: "offline",
     scope: ["openid", "email", "profile"],
-    prompt: "select_account",
+    // prompt: "select_account",
   });
 
   res.redirect(url);
 });
 
-// Handle the Google callback, but do not create a session until legal acceptance.
+// Handle the Google callback. Returning users sign in directly; new users see legal terms.
 router.get("/google/callback", async (req, res) => {
   try {
     const { code } = req.query;
@@ -117,11 +117,28 @@ router.get("/google/callback", async (req, res) => {
       return;
     }
 
-    const pendingToken = createPendingGoogleToken({
+    const identity = {
       googleId: data.id,
       email: data.email.toLowerCase(),
       picture: data.picture ?? null,
-    });
+    };
+
+    const existingUser =
+      (await prisma.user.findUnique({ where: { googleId: identity.googleId } })) ??
+      (await prisma.user.findFirst({
+        where: { email: { equals: identity.email, mode: "insensitive" } },
+      }));
+
+    // Returning users have already accepted the terms, so finish sign-in directly.
+    if (existingUser?.termsAcceptedAt) {
+      const user = await findOrCreateGoogleUser(identity);
+
+      await createSession(res, user.id, "Google login");
+      res.redirect(`${frontendUrl()}/oauth/success`);
+      return;
+    }
+
+    const pendingToken = createPendingGoogleToken(identity);
 
     // The token is in the fragment so it is never sent in this redirect's HTTP request.
     res.redirect(`${frontendUrl()}/accept-terms#google=${encodeURIComponent(pendingToken)}`);

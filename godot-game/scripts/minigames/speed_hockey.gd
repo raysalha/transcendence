@@ -19,7 +19,6 @@ const ICE := Color(0.86, 0.94, 1.0)
 const RINK_FRAME := Color(0.12, 0.24, 0.36)
 
 @onready var timer_label: Label = $UI/TimerLabel
-@onready var score_label: Label = $UI/ScoreLabel
 @onready var banner_label: Label = $UI/BannerLabel
 @onready var results_backdrop: ColorRect = $UI/ResultsBackdrop
 @onready var winner_label: Label = $UI/WinnerLabel
@@ -142,8 +141,6 @@ func _update_ui() -> void:
 		timer_label.text = "Time!"
 	else:
 		timer_label.text = "Time: %02d" % ceili(maxf(float(state.get("timeLeft", 0.0)), 0.0))
-
-	score_label.text = "%s  vs  %s   (first to %d)" % [_team_label(0), _team_label(1), first_to]
 
 	if phase == "goal":
 		var scoring_team := int(state.get("winnerTeam", -1))

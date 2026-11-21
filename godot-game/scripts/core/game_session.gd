@@ -99,7 +99,7 @@ var minigame_active := false
 var _round_minigame_pending := false
 var _minigame_rotation_index := 0
 
-const MINIGAME_ROTATION := ["pushy_penguins", "speed_hockey", "leaf_leap", "coin_scramble", "button_mash"]
+const MINIGAME_ROTATION := ["speed_hockey", "pushy_penguins", "leaf_leap", "coin_scramble", "button_mash"]
 
 func _init() -> void:
 	board_map = BoardMap.new()

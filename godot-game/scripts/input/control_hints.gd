@@ -83,7 +83,7 @@ static func for_minigame(host: Node, players: Array, local_number: int, kind: St
 		elif kind == "updown":
 			actions = ["up", "down"]
 		else:
-			actions = ["online_mash"] if local_number > 0 and host.get_tree().get_meta("online_mode", false) else ["primary"]
+			actions = ["primary"]
 
 		var text: String = str({"move": "Move", "jump": "Jump", "mash": "Mash", "updown": "Move"}.get(kind, ""))
 

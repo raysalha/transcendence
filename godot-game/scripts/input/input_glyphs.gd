@@ -19,7 +19,6 @@ static func glyph(slot: int, action: String) -> AtlasTexture:
 
 		var row: int = {
 			"primary": 4,
-			"online_mash": 4,
 			"accept": 4,
 			"roll": 4,
 			"item": 2,
@@ -51,7 +50,6 @@ static func glyph(slot: int, action: String) -> AtlasTexture:
 				KEY_DOWN: Vector2i(12, 14),
 				KEY_RIGHT: Vector2i(12, 15),
 				KEY_ENTER: Vector2i(8, 24),
-				KEY_SPACE: Vector2i(8, 8),
 				KEY_ESCAPE: Vector2i(8, 0),
 			}.get(key, Vector2i(8, 0))
 

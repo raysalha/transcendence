@@ -102,10 +102,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if GameInput.gameplay_blocked():
 		return
-	var action := "online_mash" if local_player_number > 0 and get_tree().get_meta("online_mode", false) else "primary"
 	for index in _local_player_indices():
 		var slot := _slot_for(index + 1)
-		if GameInput.matches(event, slot, action):
+		if GameInput.matches(event, slot, "primary"):
 			input_requested.emit(index + 1, {"button": "space"})
 			_play_punch(index)
 			# Let the autoload observe the device before consuming GUI input.

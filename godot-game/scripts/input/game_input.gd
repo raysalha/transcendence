@@ -83,7 +83,6 @@ func key_for(slot: int, action: String) -> int:
 
 	return {
 		"primary": KEYS[clampi(slot - 1, 0, 3)][0],
-		"online_mash": KEY_SPACE,
 		"accept": KEY_ENTER,
 		"roll": KEY_Z,
 		"item": KEY_X,
@@ -96,7 +95,6 @@ func key_for(slot: int, action: String) -> int:
 func button_for(action: String) -> int:
 	return {
 		"primary": JOY_BUTTON_A,
-		"online_mash": JOY_BUTTON_A,
 		"accept": JOY_BUTTON_A,
 		"roll": JOY_BUTTON_A,
 		"item": JOY_BUTTON_X,
@@ -251,7 +249,7 @@ func _input(event: InputEvent) -> void:
 			if KEYS[i].has(event.physical_keycode):
 				keyboard_slot = i + 1
 
-		if event.physical_keycode in [KEY_Z, KEY_X, KEY_C, KEY_ENTER, KEY_ESCAPE, KEY_SPACE]:
+		if event.physical_keycode in [KEY_Z, KEY_X, KEY_C, KEY_ENTER, KEY_ESCAPE]:
 			keyboard_slot = int(scene.input_slot()) if scene.has_method("input_slot") else 1
 
 		if keyboard_slot > 0:
