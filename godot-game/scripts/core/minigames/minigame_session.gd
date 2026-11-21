@@ -25,3 +25,14 @@ func set_player_automated(_player_index: int, _automated: bool) -> void:
 
 func to_state_dict() -> Dictionary:
 	return {}
+
+
+# Competition ranking: equal scores share a rank and that rank's coin reward.
+static func assign_tied_rewards(results: Array, tie_keys: Array, coin_rewards: Array) -> void:
+	var rank := 1
+	for i in range(results.size()):
+		if i > 0 and tie_keys[i] != tie_keys[i - 1]:
+			rank = i + 1
+		var result: Dictionary = results[i]
+		result["rank"] = rank
+		result["coins"] = int(coin_rewards[mini(rank - 1, coin_rewards.size() - 1)])

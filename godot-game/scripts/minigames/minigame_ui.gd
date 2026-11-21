@@ -34,10 +34,14 @@ static func show_results_panel(backdrop: ColorRect, label: Label, game_title: St
 
 static func format_results(game_title: String, results: Array) -> String:
 	var lines: PackedStringArray = [game_title.to_upper(), ""]
-	var rank := 1
+	var next_rank := 1
 	for result in results:
 		if not (result is Dictionary):
 			continue
+		var rank := int(result.get("rank", 0))
+		if rank <= 0:
+			rank = next_rank
+		next_rank = rank + 1
 		var player_number := int(result.get("player_number", 0))
 		var name := str(result.get("player_name", "Player %d" % player_number))
 		if name.strip_edges().is_empty():
@@ -53,8 +57,7 @@ static func format_results(game_title: String, results: Array) -> String:
 			lines.append("%d. %s  (+%d coins)" % [rank, name, coins])
 		else:
 			lines.append("%d. %s  -  %s  (+%d coins)" % [rank, name, score_part, coins])
-		rank += 1
-	if rank == 1:
+	if next_rank == 1:
 		lines.append("No results")
 	return "\n".join(lines)
 

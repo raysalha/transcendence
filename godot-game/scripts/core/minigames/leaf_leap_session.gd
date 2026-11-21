@@ -213,15 +213,16 @@ func _finish() -> void:
 	)
 
 	var results: Array = []
-	for rank in range(ranking.size()):
-		var entry: Dictionary = ranking[rank]
+	var tie_keys: Array = []
+	for entry in ranking:
+		tie_keys.append(int(entry["yards"]))
 		results.append({
 			"player_number": int(entry["player_number"]),
 			"player_name": str(entry["name"]),
 			"score": int(entry["yards"]),
 			"yards": int(entry["yards"]),
-			"coins": int(COIN_REWARDS[rank]),
 		})
+	assign_tied_rewards(results, tie_keys, COIN_REWARDS)
 
 	# The final frame precedes results, matching the other minigames.
 	state_updated.emit(to_state_dict())

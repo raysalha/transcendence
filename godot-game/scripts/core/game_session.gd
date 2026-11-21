@@ -507,15 +507,17 @@ func _record_minigame_results(results: Array) -> void:
 	for result in results:
 		ranked.append(result.duplicate())
 
-	# Minigame sessions return ranked results, but rank defensively here so the
-	# report is correct even if a future session forgets to sort.
-	ranked.sort_custom(func(a, b):
-		var score_a := int(a.get("score", a.get("coins", 0)))
-		var score_b := int(b.get("score", b.get("coins", 0)))
-		if score_a == score_b:
-			return int(a.get("player_number", 0)) < int(b.get("player_number", 0))
-		return score_a > score_b
-	)
+	# Sessions with tied ranks already ordered their results; only Coin Scramble
+	# still needs sorting by coins here.
+	var has_ranks := ranked.size() > 0 and ranked[0] is Dictionary and (ranked[0] as Dictionary).has("rank")
+	if not has_ranks:
+		ranked.sort_custom(func(a, b):
+			var score_a := int(a.get("score", a.get("coins", 0)))
+			var score_b := int(b.get("score", b.get("coins", 0)))
+			if score_a == score_b:
+				return int(a.get("player_number", 0)) < int(b.get("player_number", 0))
+			return score_a > score_b
+		)
 
 	for i in range(ranked.size()):
 		var result: Dictionary = ranked[i]
@@ -534,7 +536,7 @@ func _record_minigame_results(results: Array) -> void:
 			"userId": user_id,
 			"playerName": player_name,
 			"score": int(result.get("score", result.get("coins", 0))),
-			"placement": i + 1,
+			"placement": int(result.get("rank", i + 1)),
 			"coinsEarned": maxi(0, int(result.get("coins", 0))),
 		})
 

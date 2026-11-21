@@ -204,20 +204,22 @@ func _finish(winner_index: int) -> void:
 	)
 
 	var results: Array = []
-	for rank in range(ranking.size()):
-		var entry: Dictionary = ranking[rank]
+	var tie_keys: Array = []
+	for entry in ranking:
 		var time_ms := int(entry.get("time_ms", 0))
+		# Finishers tie on time; the others tie on presses.
+		tie_keys.append(time_ms if time_ms > 0 else -int(entry.get("presses", 0)))
 		var result_entry := {
 			"player_number": int(entry.get("player_number", 0)),
 			"player_name": str(entry.get("player_name", "")),
 			# Persisted/display score for Button Mash is finish time in milliseconds.
 			"score": time_ms,
 			"presses": int(entry.get("presses", 0)),
-			"coins": int(COIN_REWARDS[rank]),
 		}
 		if time_ms > 0:
 			result_entry["time"] = float(time_ms) / 1000.0
 		results.append(result_entry)
+	assign_tied_rewards(results, tie_keys, COIN_REWARDS)
 
 	# Final frame precedes results, matching CoinScrambleSession.
 	state_updated.emit(to_state_dict())
