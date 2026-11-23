@@ -14,3 +14,4 @@
 - **Major**: AI Opponent **+2pts**
 - **Minor**: game history and achievements **+1pts**
 - **Minor**: game customization **+1pts**
+- **Minor**: multi-browser support **+1pts**
