@@ -97,7 +97,7 @@ var current_minigame: MinigameSession = null
 var current_minigame_id := ""
 var minigame_active := false
 var _round_minigame_pending := false
-var _minigame_rotation_index := 0
+var _minigame_deck: Array = []
 
 const MINIGAME_ROTATION := ["speed_hockey", "pushy_penguins", "leaf_leap", "coin_scramble", "button_mash"]
 
@@ -137,6 +137,7 @@ func start_game(player_configs: Array = []) -> void:
 	ended_at = 0.0
 	_minigame_results = []
 	_minigame_round = 0
+	_minigame_deck.clear()
 	if player_configs.size() == PLAYER_COUNT:
 		for i in range(PLAYER_COUNT):
 			var cfg = player_configs[i]
@@ -466,9 +467,15 @@ func start_minigame(name: String = "") -> bool:
 
 
 func _next_minigame_name() -> String:
-	var name := str(MINIGAME_ROTATION[_minigame_rotation_index % MINIGAME_ROTATION.size()])
-	_minigame_rotation_index += 1
-	return name
+	# Shuffle a fresh deck when empty so all games appear before any repeat.
+	if _minigame_deck.is_empty():
+		_minigame_deck.assign(MINIGAME_ROTATION)
+		for i in range(_minigame_deck.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var swap = _minigame_deck[i]
+			_minigame_deck[i] = _minigame_deck[j]
+			_minigame_deck[j] = swap
+	return str(_minigame_deck.pop_back())
 
 
 func request_minigame_input(player_number: int, input: Dictionary) -> void:
