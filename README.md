@@ -61,18 +61,6 @@ Create `.env.prod`, then run `make prod`. This uses `docker-compose.prod.yml`, b
 - Verify a local run with `curl http://localhost:3000/health` and `docker compose ps`.
 - Frontend checks: `cd frontend && npm run build`. Godot scripts can be parsed with `godot --headless --editor --quit --path godot-game`.
 
-## Resources
-
-Classic references used while building the project:
-
-- [React documentation](https://react.dev/) — frontend components, state, and routing.
-- [Prisma documentation](https://www.prisma.io/docs) — schema, migrations, and typed queries.
-- [Godot Engine documentation](https://docs.godotengine.org/) — game scenes, headless export, and Web export.
-- [MDN WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket_API) — real-time game transport.
-- [Google OAuth 2.0 documentation](https://developers.google.com/identity/protocols/oauth2) — Google sign-in.
-
-**How AI was used:** AI chatbots assisted throughout the project, most heavily with frontend design, debugging, and complex game/backend features; AI code agents were used for parts of the UI and for tricky logic in the Godot game and backend. AI also helped draft the Privacy Policy and Terms of Service text, which we reviewed for this project. Both members reviewed, tested, and took responsibility for all committed code.
-
 ## Team Information
 
 | Member | Roles | Responsibilities |
@@ -141,19 +129,19 @@ erDiagram
 | JWT access tokens and refresh sessions | Both | Short-lived access tokens plus HttpOnly refresh cookies and a session-management page. |
 | Google OAuth 2.0 sign-in | rsalha | Sign in with a Google account and link `googleId` to the local user. |
 | TOTP two-factor authentication | monasser | QR-code setup, TOTP verification at login, and recovery/login challenges. |
-| Guest sessions | Both | Temporary accounts can play locally, join rooms, and try solo minigames. |
+| Guest sessions | monasser | Temporary accounts can play locally, join rooms, and try solo minigames. |
 | Profiles and avatar management | monasser | Public profile pages, editable display names, validated avatar upload/resize with a default avatar. |
-| Friends and online presence | Both | Send/accept friend requests, see friends and who is connected. |
+| Friends and online presence | monasser | Send/accept friend requests, see friends and who is connected. |
 | Real-time chat | monasser | Socket.IO messages with persisted history, linkified text, friend picker, and profile links. |
 | Board game (offline and online) | rsalha (core logic), monasser (extra features), both | Dice rolls, movement paths, shops, Boo, bank, stars, items, turn order, and match completion. |
 | Online rooms and invites | rsalha (architecture), both | Host/join rooms, configure settings, add bots, invite friends, and reconnect after drops. |
-| Godot Web client embedded in React | Both | The game is exported to Web and launched from the game page. |
-| Minigame catalog and practice menu | Both | Five minigames usable in matches and individually from the practice menu. |
+| Godot Web client embedded in React | rsalha | The game is exported to Web and launched from the game page. |
+| Minigame catalog and practice menu | rsalha | Five minigames usable in matches and individually from the practice menu. |
 | AI opponents | rsalha | Bot decisions for rolls, paths, items, encounters, and minigames with three difficulty tiers. |
-| Match history, stats, and achievements | Both | Per-user match/minigame statistics, unlocked achievements, and detailed result history. |
-| Minigame leaderboards | Both | All-time best online score per minigame with per-game tabs. |
-| Admin dashboard and survey | Both | Admin-only activity metrics/charts and a survey shown to registered users. |
-| Privacy Policy and Terms of Service | Both | Accessible legal pages linked from the site footer. |
+| Match history, stats, and achievements | rsalha | Per-user match/minigame statistics, unlocked achievements, and detailed result history. |
+| Minigame leaderboards | rsalha | All-time best online score per minigame with per-game tabs. |
+| Admin dashboard and survey | rsalha | Admin-only activity metrics/charts and a survey shown to registered users. |
+| Privacy Policy and Terms of Service | monasser | Accessible legal pages linked from the site footer. |
 | Containerization, migrations, health checks | Both | Single-command Docker Compose stack with automatic Prisma migrations and health checks. |
 
 ## Modules
@@ -170,12 +158,12 @@ The subject requires at least 14 points. We implemented **18 modules for 25 poin
 | Design system with reusable components (Web) | Minor | 1 | Tailwind theme (colors/typography/icons) and 12+ shared UI components. | Both |
 | Complete web-based game (Gaming) | Major | 2 | A full turn-based board game with items, events, stars, and rounds; the core project idea. | Both |
 | Remote players (Gaming) | Major | 2 | Authenticated `/game` WebSocket proxy to a headless Godot server; friends can play in separate browsers. | rsalha |
-| Multiplayer, more than two players (Gaming) | Major | 2 | Four seats per room, human or bot, with seat-based turn order. | Both |
+| Multiplayer, more than two players (Gaming) | Major | 2 | Four seats per room, human or bot, with seat-based turn order. | rsalha |
 | Standard user management and authentication (User Management) | Major | 2 | Profiles, editable details, avatar upload with default, friends, online status, and profile pages. | monasser |
 | User interaction: chat, profiles, friends (Web) | Major | 2 | Real-time chat, public profiles, friend requests, and friends lists. | monasser |
 | Real-time features via WebSockets (Web) | Major | 2 | Socket.IO presence/messages and a WebSocket game transport with graceful disconnects and broadcasts. | rsalha, both |
 | AI opponent (AI) | Major | 2 | Bot policy for board decisions and minigame play with easy/normal/hard behavior. | rsalha |
-| Game statistics and match history (User Management) | Minor | 1 | Persisted matches, minigame results, achievements, profile stats, and leaderboards. | Both |
+| Game statistics and match history (User Management) | Minor | 1 | Persisted matches, minigame results, achievements, profile stats, and leaderboards. | rsalha |
 | Game customization (Gaming) | Minor | 1 | Room settings for map, turn limit, characters, and bot difficulty. | monasser, both |
 | Additional browsers (Accessibility) | Minor | 1 | Tested in Chrome, Firefox, and Brave with consistent behavior. | Both |
 | Gamification: achievements, leaderboards, rewards (Gaming) | Minor | 1 | Persistent achievement catalog with unlock states in the profile, best-score leaderboards, and coin rewards stored per minigame result. Builds on the stats module to reward continued play. | Both |
@@ -192,6 +180,7 @@ There are no "Modules of choice" (custom modules); every claimed module comes fr
 - Designed the online architecture: dedicated headless Godot server, trusted identity attach, WebSocket proxy, reconnect handling, and internal match-result reporting.
 - Implemented several minigames, including core simulation and reward logic, and bot behavior.
 - Implemented Google OAuth 2.0 sign-in.
+- Leaderboards, statistics, achievements, admin dashboard, survey.
 
 ### monasser (~40%) — Project Manager, Tech Lead, Developer
 
@@ -199,11 +188,12 @@ There are no "Modules of choice" (custom modules); every claimed module comes fr
 - Implemented chat, profile pages and profile management, including avatar handling.
 - Implemented several minigames and extra board-game features.
 - Implemented TOTP two-factor authentication.
+- Friends, legal pages.
 
 ### Done together
 
 - Frontend/backend stack, project structure, Docker Compose setup, database schema and migrations.
-- Friends, leaderboards, statistics, achievements, admin dashboard, survey, legal pages, testing, and code review.
+- Testing, and code review.
 
 ### Challenges and how we overcame them
 
@@ -215,4 +205,15 @@ There are no "Modules of choice" (custom modules); every claimed module comes fr
 
 - Privacy Policy and Terms of Service are linked from the site footer and describe collected data, cookies, retention, acceptable use, and account deletion.
 - Tested in the latest stable Google Chrome, Firefox, and Brave.
-- This is an educational project made for the 42 curriculum. Credits go to 42 and to the open-source projects and documentation listed in **Resources**. No separate production license is claimed.
+
+## Resources
+
+Classic references used while building the project:
+
+- [React documentation](https://react.dev/) — frontend components, state, and routing.
+- [Prisma documentation](https://www.prisma.io/docs) — schema, migrations, and typed queries.
+- [Godot Engine documentation](https://docs.godotengine.org/) — game scenes, headless export, and Web export.
+- [MDN WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket_API) — real-time game transport.
+- [Google OAuth 2.0 documentation](https://developers.google.com/identity/protocols/oauth2) — Google sign-in.
+
+**How AI was used:** AI chatbots assisted throughout the project, most heavily with frontend design, debugging, and complex game/backend features; AI code agents were used for parts of the UI and for tricky logic in the Godot game and backend. AI also helped draft the Privacy Policy and Terms of Service text, which we reviewed for this project. Both members reviewed, tested, and took responsibility for all committed code.
