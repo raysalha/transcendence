@@ -27,13 +27,11 @@ services:
 
     environment:
       GODOT_SERVER_URL: ws://godot-server:9999
+      COOKIE_SECURE: "true"
 
     networks:
       - default
       - game_internal
-
-    ports:
-      - "3000:3000"
 
     env_file:
       - .env
@@ -72,14 +70,32 @@ services:
       - ./frontend:/frontend
       - /frontend/node_modules
 
-    ports:
-      - "8080:8080"
-
     env_file:
       - .env
 
     depends_on:
       - backend
+
+  tls-proxy:
+    container_name: ft_tls_proxy
+
+    init: true
+
+    image: nginx:1.27-alpine
+
+    restart: unless-stopped
+
+    volumes:
+      - ./nginx/dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/certs:ro
+
+    ports:
+      - "3000:3000" # API over HTTPS
+      - "8080:8080" # web app over HTTPS
+
+    depends_on:
+      - backend
+      - frontend
 
 volumes:
   postgres_data:

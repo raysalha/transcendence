@@ -7,7 +7,7 @@ PROD_COMPOSE := docker compose -f docker-compose.prod.yml --env-file .env.prod
 # imports and exports share .godot/ state, so never run them concurrently
 .NOTPARALLEL:
 
-run: godot-game
+run: certs godot-game
 	docker compose up --build
 
 prod: godot-game
@@ -16,9 +16,15 @@ prod: godot-game
 prod-logs:
 	$(PROD_COMPOSE) logs -f
 
-re: godot-game
+re: certs godot-game
 	docker compose build --no-cache
 	docker compose up
+
+certs:
+	./scripts/dev-certs.sh
+
+certs-force:
+	./scripts/dev-certs.sh --force
 
 init-godot:
 	mkdir -p "$(GODOT_BUILD)"
@@ -43,4 +49,4 @@ stop-prod:
 clean:
 	docker compose down -v
 
-.PHONY: run prod prod-logs re stop stop-prod clean init-godot server webclient godot-game
+.PHONY: run prod prod-logs re stop stop-prod clean certs certs-force init-godot server webclient godot-game

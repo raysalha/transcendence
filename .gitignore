@@ -29,3 +29,7 @@ dist-ssr
 
 # Runtime uploads
 backend/uploads/
+
+# Local development TLS certificates
+certs/*
+!certs/.gitkeep

@@ -23,6 +23,19 @@ const server = createServer(app);
 const corsSettings = { origin: process.env.FRONTEND_URL, credentials: true };
 
 app.use(cors(corsSettings));
+
+app.use((req, res, next) => {
+  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const host = req.get("host");
+
+  if (forwardedProto === "http" && host) {
+    res.redirect(301, `https://${host}${req.originalUrl}`);
+    return;
+  }
+
+  next();
+});
+
 app.use(express.json({ limit: "512kb" }));
 app.use(cookieParser());
 

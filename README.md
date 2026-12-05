@@ -25,16 +25,18 @@ Key features:
 - Node.js 22 and npm if you want to run frontend/backend commands outside Docker.
 - Google Chrome (required by the subject); Firefox and Brave were also tested.
 - Free local ports 3000 (API), 8080 (web app). Production uses 3001 and 8081; the Godot server listens on 9999 on an internal Docker network only.
+- Development serves the web app and API over HTTPS with locally generated certificates (`make certs`), matching production cookie and WebSocket behavior. Certificate generation needs only `openssl` and Docker; `mkcert` and `certutil` are optional, and no `sudo` is required.
 
 ### Configuration
 
 1. Copy the example environment file: `cp .env.example .env`.
 2. Fill in the values you need. **Never commit `.env`** — it is ignored by Git.
-   - Backend/frontend: `FRONTEND_URL`, `VITE_BACKEND_URL`.
+   - Backend/frontend: `FRONTEND_URL=https://localhost:8080` and `VITE_BACKEND_URL=https://localhost:3000`.
+   - Game WebSocket: `VITE_GAME_SERVER_URL=wss://localhost:3000` (optional; defaults to `wss://<hostname>:3000` under HTTPS).
    - PostgreSQL: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT`, and matching `DATABASE_URL`.
    - Security: `JWT_SECRET` (e.g. `openssl rand -base64 48`) and `GAME_RESULTS_SECRET` (e.g. `openssl rand -hex 32`).
-   - Google sign-in: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` from Google Cloud.
-   - Optional/commented values in `.env.example`: `VITE_GAME_SERVER_URL`, `REFRESH_TOKEN_TTL_DAYS`, `UPLOAD_DIR`.
+   - Google sign-in: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`. For local HTTPS use `https://localhost:3000/auth/google/callback` and register that exact URI in Google Cloud.
+   - Optional/commented values in `.env.example`: `REFRESH_TOKEN_TTL_DAYS`, `UPLOAD_DIR`.
 3. Prisma migrations and client generation run automatically in the backend container entrypoint.
 
 ### Run locally
@@ -43,22 +45,25 @@ Key features:
 make run
 ```
 
-`make run` builds the Godot headless server and the Godot Web export, then runs `docker compose up --build` for `postgres`, `backend`, `godot-server`, and `frontend`.
+`make run` generates the local development certificates, builds the Godot headless server and the Godot Web export, then runs `docker compose up --build` for `postgres`, `backend`, `godot-server`, `frontend`, and `tls-proxy`. The small `tls-proxy` Nginx service terminates HTTPS on ports 3000 and 8080 and proxies to the plain-HTTP API and Vite containers, so the application code is unchanged.
 
-- Web app: http://localhost:8080
-- API: http://localhost:3000 (`/health` is available)
+- Web app: https://localhost:8080
+- API: https://localhost:3000 (`/health` is available)
+- Plain HTTP on either port redirects to HTTPS (e.g. `http://localhost:8080` → `https://localhost:8080`).
 - The browser game connects to the Godot server through the authenticated `/game` WebSocket proxy in the backend; port 9999 is not published.
 
-Useful commands: `make stop` (stop containers), `make clean` (also remove volumes), `make server` / `make webclient` (rebuild only the Godot artifacts), `make re` (rebuild images without cache).
+`make certs` (also run automatically by `make run`) creates a local CA and a certificate for `localhost` in `certs/`. With `mkcert` installed it uses the mkcert CA; otherwise it generates the CA with `openssl` and imports it into the Chrome/Chromium and Firefox NSS stores. When the host has no `certutil`, the import runs NSS tools in the project's `nginx:1.27-alpine` image, so no `sudo` or extra host packages are needed. Close the browser before running it, then reopen it so the trust store is reloaded. If a browser still warns, import `certs/local-ca.pem` manually (Chrome: `chrome://certificate-manager` → Local certificates → Custom → Import; Firefox: Settings → Privacy & Security → Certificates → Authorities → Import) or run the printed system-wide `sudo` command.
+
+Useful commands: `make certs-force` (regenerate dev certificates), `make stop` (stop containers), `make clean` (also remove volumes), `make server` / `make webclient` (rebuild only the Godot artifacts), `make re` (rebuild images without cache).
 
 ### Run in production mode
 
-Create `.env.prod`, then run `make prod`. This uses `docker-compose.prod.yml`, builds the production targets, publishes the web app on 8081 and the API on 3001 (for the TLS tunnel), and serves the built frontend with Nginx. `make prod-logs` follows logs; `make stop-prod` stops it.
+Create `.env.prod`, then run `make prod`. This uses `docker-compose.prod.yml`, builds the production targets, publishes the web app on 8081 and the API on 3001 **on loopback only** (the TLS tunnel runs on the host and reaches them locally), and serves the built frontend with Nginx. All browser traffic reaches these services over HTTPS through the tunnel; plain HTTP stays inside the host and Docker networks. Requests that reach the origin over HTTP are redirected to HTTPS; also enable Cloudflare's **Always Use HTTPS** setting so the redirect happens at the edge. `make prod-logs` follows logs; `make stop-prod` stops it.
 
 ### Health checks and verification
 
 - Production Compose defines health checks for PostgreSQL (`pg_isready`), the Godot server (TCP 9999), the backend (`/health`), and the frontend (Nginx HTTP). The backend Dockerfile also declares a `/health` HEALTHCHECK.
-- Verify a local run with `curl http://localhost:3000/health` and `docker compose ps`.
+- Verify a local run with `curl --cacert certs/local-ca.pem https://localhost:3000/health` (or `curl -k` when using mkcert) and `docker compose ps`.
 - Frontend checks: `cd frontend && npm run build`. Godot scripts can be parsed with `godot --headless --editor --quit --path godot-game`.
 
 ## Team Information

@@ -40,7 +40,7 @@ services:
       - avatar_uploads:/backend/uploads
 
     ports:
-      - "3001:3000" # cloudflared runs on the host and reaches the API through this port.
+      - "127.0.0.1:3001:3000"
 
     env_file:
       - .env.prod
@@ -94,7 +94,7 @@ services:
     restart: unless-stopped
 
     ports:
-      - "8081:80" # cloudflared runs on the host and reaches the site through this port.
+      - "127.0.0.1:8081:80"
 
     depends_on:
       - backend
