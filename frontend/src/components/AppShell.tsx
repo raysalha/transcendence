@@ -52,7 +52,7 @@ function NavItems({
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, accessToken, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
   const location = useLocation();
@@ -73,7 +73,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   async function handleLogout() {
     try {
-      await apiLogout();
+      await apiLogout(accessToken);
     } catch {
       // The local session is cleared even if the server call fails.
     }

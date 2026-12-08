@@ -7,6 +7,7 @@ import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageContainer, PageHeader } from "../components/ui/Page";
+import { validateSurveyForm } from "../lib/validation";
 
 export default function Survey() {
   const { accessToken, user, loading, updateUser } = useAuth();
@@ -15,6 +16,7 @@ export default function Survey() {
   const [marioPartyFamiliarity, setMarioPartyFamiliarity] = useState<MarioPartyFamiliarity | "">("");
   const [is42Student, setIs42Student] = useState<boolean | null>(null);
   const [intraUsername, setIntraUsername] = useState("");
+  const [intraError, setIntraError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -38,18 +40,21 @@ export default function Survey() {
     event.preventDefault();
     setError("");
 
-    if (!marioPartyFamiliarity) {
-      setError("Please answer the first question.");
+    const nextErrors = validateSurveyForm({
+      marioPartyFamiliarity,
+      is42Student,
+      intraUsername,
+    });
+
+    setIntraError(nextErrors.intraUsername ?? null);
+
+    if (nextErrors.general) {
+      setError(nextErrors.general);
       return;
     }
-    if (is42Student === null) {
-      setError("Please answer the second question.");
-      return;
-    }
-    if (is42Student && !intraUsername.trim()) {
-      setError("Please enter your intra username.");
-      return;
-    }
+
+    // The validator above guarantees both answers are present.
+    if (!marioPartyFamiliarity || is42Student === null) return;
 
     setSubmitting(true);
     try {
@@ -166,11 +171,26 @@ export default function Survey() {
                   id="intra"
                   type="text"
                   value={intraUsername}
-                  onChange={(e) => setIntraUsername(e.target.value)}
+                  onChange={(e) => {
+                    setIntraUsername(e.target.value);
+                    setIntraError(null);
+                  }}
+                  onBlur={() => {
+                    if (is42Student && !intraUsername.trim()) {
+                      setIntraError("Intra username is required");
+                    }
+                  }}
                   placeholder="Your intra login"
                   className="w-full rounded-xl border border-line bg-canvas-soft px-4 py-3 text-ink outline-none transition focus:border-brand-500/60"
                   maxLength={64}
+                  aria-invalid={intraError ? true : undefined}
+                  aria-describedby={intraError ? "intra-error" : undefined}
                 />
+                {intraError && (
+                  <p id="intra-error" className="mt-1.5 text-xs text-red-400">
+                    {intraError}
+                  </p>
+                )}
               </div>
             )}
           </fieldset>

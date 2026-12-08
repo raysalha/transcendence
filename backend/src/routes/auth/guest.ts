@@ -56,7 +56,7 @@ router.post("/guest", async (_req, res) => {
     });
 
     res.status(201).json({
-      accessToken: createAccessToken(user.id, true),
+      accessToken: createAccessToken(user.id, session.id, true),
       user: {
         id: user.id,
         email: user.email,

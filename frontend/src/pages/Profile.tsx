@@ -16,7 +16,14 @@ import { formatDate, formatDuration, placementLabel } from "../lib/format";
 import { logout as apiLogout } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { validateUsername } from "../lib/validation";
+import {
+  validateDeleteAccountForm,
+  validateDisplayName,
+  validateProfileForm,
+  validateUsername,
+  type DeleteAccountFormErrors,
+  type ProfileFormErrors,
+} from "../lib/validation";
 import {
   deleteAvatar, deleteMyAccount, getMyProfile, getUserProfile,
   sendFriendRequest, updateMyProfile, uploadAvatar,
@@ -56,11 +63,13 @@ export default function Profile() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [editUsername, setEditUsername] = useState("");
   const [editDisplayName, setEditDisplayName] = useState("");
+  const [editErrors, setEditErrors] = useState<ProfileFormErrors>({});
   const [editSaving, setEditSaving] = useState(false);
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteUsername, setDeleteUsername] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
+  const [deleteErrors, setDeleteErrors] = useState<DeleteAccountFormErrors>({});
   const [deleteSaving, setDeleteSaving] = useState(false);
 
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -194,13 +203,22 @@ export default function Profile() {
   async function saveProfile() {
     if (!accessToken || !profile) return;
 
-    setEditSaving(true);
     setError("");
     setNotice("");
 
+    const nextErrors = validateProfileForm({
+      username: editUsername,
+      displayName: editDisplayName,
+    });
+
+    setEditErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setEditSaving(true);
+
     try {
-      const { username: normalizedUsername, error: usernameError } = validateUsername(editUsername);
-      if (usernameError) throw new Error(usernameError);
+      const { username: normalizedUsername } = validateUsername(editUsername);
 
       const updated = await updateMyProfile(
         {
@@ -292,15 +310,16 @@ export default function Profile() {
     if (!accessToken || !profile) return;
 
     // Require the exact username and password before deleting.
-    if (deleteUsername.trim().toLowerCase() !== profile.username) {
-      setError("Username does not match");
-      return;
-    }
+    const nextErrors = validateDeleteAccountForm({
+      typedUsername: deleteUsername,
+      username: profile.username,
+      password: deletePassword,
+      requiresPassword: profile.hasPassword === true,
+    });
 
-    if (profile.hasPassword && !deletePassword) {
-      setError("Password is required");
-      return;
-    }
+    setDeleteErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) return;
 
     setDeleteSaving(true);
     setError("");
@@ -316,7 +335,7 @@ export default function Profile() {
       );
 
       try {
-        await apiLogout();
+        await apiLogout(accessToken);
       } catch {
         // Clear the local session even if the server logout fails.
       }
@@ -384,6 +403,7 @@ export default function Profile() {
               <Button
                 onClick={() => {
                   setEditingProfile(true);
+                  setEditErrors({});
                   setError("");
                   setNotice("");
                   setAvatarError("");
@@ -726,6 +746,7 @@ export default function Profile() {
               setShowDeleteModal(true);
               setDeleteUsername("");
               setDeletePassword("");
+              setDeleteErrors({});
               setError("");
               setNotice("");
             }}
@@ -755,6 +776,7 @@ export default function Profile() {
                 setEditingProfile(false);
                 setEditUsername(profile.username);
                 setEditDisplayName(profile.displayName ?? "");
+                setEditErrors({});
                 setError("");
                 setAvatarError("");
                 setAvatarNotice("");
@@ -821,14 +843,36 @@ export default function Profile() {
             id="edit-username"
             label="Username"
             value={editUsername}
-            onChange={(event) => setEditUsername(event.target.value)}
+            error={editErrors.username}
+            maxLength={32}
+            onChange={(event) => {
+              setEditUsername(event.target.value);
+              setEditErrors((current) => ({ ...current, username: undefined }));
+            }}
+            onBlur={() =>
+              setEditErrors((current) => ({
+                ...current,
+                username: validateUsername(editUsername).error ?? undefined,
+              }))
+            }
             hint="Lowercase letters, numbers, and underscores only."
           />
           <Input
             id="edit-display-name"
             label="Display name"
             value={editDisplayName}
-            onChange={(event) => setEditDisplayName(event.target.value)}
+            error={editErrors.displayName}
+            maxLength={50}
+            onChange={(event) => {
+              setEditDisplayName(event.target.value);
+              setEditErrors((current) => ({ ...current, displayName: undefined }));
+            }}
+            onBlur={() =>
+              setEditErrors((current) => ({
+                ...current,
+                displayName: validateDisplayName(editDisplayName) ?? undefined,
+              }))
+            }
             placeholder="Optional"
           />
           {error && <Alert variant="danger">{error}</Alert>}
@@ -864,7 +908,18 @@ export default function Profile() {
             id="delete-username"
             label="Username"
             value={deleteUsername}
-            onChange={(event) => setDeleteUsername(event.target.value)}
+            error={deleteErrors.username}
+            onChange={(event) => {
+              setDeleteUsername(event.target.value);
+              setDeleteErrors((current) => ({ ...current, username: undefined }));
+            }}
+            onBlur={() =>
+              setDeleteErrors((current) => ({
+                ...current,
+                username:
+                  deleteUsername.trim().toLowerCase() !== profile.username ? "Username does not match" : undefined,
+              }))
+            }
             placeholder="Enter your username"
           />
 
@@ -874,7 +929,17 @@ export default function Profile() {
               label="Password"
               type="password"
               value={deletePassword}
-              onChange={(event) => setDeletePassword(event.target.value)}
+              error={deleteErrors.password}
+              onChange={(event) => {
+                setDeletePassword(event.target.value);
+                setDeleteErrors((current) => ({ ...current, password: undefined }));
+              }}
+              onBlur={() =>
+                setDeleteErrors((current) => ({
+                  ...current,
+                  password: !deletePassword ? "Password is required" : undefined,
+                }))
+              }
               placeholder="Enter your password"
               autoComplete="current-password"
             />

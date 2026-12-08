@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import AppShell from "./components/AppShell";
 import RequireAuth from "./components/RequireAuth";
 import RequireAccount from "./components/RequireAccount";
+import RedirectIfAuthenticated from "./components/RedirectIfAuthenticated";
 import { useAuth } from "./auth/AuthContext";
 import { RegistrationFlowProvider } from "./auth/RegistrationFlowContext";
 import { AUTH_ROUTES, PUBLIC_LEGAL_ROUTES } from "./lib/routes";
@@ -60,9 +61,9 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/game" element={<Game />} />
               <Route path="/leaderboards" element={<RequireAccount><Leaderboard /></RequireAccount>} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/login/2fa" element={<Login2FA />} />
-              <Route path="/register" element={<Register />} />
+              <Route path="/login" element={<RedirectIfAuthenticated><Login /></RedirectIfAuthenticated>} />
+              <Route path="/login/2fa" element={<RedirectIfAuthenticated><Login2FA /></RedirectIfAuthenticated>} />
+              <Route path="/register" element={<RedirectIfAuthenticated><Register /></RedirectIfAuthenticated>} />
               <Route path="/accept-terms" element={<AcceptTerms />} />
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />

@@ -65,7 +65,11 @@ export function createGuest() {
   });
 }
 
-export function logout() {
+export function logout(accessToken?: string | null) {
+  if (accessToken) {
+    return apiFetchAuth("/auth/logout", accessToken, { method: "POST" });
+  }
+
   return apiFetch("/auth/logout", { method: "POST" });
 }
 

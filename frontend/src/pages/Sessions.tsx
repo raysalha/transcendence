@@ -54,6 +54,8 @@ export default function Sessions() {
       setSessions((current) => current.filter((item) => item.id !== session.id));
 
       if (session.id === auth.sessionId) {
+        // The session row is already deleted, so a token-authenticated logout
+        // would 401. Clearing the cookie and local state is enough.
         await logout();
         auth.logout();
         navigate("/");

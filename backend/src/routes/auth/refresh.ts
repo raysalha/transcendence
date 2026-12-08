@@ -2,6 +2,7 @@ import { Router } from "express";
 import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { createAccessToken, verifyAccessToken } from "../../utils/jwt.js";
+import { forceDisconnectSession, forceDisconnectUser } from "../../utils/cleanup.js";
 import { deleteGuestUser } from "../../utils/guests.js";
 import { hashRefreshToken } from "../../utils/refresh.js";
 import { publicUserSelect, toPublicUser } from "../../utils/user.js";
@@ -54,7 +55,7 @@ router.post("/refresh", async (req, res) => {
       return;
     }
 
-    const accessToken = createAccessToken(refreshToken.userId, user.isGuest);
+    const accessToken = createAccessToken(refreshToken.userId, refreshToken.id, user.isGuest);
 
     res.json({
       accessToken,
@@ -68,31 +69,66 @@ router.post("/refresh", async (req, res) => {
 });
 
 router.post("/logout", async (req, res) => {
-  try {
-    const token = req.cookies.refreshToken;
+  const sessionIds = new Set<string>();
+  let bearerUserId: string | null = null;
+  let bearerIsGuest = false;
+  let cookieUserId: string | null = null;
 
-    if (token) {
-      const hash = hashRefreshToken(token);
+  // Prefer the access token's session id so logout also works after the
+  // refresh cookie or its database row has already been removed.
+  const authorization = req.headers.authorization;
+  if (authorization?.startsWith("Bearer ")) {
+    const identity = verifyAccessToken(authorization.slice("Bearer ".length));
+
+    if (identity) {
+      bearerUserId = identity.userId;
+      bearerIsGuest = identity.isGuest;
+      sessionIds.add(identity.sessionId);
+    }
+  }
+
+  const token = req.cookies.refreshToken;
+
+  if (token) {
+    const hash = hashRefreshToken(token);
+
+    try {
       const session = await prisma.refreshToken.findUnique({
         where: { tokenHash: hash },
-        select: { userId: true },
+        select: { id: true, userId: true },
       });
 
-      if (session && (await deleteGuestUser(session.userId))) {
-        // Deleting the guest cascades all of their refresh sessions.
-      } else {
-        await prisma.refreshToken.deleteMany({ where: { tokenHash: hash } });
+      if (session) {
+        cookieUserId = session.userId;
+        sessionIds.add(session.id);
       }
-    } else {
-      // The cookie can be missing when only the in-memory access token remains.
-      const authorization = req.headers.authorization;
-      const identity = authorization?.startsWith("Bearer ")
-        ? verifyAccessToken(authorization.slice("Bearer ".length))
-        : null;
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
-      if (identity?.isGuest) {
-        await deleteGuestUser(identity.userId);
-      }
+  try {
+    let deletedGuestUserId: string | null = null;
+
+    if (cookieUserId && (await deleteGuestUser(cookieUserId))) {
+      deletedGuestUserId = cookieUserId;
+    } else if (bearerIsGuest && bearerUserId && (await deleteGuestUser(bearerUserId))) {
+      deletedGuestUserId = bearerUserId;
+    }
+
+    // Deleting a guest cascades all of their refresh sessions.
+    if (!deletedGuestUserId && sessionIds.size > 0) {
+      await prisma.refreshToken.deleteMany({
+        where: { id: { in: [...sessionIds] } },
+      });
+    }
+
+    for (const sessionId of sessionIds) {
+      forceDisconnectSession(sessionId);
+    }
+
+    if (deletedGuestUserId) {
+      forceDisconnectUser(deletedGuestUserId);
     }
   } catch (error) {
     console.error(error);

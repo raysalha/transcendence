@@ -10,6 +10,12 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createGuest, login } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
+import {
+  validateEmail,
+  validateLoginForm,
+  validatePassword,
+  type LoginFormErrors,
+} from "../lib/validation";
 
 export default function Login() {
   const auth = useAuth();
@@ -17,6 +23,7 @@ export default function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<LoginFormErrors>({});
 
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
@@ -26,6 +33,12 @@ export default function Login() {
     event.preventDefault();
 
     setError("");
+
+    const nextErrors = validateLoginForm({ email, password });
+    setFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) return;
+
     setLoading(true);
 
     try {
@@ -77,14 +90,20 @@ export default function Login() {
           <span className="h-px flex-1 bg-line" />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <AuthInput
             id="email"
             label="Email"
             type="email"
             placeholder="you@example.com"
             autoComplete="email"
-            onChange={(event) => setEmail(event.target.value)}
+            value={email}
+            error={fieldErrors.email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setFieldErrors((current) => ({ ...current, email: undefined }));
+            }}
+            onBlur={() => setFieldErrors((current) => ({ ...current, email: validateEmail(email) ?? undefined }))}
           />
 
           <AuthInput
@@ -93,7 +112,15 @@ export default function Login() {
             type="password"
             placeholder="••••••••"
             autoComplete="current-password"
-            onChange={(event) => setPassword(event.target.value)}
+            value={password}
+            error={fieldErrors.password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setFieldErrors((current) => ({ ...current, password: undefined }));
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({ ...current, password: validatePassword(password) ?? undefined }))
+            }
           />
 
           {error && <Alert variant="danger">{error}</Alert>}

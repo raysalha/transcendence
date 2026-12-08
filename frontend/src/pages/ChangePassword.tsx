@@ -7,6 +7,13 @@ import Button from "../components/ui/Button";
 import { Card, CardHeader } from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import { PageContainer, PageHeader } from "../components/ui/Page";
+import {
+  validateChangePasswordForm,
+  validateCurrentPassword,
+  validateNewPassword,
+  type ChangePasswordField,
+  type ChangePasswordFormErrors,
+} from "../lib/validation";
 
 export default function ChangePassword() {
   const auth = useAuth();
@@ -15,11 +22,16 @@ export default function ChangePassword() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ChangePasswordFormErrors>({});
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const isGoogleOnly = !auth.user?.hasPassword && auth.user?.hasGoogle;
+
+  function clearFieldError(field: ChangePasswordField) {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,15 +39,16 @@ export default function ChangePassword() {
     setError("");
     setSuccess("");
 
-    if (newPassword !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
+    const nextErrors = validateChangePasswordForm({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+      requiresCurrentPassword: !isGoogleOnly,
+    });
 
-    if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters");
-      return;
-    }
+    setFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) return;
 
     try {
       const result = await changePassword(
@@ -48,7 +61,7 @@ export default function ChangePassword() {
       setNewPassword("");
       setConfirmPassword("");
       setSuccess(result.message);
-      await logout();
+      await logout(auth.accessToken);
       auth.logout();
       navigate("/login");
     } catch (error) {
@@ -72,14 +85,24 @@ export default function ChangePassword() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem] lg:items-start">
         <Card padding="lg">
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             {!isGoogleOnly && (
               <Input
                 id="currentPassword"
                 label="Current password"
                 type="password"
                 value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
+                error={fieldErrors.currentPassword}
+                onChange={(event) => {
+                  setCurrentPassword(event.target.value);
+                  clearFieldError("currentPassword");
+                }}
+                onBlur={() =>
+                  setFieldErrors((current) => ({
+                    ...current,
+                    currentPassword: validateCurrentPassword(currentPassword) ?? undefined,
+                  }))
+                }
                 placeholder="Enter your current password"
                 autoComplete="current-password"
               />
@@ -90,9 +113,24 @@ export default function ChangePassword() {
               label="New password"
               type="password"
               value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
+              error={fieldErrors.newPassword}
+              onChange={(event) => {
+                setNewPassword(event.target.value);
+                setFieldErrors((current) => ({
+                  ...current,
+                  newPassword: undefined,
+                  confirmPassword: undefined,
+                }));
+              }}
+              onBlur={() =>
+                setFieldErrors((current) => ({
+                  ...current,
+                  newPassword: validateNewPassword(newPassword) ?? undefined,
+                }))
+              }
               placeholder="At least 8 characters"
               autoComplete="new-password"
+              maxLength={128}
             />
 
             <Input
@@ -100,9 +138,24 @@ export default function ChangePassword() {
               label="Confirm new password"
               type="password"
               value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
+              error={fieldErrors.confirmPassword}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                clearFieldError("confirmPassword");
+              }}
+              onBlur={() =>
+                setFieldErrors((current) => ({
+                  ...current,
+                  confirmPassword: !confirmPassword
+                    ? "Please confirm your new password"
+                    : confirmPassword !== newPassword
+                      ? "Passwords do not match"
+                      : undefined,
+                }))
+              }
               placeholder="Repeat your new password"
               autoComplete="new-password"
+              maxLength={128}
             />
 
             {error && <Alert variant="danger">{error}</Alert>}

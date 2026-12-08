@@ -1,6 +1,7 @@
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { Server } from "node:http";
 import { verifyAccessToken } from "../utils/jwt.js";
+import { getActiveSession } from "../utils/session.js";
 
 // WebSocket frame, buffering, and timeout limits.
 const MAX_FRAME_BYTES = 16 * 1024;
@@ -14,6 +15,8 @@ const CONNECT_TIMEOUT_MS = 5000;
 const attachedGameUsers = new Map<string, number>();
 // Track live game sockets per user so account deletion can close them.
 const gameClients = new Map<string, Set<WebSocket>>();
+// Track live game sockets per session so a revoked session can be closed.
+const gameSessionClients = new Map<string, Set<WebSocket>>();
 
 // Count users currently attached to a game.
 export function getInGameUserCount(): number {
@@ -29,6 +32,21 @@ export function disconnectGameUser(userId: string): void {
   for (const client of [...clients]) {
     try {
       client.close(1000, "Account deleted");
+    } catch {
+      client.terminate();
+    }
+  }
+}
+
+// Close every proxied game connection belonging to a revoked session.
+export function disconnectGameSession(sessionId: string): void {
+  const clients = gameSessionClients.get(sessionId);
+
+  if (!clients) return;
+
+  for (const client of [...clients]) {
+    try {
+      client.close(1000, "Session revoked");
     } catch {
       client.terminate();
     }
@@ -73,10 +91,12 @@ export function startGameServerProxy(server: Server): void {
     let upstream: WebSocket | undefined;
     let attached = false;
     let authenticated = false;
+    let authPending = false;
     let alive = true;
     let rateStartedAt = Date.now();
     let messagesInWindow = 0;
     let gameUserId: string | null = null;
+    let gameSessionId: string | null = null;
     let countedInGame = false;
     const pending: string[] = [];
     let connectTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -91,13 +111,21 @@ export function startGameServerProxy(server: Server): void {
       countedInGame = false;
     };
 
-    // Drop this socket from the per-user registry.
+    // Drop this socket from the per-user and per-session registries.
     const releaseGameSocket = () => {
-      if (!gameUserId) return;
-      const sockets = gameClients.get(gameUserId);
-      sockets?.delete(socket);
-      if (sockets && sockets.size === 0) gameClients.delete(gameUserId);
-      gameUserId = null;
+      if (gameUserId) {
+        const sockets = gameClients.get(gameUserId);
+        sockets?.delete(socket);
+        if (sockets && sockets.size === 0) gameClients.delete(gameUserId);
+        gameUserId = null;
+      }
+
+      if (gameSessionId) {
+        const sockets = gameSessionClients.get(gameSessionId);
+        sockets?.delete(socket);
+        if (sockets && sockets.size === 0) gameSessionClients.delete(gameSessionId);
+        gameSessionId = null;
+      }
     };
 
     // Tear down the upstream connection and per-client state.
@@ -151,7 +179,7 @@ export function startGameServerProxy(server: Server): void {
     socket.on("error", stopUpstream);
 
     // Handle authentication, rate limiting, and request forwarding.
-    socket.on("message", (data, binary) => {
+    socket.on("message", async (data, binary) => {
       const now = Date.now();
       if (now - rateStartedAt >= 1000) {
         rateStartedAt = now;
@@ -170,6 +198,8 @@ export function startGameServerProxy(server: Server): void {
       }
 
       if (!authenticated) {
+        if (authPending) return;
+
         if (message.type !== "authenticate" || typeof message.token !== "string") {
           fail(1008, "Authentication required");
           return;
@@ -181,7 +211,32 @@ export function startGameServerProxy(server: Server): void {
           return;
         }
 
+        authPending = true;
+
+        let sessionIsActive = false;
+        try {
+          sessionIsActive = (await getActiveSession(identity.sessionId, identity.userId)) !== null;
+        } catch (error) {
+          console.error("Game session check failed:", error);
+          authPending = false;
+          fail(1011, "Authentication failed");
+          return;
+        }
+
+        authPending = false;
+
+        if (!sessionIsActive) {
+          fail(1008, "Session expired or revoked");
+          return;
+        }
+
+        if (socket.readyState !== WebSocket.OPEN) {
+          fail(1008, "Connection closed");
+          return;
+        }
+
         gameUserId = identity.userId;
+        gameSessionId = identity.sessionId;
 
         let sockets = gameClients.get(identity.userId);
         if (!sockets) {
@@ -189,6 +244,13 @@ export function startGameServerProxy(server: Server): void {
           gameClients.set(identity.userId, sockets);
         }
         sockets.add(socket);
+
+        let sessionSockets = gameSessionClients.get(identity.sessionId);
+        if (!sessionSockets) {
+          sessionSockets = new Set();
+          gameSessionClients.set(identity.sessionId, sessionSockets);
+        }
+        sessionSockets.add(socket);
 
         // Create upstream WebSocket to Godot.
         authenticated = true;

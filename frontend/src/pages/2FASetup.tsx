@@ -10,6 +10,7 @@ import Input from "../components/ui/Input";
 import Modal from "../components/ui/Modal";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import { LoadingState } from "../components/ui/States";
+import { validateTotp } from "../lib/validation";
 
 export default function Setup2FA() {
   const auth = useAuth();
@@ -23,6 +24,8 @@ export default function Setup2FA() {
   const [showDisableConfirm, setShowDisableConfirm] = useState(false);
   const [password, setPassword] = useState("");
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -75,6 +78,8 @@ export default function Setup2FA() {
   function clearMessages() {
     setError("");
     setNotice("");
+    setTokenError(null);
+    setPasswordError(null);
   }
 
   async function enable2FA() {
@@ -132,13 +137,14 @@ export default function Setup2FA() {
   function cancelDisable() {
     setShowDisableConfirm(false);
     setPassword("");
+    setPasswordError(null);
   }
 
   async function disable() {
     if (!auth.accessToken) return;
 
     if (hasPassword && !password) {
-      setError("Enter your account password to disable 2FA.");
+      setPasswordError("Enter your account password to disable 2FA.");
       return;
     }
 
@@ -167,6 +173,12 @@ export default function Setup2FA() {
     }
 
     clearMessages();
+
+    const nextTokenError = validateTotp(token);
+    setTokenError(nextTokenError);
+
+    if (nextTokenError) return;
+
     setLoading(true);
 
     try {
@@ -265,7 +277,12 @@ export default function Setup2FA() {
               maxLength={6}
               placeholder="123456"
               value={token}
-              onChange={(event) => setToken(event.target.value.replace(/\D/g, ""))}
+              error={tokenError ?? undefined}
+              onChange={(event) => {
+                setToken(event.target.value.replace(/\D/g, ""));
+                setTokenError(null);
+              }}
+              onBlur={() => setTokenError(validateTotp(token))}
               className="text-center font-mono text-xl tracking-[0.35em]"
             />
 
@@ -323,7 +340,16 @@ export default function Setup2FA() {
               autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              error={passwordError ?? undefined}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setPasswordError(null);
+              }}
+              onBlur={() => {
+                if (hasPassword && !password) {
+                  setPasswordError("Enter your account password to disable 2FA.");
+                }
+              }}
             />
           )}
 

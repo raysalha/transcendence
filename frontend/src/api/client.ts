@@ -4,15 +4,46 @@ export const API_URL = port
   ? `${protocol}//${hostname}:${port === "8081" ? "3001" : "3000"}`
   : `${protocol}//api.${hostname}`;
 
-// Send an authenticated request with a Bearer token.
-export function apiFetchAuth<T = unknown>(path: string, token: string, options: RequestInit = {}): Promise<T> {
+type UnauthorizedHandler = (failedToken: string) => Promise<string | null>;
+
+// AuthContext registers a refresh callback so an expired token can be renewed
+// once and a revoked session can clear the local login state.
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
+  unauthorizedHandler = handler;
+}
+
+function withAuthorization(token: string, options: RequestInit): RequestInit {
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
-  return apiFetch(path, {
+  return {
     ...options,
     headers,
-  }) as Promise<T>;
+  };
+}
+
+// Send an authenticated request with a Bearer token. A 401 triggers one refresh
+// attempt and a retry; if the session was revoked, the refresh fails and the
+// original error is surfaced after AuthContext clears the session.
+export async function apiFetchAuth<T = unknown>(
+  path: string,
+  token: string,
+  options: RequestInit = {},
+): Promise<T> {
+  try {
+    return (await apiFetch(path, withAuthorization(token, options))) as T;
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+
+    if (status !== 401 || !unauthorizedHandler) throw error;
+
+    const refreshedToken = await unauthorizedHandler(token);
+    if (!refreshedToken) throw error;
+
+    return (await apiFetch(path, withAuthorization(refreshedToken, options))) as T;
+  }
 }
 
 export async function apiFetch(path: string, options: RequestInit = {}) {
@@ -53,8 +84,9 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
       response.statusText ??
       "Unknown Error";
 
-    const error = new Error(message) as Error & { status?: number };
+    const error = new Error(message) as Error & { status?: number; details?: unknown };
     error.status = typeof payload?.status === "number" ? payload.status : response.status;
+    if (Array.isArray(payload?.details)) error.details = payload.details;
     throw error;
   }
 

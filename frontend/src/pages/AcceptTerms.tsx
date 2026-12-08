@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { completeGoogleRegistration, register } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useRegistrationFlow } from "../auth/RegistrationFlowContext";
+import type { RegisterField, RegisterFormErrors } from "../lib/validation";
 import AuthHeader from "../components/AuthHeader";
 import AuthLayout from "../components/AuthLayout";
 import Alert from "../components/ui/Alert";
@@ -15,6 +16,39 @@ function readGoogleToken(): string | null {
   if (!hash) return null;
 
   return new URLSearchParams(hash).get("google");
+}
+
+const REGISTER_FIELDS: RegisterField[] = [
+  "displayName",
+  "username",
+  "email",
+  "password",
+  "confirmPassword",
+];
+
+// Map backend Zod issue paths back to the matching registration field.
+function registrationFieldErrors(error: unknown): RegisterFormErrors {
+  const details = (error as { details?: unknown })?.details;
+
+  if (!Array.isArray(details)) return {};
+
+  const errors: RegisterFormErrors = {};
+
+  for (const item of details) {
+    const detail = item as { path?: unknown; message?: unknown };
+    const field = Array.isArray(detail.path) ? detail.path[0] : undefined;
+
+    if (
+      typeof field === "string" &&
+      REGISTER_FIELDS.includes(field as RegisterField) &&
+      typeof detail.message === "string" &&
+      !errors[field as RegisterField]
+    ) {
+      errors[field as RegisterField] = detail.message;
+    }
+  }
+
+  return errors;
 }
 
 export default function AcceptTerms() {
@@ -68,7 +102,25 @@ export default function AcceptTerms() {
 
       throw new Error("Your sign-in session expired. Please start again.");
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Something went wrong");
+      const message = error instanceof Error ? error.message : "Something went wrong";
+      const status = (error as { status?: number }).status;
+
+      // Registration validation/conflict errors belong on the register form,
+      // not on the legal acceptance step. Keep the draft so the user can fix it.
+      if (flow === "register" && (status === 400 || status === 409)) {
+        const fieldErrors = registrationFieldErrors(error);
+
+        navigate("/register", {
+          replace: true,
+          state: {
+            registrationError: Object.keys(fieldErrors).length === 0 ? message : undefined,
+            fieldErrors,
+          },
+        });
+        return;
+      }
+
+      setError(message);
       setLoading(false);
     }
   }

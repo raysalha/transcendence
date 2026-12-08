@@ -7,18 +7,34 @@ import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { type FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { createGuest } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useRegistrationFlow } from "../auth/RegistrationFlowContext";
-import { validateUsername } from "../lib/validation";
+import {
+  normalizeEmail,
+  validateDisplayName,
+  validateEmail,
+  validateNewPassword,
+  validateRegisterForm,
+  validateUsername,
+  type RegisterField,
+  type RegisterFormErrors,
+} from "../lib/validation";
+
+interface RegisterLocationState {
+  registrationError?: string;
+  fieldErrors?: RegisterFormErrors;
+}
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation();
   const auth = useAuth();
   const { pendingRegistration, startRegistration } = useRegistrationFlow();
 
   const draft = pendingRegistration;
+  const incomingState = location.state as RegisterLocationState | null;
 
   const [email, setEmail] = useState(draft?.email ?? "");
   const [password, setPassword] = useState(draft?.password ?? "");
@@ -27,24 +43,40 @@ export default function Register() {
   const [username, setUsername] = useState(draft?.username ?? "");
 
   const [guestLoading, setGuestLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(incomingState?.registrationError ?? "");
+  const [fieldErrors, setFieldErrors] = useState<RegisterFormErrors>(incomingState?.fieldErrors ?? {});
+
+  function clearFieldError(field: RegisterField) {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setError("");
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
 
-    try {
-      if (password !== confPassword) throw new Error("Passwords do not match");
+    const nextErrors = validateRegisterForm({
+      displayName,
+      username,
+      email,
+      password,
+      confirmPassword: confPassword,
+    });
 
-      const { username: normalizedUsername, error: usernameError } = validateUsername(username);
-      if (usernameError) throw new Error(usernameError);
+    setFieldErrors(nextErrors);
 
-      startRegistration({ displayName, username: normalizedUsername, email, password });
-      navigate("/accept-terms");
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Something went wrong");
-    }
+    if (Object.keys(nextErrors).length > 0) return;
+
+    const { username: normalizedUsername } = validateUsername(username);
+
+    startRegistration({
+      displayName: displayName.trim(),
+      username: normalizedUsername,
+      email: normalizeEmail(email),
+      password,
+    });
+    navigate("/accept-terms");
   }
 
   async function handleGuest() {
@@ -75,13 +107,25 @@ export default function Register() {
           <span className="h-px flex-1 bg-line" />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <AuthInput
             id="name"
             label="Display name"
             placeholder="How friends will see you"
             autoComplete="nickname"
-            onChange={(event) => setName(event.target.value)}
+            value={displayName}
+            maxLength={50}
+            error={fieldErrors.displayName}
+            onChange={(event) => {
+              setName(event.target.value);
+              clearFieldError("displayName");
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({
+                ...current,
+                displayName: validateDisplayName(displayName) ?? undefined,
+              }))
+            }
           />
 
           <AuthInput
@@ -89,7 +133,19 @@ export default function Register() {
             label="Username"
             placeholder="lowercase, numbers, underscores"
             autoComplete="username"
-            onChange={(event) => setUsername(event.target.value)}
+            value={username}
+            maxLength={32}
+            error={fieldErrors.username}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              clearFieldError("username");
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({
+                ...current,
+                username: validateUsername(username).error ?? undefined,
+              }))
+            }
           />
 
           <AuthInput
@@ -98,16 +154,36 @@ export default function Register() {
             type="email"
             placeholder="you@example.com"
             autoComplete="email"
-            onChange={(event) => setEmail(event.target.value)}
+            value={email}
+            error={fieldErrors.email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clearFieldError("email");
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({ ...current, email: validateEmail(email) ?? undefined }))
+            }
           />
 
           <AuthInput
             id="password"
             label="Password"
             type="password"
-            placeholder="••••••••"
+            placeholder="At least 8 characters"
             autoComplete="new-password"
-            onChange={(event) => setPassword(event.target.value)}
+            value={password}
+            error={fieldErrors.password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setFieldErrors((current) => ({ ...current, password: undefined, confirmPassword: undefined }));
+              setError("");
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({
+                ...current,
+                password: validateNewPassword(password) ?? undefined,
+              }))
+            }
           />
 
           <AuthInput
@@ -116,7 +192,22 @@ export default function Register() {
             type="password"
             placeholder="••••••••"
             autoComplete="new-password"
-            onChange={(event) => setConfPassword(event.target.value)}
+            value={confPassword}
+            error={fieldErrors.confirmPassword}
+            onChange={(event) => {
+              setConfPassword(event.target.value);
+              clearFieldError("confirmPassword");
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({
+                ...current,
+                confirmPassword: !confPassword
+                  ? "Please confirm your password"
+                  : confPassword !== password
+                    ? "Passwords do not match"
+                    : undefined,
+              }))
+            }
           />
 
           {error && <Alert variant="danger">{error}</Alert>}

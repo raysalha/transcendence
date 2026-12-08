@@ -8,6 +8,7 @@ import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import Input from "../components/ui/Input";
+import { validateTotp } from "../lib/validation";
 
 interface LocationState {
   challengeId?: string;
@@ -21,6 +22,7 @@ export default function Login2FA() {
   const { challengeId } = (location.state as LocationState) || {};
 
   const [token, setToken] = useState("");
+  const [tokenError, setTokenError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -28,9 +30,14 @@ export default function Login2FA() {
     event.preventDefault();
 
     if (!challengeId) {
-      navigate("/login");
+      navigate("/login", { replace: true });
       return;
     }
+
+    const nextTokenError = validateTotp(token);
+    setTokenError(nextTokenError);
+
+    if (nextTokenError) return;
 
     setError(null);
     setLoading(true);
@@ -53,7 +60,7 @@ export default function Login2FA() {
       <AuthHeader title="Two-factor authentication" subtitle="Enter the code from your authenticator app" />
 
       <Card padding="lg" tone="glass">
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <Input
             id="token"
             label="Verification code"
@@ -62,9 +69,12 @@ export default function Login2FA() {
             autoComplete="one-time-code"
             maxLength={6}
             value={token}
+            error={tokenError ?? undefined}
             onChange={(event) => {
               setToken(event.target.value.replace(/\D/g, ""));
+              setTokenError(null);
             }}
+            onBlur={() => setTokenError(validateTotp(token))}
             placeholder="123456"
             autoFocus
             className="text-center font-mono text-2xl tracking-[0.5em]"

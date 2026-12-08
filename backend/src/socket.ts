@@ -5,35 +5,86 @@ import { prisma } from "./prisma.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
 import { friendshipWhere } from "./utils/friendships.js";
 import { verifyAccessToken } from "./utils/jwt.js";
+import { getActiveSession } from "./utils/session.js";
 
 // The live Socket.IO server, used by cleanup when an account is deleted.
 export let socketServer: Server | null = null;
+
+// Track live chat sockets per session so a revoked session can be disconnected.
+const sessionSockets = new Map<string, Set<string>>();
+
+function addSessionSocket(sessionId: string, socketId: string) {
+  let sockets = sessionSockets.get(sessionId);
+
+  if (!sockets) {
+    sockets = new Set<string>();
+    sessionSockets.set(sessionId, sockets);
+  }
+
+  sockets.add(socketId);
+}
+
+function removeSessionSocket(sessionId: string, socketId: string) {
+  const sockets = sessionSockets.get(sessionId);
+
+  if (!sockets) return;
+
+  sockets.delete(socketId);
+
+  if (sockets.size === 0) {
+    sessionSockets.delete(sessionId);
+  }
+}
+
+// Close every live chat socket belonging to a revoked session.
+export function disconnectSessionSockets(sessionId: string): void {
+  const sockets = sessionSockets.get(sessionId);
+
+  if (!sockets) return;
+
+  sessionSockets.delete(sessionId);
+
+  for (const socketId of [...sockets]) {
+    socketServer?.sockets.sockets.get(socketId)?.disconnect(true);
+  }
+}
 
 // Attach the authenticated real-time messaging server to the HTTP server.
 export function createSocketServer(httpServer: HttpServer) {
   const io = new Server(httpServer, { cors: corsSettings });
   socketServer = io;
 
-  io.use((socket, next) => {
-    const token = socket.handshake.auth.token;
-    if (!token) return next(new Error("Authentication required"));
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth.token;
+      if (!token) return next(new Error("Authentication required"));
 
-    const identity = verifyAccessToken(token);
-    if (!identity) return next(new Error("Invalid or expired token"));
+      const identity = verifyAccessToken(token);
+      if (!identity) return next(new Error("Invalid or expired token"));
 
-    // Guest accounts are read-only visitors and cannot use chat.
-    if (identity.isGuest) return next(new Error("Guest accounts cannot use chat"));
+      // Guest accounts are read-only visitors and cannot use chat.
+      if (identity.isGuest) return next(new Error("Guest accounts cannot use chat"));
 
-    socket.data.userId = identity.userId;
-    next();
+      const session = await getActiveSession(identity.sessionId, identity.userId);
+      if (!session) return next(new Error("Session expired or revoked"));
+
+      socket.data.userId = identity.userId;
+      socket.data.sessionId = identity.sessionId;
+      next();
+    } catch (error) {
+      console.error("Socket authentication failed:", error);
+      next(new Error("Authentication failed"));
+    }
   });
 
   // Register presence and message handlers for each socket.
   io.on("connection", (socket) => {
     const userId = socket.data.userId;
+    const sessionId = socket.data.sessionId;
 
     socket.join(`user:${userId}`);
     addUserSocket(userId, socket.id);
+    addSessionSocket(sessionId, socket.id);
 
     socket.on("send_message", async (data) => {
       try {
@@ -72,9 +123,10 @@ export function createSocketServer(httpServer: HttpServer) {
       }
     });
 
-    // Remove the socket from presence tracking.
+    // Remove the socket from presence and session tracking.
     socket.on("disconnect", () => {
       removeUserSocket(userId, socket.id);
+      removeSessionSocket(sessionId, socket.id);
     });
   });
 

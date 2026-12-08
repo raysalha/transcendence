@@ -7,6 +7,7 @@ if (!JWT_SECRET) throw new Error("JWT_SECRET is not set");
 
 export interface AccessTokenIdentity {
   userId: string;
+  sessionId: string;
   isGuest: boolean;
 }
 
@@ -16,8 +17,8 @@ export interface PendingGoogleIdentity {
   picture: string | null;
 }
 
-export function createAccessToken(userId: string, isGuest = false): string {
-  return jwt.sign({ sub: userId, isGuest }, JWT_SECRET, { expiresIn: "15m" });
+export function createAccessToken(userId: string, sessionId: string, isGuest = false): string {
+  return jwt.sign({ sub: userId, sid: sessionId, isGuest }, JWT_SECRET, { expiresIn: "15m" });
 }
 
 // Verify an access token and return the identity it carries, or null when invalid/expired.
@@ -25,10 +26,17 @@ export function verifyAccessToken(token: string): AccessTokenIdentity | null {
   try {
     const payload = jwt.verify(token, JWT_SECRET);
 
-    if (typeof payload === "string" || typeof payload.sub !== "string") return null;
+    if (
+      typeof payload === "string" ||
+      typeof payload.sub !== "string" ||
+      typeof payload.sid !== "string"
+    ) {
+      return null;
+    }
 
     return {
       userId: payload.sub,
+      sessionId: payload.sid,
       isGuest: payload.isGuest === true,
     };
   } catch {

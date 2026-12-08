@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { prisma } from "../../prisma.js";
 import { AuthenticatedRequest, requireAccount } from "../../middleware/auth.js";
 import { changePasswordSchema } from "../../schemas/auth.js";
+import { forceDisconnectSession } from "../../utils/cleanup.js";
 
 const router = Router();
 
@@ -22,9 +23,11 @@ router.get("/sessions", requireAccount, async (req: AuthenticatedRequest, res) =
 });
 
 router.delete("/sessions/:id", requireAccount, async (req: AuthenticatedRequest, res) => {
+  const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
   const result = await prisma.refreshToken.deleteMany({
     where: {
-      id: Array.isArray(req.params.id) ? req.params.id[0] : req.params.id,
+      id: sessionId,
       userId: req.userId,
     },
   });
@@ -33,6 +36,10 @@ router.delete("/sessions/:id", requireAccount, async (req: AuthenticatedRequest,
     res.sendStatus(404);
     return;
   }
+
+  // The deleted refresh token is what binds the access token to a live session,
+  // so no further request from it will authenticate. Drop live connections too.
+  forceDisconnectSession(sessionId);
 
   res.sendStatus(204);
 });

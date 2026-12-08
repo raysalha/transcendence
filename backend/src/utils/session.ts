@@ -12,6 +12,25 @@ export function sessionLabel(value: unknown, fallback: string | null = "Web Sess
   return typeof value === "string" ? value.trim().slice(0, MAX_SESSION_LABEL_LENGTH) : fallback;
 }
 
+// Confirm an access token still maps to a live refresh session. Deleting or
+// revoking the refresh token therefore invalidates its access token too.
+export async function getActiveSession(sessionId: string, userId: string) {
+  const session = await prisma.refreshToken.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      userId: true,
+      expiresAt: true,
+    },
+  });
+
+  if (!session || session.userId !== userId || session.expiresAt.getTime() <= Date.now()) {
+    return null;
+  }
+
+  return session;
+}
+
 // Create a refresh session, set its cookie, and return the access token.
 export async function createSession(
   res: Response,
@@ -38,7 +57,7 @@ export async function createSession(
   });
 
   return {
-    accessToken: createAccessToken(userId, isGuest),
+    accessToken: createAccessToken(userId, session.id, isGuest),
     sessionId: session.id,
   };
 }

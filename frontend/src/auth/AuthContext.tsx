@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { refresh } from "../api/auth";
+import { setUnauthorizedHandler } from "../api/client";
 import { createSocket } from "../socket";
 import { getRefreshDelayMs, shouldRefreshToken } from "./token";
 import type { Socket } from "socket.io-client";
@@ -147,6 +148,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshSessionRef.current = refreshSession;
   }, [refreshSession]);
+
+  // Let authenticated requests refresh once after a 401. If the session was
+  // revoked, refreshSession clears the local session and the request fails.
+  useEffect(() => {
+    setUnauthorizedHandler(async () => {
+      const result = await refreshSessionRef.current();
+      return result?.accessToken ?? null;
+    });
+
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     accessTokenRef.current = accessToken;
