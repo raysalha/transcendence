@@ -9,7 +9,9 @@ var _open := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	visible = false
+	$MenuButton.visible = GameInput.touch_enabled
+	if GameInput.touch_enabled:
+		TouchLayout.enlarge_controls($Backdrop)
 
 
 func open() -> void:
@@ -17,7 +19,8 @@ func open() -> void:
 		return
 
 	_open = true
-	visible = true
+	$MenuButton.hide()
+	$Backdrop.show()
 	_resume_button.grab_focus()
 
 
@@ -26,7 +29,8 @@ func close() -> void:
 		return
 
 	_open = false
-	visible = false
+	$Backdrop.hide()
+	$MenuButton.visible = GameInput.touch_enabled
 
 
 func is_open() -> bool:

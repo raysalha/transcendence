@@ -25,6 +25,9 @@ var _rank_by_user: Dictionary = {}
 
 
 func _ready() -> void:
+	if GameInput.touch_enabled:
+		TouchLayout.enlarge_controls(self)
+
 	_online = bool(get_tree().get_meta("online_mode", false))
 	for i in range(_cards.size()):
 		var button: Button = _cards[i].get_node("VBox/RollButton")

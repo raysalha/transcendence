@@ -54,17 +54,21 @@ function NavItems({
 export default function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   const isAuthRoute = AUTH_ROUTES.includes(location.pathname);
   const isGameRoute = location.pathname === "/game";
+  const desktopNav = isGameRoute ? "xl:flex" : "md:flex";
+  const mobileNav = isGameRoute ? "xl:hidden" : "md:hidden";
   const isGuest = user?.isGuest === true;
   const hasAccount = Boolean(user) && !isGuest;
   const userLabel = user ? user.displayName || user.username || user.email : "";
 
   useEffect(() => {
     setMenuOpen(false);
+    setHeaderHidden(false);
   }, [location.pathname]);
 
   async function handleLogout() {
@@ -79,18 +83,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={cn("flex flex-col", isGameRoute ? "h-dvh" : "min-h-screen")}>
       {isAuthRoute ? (
         <main className="relative z-10 flex flex-1 flex-col">{children}</main>
       ) : (
         <>
-          <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-xl">
-            <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <header
+            id="site-header"
+            hidden={isGameRoute && headerHidden}
+            className="sticky top-0 z-40 shrink-0 border-b border-line/70 bg-canvas/80 backdrop-blur-xl"
+          >
+            <div className={cn(
+              "mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6",
+              isGameRoute && "pr-16 sm:pr-20"
+            )}>
               <Brand />
 
-              <NavItems hasAccount={hasAccount} className="hidden md:flex" />
+              <NavItems hasAccount={hasAccount} className={cn("hidden", desktopNav)} />
 
-              <div className="hidden items-center gap-2 md:flex">
+              <div className={cn("hidden items-center gap-2", desktopNav)}>
                 {user ? (
                   <>
                     <NavLink
@@ -127,7 +138,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 aria-label="Toggle navigation"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((open) => !open)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-raised md:hidden"
+                className={cn("inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-raised", mobileNav)}
               >
                 <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden="true">
                   {menuOpen ? (
@@ -140,7 +151,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             {menuOpen && (
-              <div className="border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur-xl md:hidden">
+              <div className={cn(
+                "border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur-xl",
+                mobileNav,
+                isGameRoute && "absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto"
+              )}>
                 <NavItems
                   hasAccount={hasAccount}
                   className="flex flex-col items-stretch"
@@ -177,7 +192,29 @@ export default function AppShell({ children }: { children: ReactNode }) {
             )}
           </header>
 
-          <main className="relative z-10 flex flex-1 flex-col">{children}</main>
+          {isGameRoute && (
+            <button
+              type="button"
+              aria-label={headerHidden ? "Show website header" : "Hide website header"}
+              title={headerHidden ? "Show website header" : "Hide website header"}
+              aria-expanded={!headerHidden}
+              aria-controls="site-header"
+              onClick={() => {
+                setMenuOpen(false);
+                setHeaderHidden((hidden) => !hidden);
+              }}
+              className={cn(
+                "fixed right-2 z-50 grid size-11 place-items-center rounded-xl border border-line text-ink-soft",
+                headerHidden ? "top-1 bg-surface/80" : "top-2.5 bg-surface"
+              )}
+            >
+              <svg viewBox="0 0 20 20" fill="none" className={cn("size-5", headerHidden && "rotate-180")} aria-hidden="true">
+                <path d="m4 13 6-6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+
+          <main className="relative z-10 flex min-h-0 flex-1 flex-col">{children}</main>
         </>
       )}
 

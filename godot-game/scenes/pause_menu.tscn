@@ -19,10 +19,22 @@ shadow_offset = Vector2(0, 5)
 
 [node name="PauseMenu" type="CanvasLayer" unique_id=1381135314]
 layer = 100
-visible = false
 script = ExtResource("1_pause")
 
+[node name="MenuButton" type="Button" parent="."]
+visible = false
+anchor_left = 0.25
+anchor_right = 0.25
+offset_left = -52.0
+offset_right = 52.0
+offset_top = 8.0
+offset_bottom = 100.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "Menu"
+
 [node name="Backdrop" type="ColorRect" parent="." unique_id=1981106032]
+visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -78,5 +90,6 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Exit"
 
+[connection signal="pressed" from="MenuButton" to="." method="open"]
 [connection signal="pressed" from="Backdrop/CenterContainer/Panel/Margin/VBoxContainer/ResumeButton" to="." method="_on_resume_button_pressed"]
 [connection signal="pressed" from="Backdrop/CenterContainer/Panel/Margin/VBoxContainer/ExitButton" to="." method="_on_exit_button_pressed"]

@@ -545,63 +545,74 @@ text = "S H O P"
 layout_mode = 2
 text = "# Coins"
 
-[node name="BuyMushroomButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348788]
+[node name="Items" type="GridContainer" parent="ShopPanel/VBoxContainer"]
 layout_mode = 2
+
+[node name="BuyMushroomButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=1731348788]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Mushroom - 5 Coins
 (+3 Dice)"
 icon = ExtResource("4_cgfq5")
 alignment = 0
 
-[node name="BuyMoveStarButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1731348790]
+[node name="BuyMoveStarButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=1731348790]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Move Star - 5 Coins
 (move star)"
 icon = ExtResource("3_yev5y")
 alignment = 0
 
-[node name="BuyCustomDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=210652487]
+[node name="BuyCustomDiceButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=210652487]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Custom Dice - 8 Coins"
 icon = ExtResource("5_7dvkv")
 alignment = 0
 
-[node name="BuyDoubleDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1511296896]
+[node name="BuyDoubleDiceButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=1511296896]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Double Dice - 12 Coins
 (2-12)"
 icon = ExtResource("6_vdcm2")
 alignment = 0
 
-[node name="BuyCurseDiceButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1851591617]
+[node name="BuyCurseDiceButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=1851591617]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Curse Dice - 8 Coins
 (random player: 1-3)"
 icon = ExtResource("7_6rmj2")
 alignment = 0
 
-[node name="BuyGoldPipeButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1675803866]
+[node name="BuyGoldPipeButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=1675803866]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Gold Pipe - 15 Coins
 (go to Star)"
 icon = ExtResource("8_vsj0x")
 alignment = 0
 
-[node name="BuySwapBlockButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=1411009008]
+[node name="BuySwapBlockButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=1411009008]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 30
 text = "Swap Block - 10 Coins
 (random player)"
 icon = ExtResource("9_qsv74")
 alignment = 0
 
-[node name="ShopLeaveButton" type="Button" parent="ShopPanel/VBoxContainer" unique_id=831100214]
+[node name="ShopLeaveButton" type="Button" parent="ShopPanel/VBoxContainer/Items" unique_id=831100214]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Leave Shop"
 
 [node name="StarPanel" type="Panel" parent="." unique_id=1183462125]
@@ -874,14 +885,14 @@ text = "Roll selected number"
 [connection signal="pressed" from="ActionButtons/UseItemButton" to="." method="_on_use_item_button_pressed"]
 [connection signal="pressed" from="ActionButtons/ViewMapButton" to="." method="_on_view_map_button_pressed"]
 [connection signal="pressed" from="GameOverPanel/RestartButton" to="." method="_on_restart_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyMoveStarButton" to="." method="_on_buy_move_star_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCustomDiceButton" to="." method="_on_buy_custom_dice_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyDoubleDiceButton" to="." method="_on_buy_double_dice_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyCurseDiceButton" to="." method="_on_buy_curse_dice_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuyGoldPipeButton" to="." method="_on_buy_gold_pipe_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/BuySwapBlockButton" to="." method="_on_buy_swap_block_button_pressed"]
-[connection signal="pressed" from="ShopPanel/VBoxContainer/ShopLeaveButton" to="." method="_on_shop_leave_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuyMushroomButton" to="." method="_on_buy_mushroom_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuyMoveStarButton" to="." method="_on_buy_move_star_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuyCustomDiceButton" to="." method="_on_buy_custom_dice_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuyDoubleDiceButton" to="." method="_on_buy_double_dice_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuyCurseDiceButton" to="." method="_on_buy_curse_dice_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuyGoldPipeButton" to="." method="_on_buy_gold_pipe_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/BuySwapBlockButton" to="." method="_on_buy_swap_block_button_pressed"]
+[connection signal="pressed" from="ShopPanel/VBoxContainer/Items/ShopLeaveButton" to="." method="_on_shop_leave_button_pressed"]
 [connection signal="pressed" from="StarPanel/VBoxContainer/BuyStarButton" to="." method="_on_buy_star_button_pressed"]
 [connection signal="pressed" from="StarPanel/VBoxContainer/StarLeaveButton" to="." method="_on_star_leave_button_pressed"]
 [connection signal="pressed" from="BooPanel/VBoxContainer/StealCoinsButton" to="." method="_on_boo_steal_coins_button_pressed"]

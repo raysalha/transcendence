@@ -33,6 +33,9 @@ var _navigating_to_game := false
 
 
 func _ready():
+	if GameInput.touch_enabled:
+		TouchLayout.scroll_menu($MainLayout)
+
 	NetworkManager.room_state.connect(_on_room_state)
 	NetworkManager.turn_order_updated.connect(_on_turn_order_updated)
 	NetworkManager.server_error.connect(_on_server_error)
@@ -108,6 +111,8 @@ func _create_friend_invite_row(display_text: String, tooltip_text: String, usern
 	name_label.text_overrun_behavior = 3
 
 	var invite_button := Button.new()
+	if GameInput.touch_enabled:
+		TouchLayout.enlarge(invite_button)
 	invite_button.text = "In lobby" if in_lobby else "Invite"
 	invite_button.tooltip_text = "Already in this lobby" if in_lobby else "Send this room's link in chat"
 	invite_button.disabled = in_lobby

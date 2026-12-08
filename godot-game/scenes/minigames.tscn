@@ -41,33 +41,43 @@ layout_mode = 2
 text = "Practice Minigames"
 horizontal_alignment = 1
 
-[node name="CoinScrambleButton" type="Button" parent="VBoxContainer" unique_id=355958936]
+[node name="Games" type="GridContainer" parent="VBoxContainer"]
 layout_mode = 2
+theme_override_constants/v_separation = 16
+
+[node name="CoinScrambleButton" type="Button" parent="VBoxContainer/Games" unique_id=355958936]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "Coin Scramble"
 
-[node name="ButtonMashButton" type="Button" parent="VBoxContainer" unique_id=1852007082]
+[node name="ButtonMashButton" type="Button" parent="VBoxContainer/Games" unique_id=1852007082]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Button Mash"
 
-[node name="LeafLeapButton" type="Button" parent="VBoxContainer" unique_id=1069124579]
+[node name="LeafLeapButton" type="Button" parent="VBoxContainer/Games" unique_id=1069124579]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Leaf Leap"
 
-[node name="SpeedHockeyButton" type="Button" parent="VBoxContainer"]
+[node name="SpeedHockeyButton" type="Button" parent="VBoxContainer/Games"]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Speed Hockey"
 
-[node name="MinesweeperButton" type="Button" parent="VBoxContainer" unique_id=1820001101]
+[node name="MinesweeperButton" type="Button" parent="VBoxContainer/Games" unique_id=1820001101]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Minesweeper"
 
-[node name="BackButton" type="Button" parent="VBoxContainer" unique_id=482986206]
+[node name="BackButton" type="Button" parent="VBoxContainer/Games" unique_id=482986206]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Back"
 
-[connection signal="pressed" from="VBoxContainer/CoinScrambleButton" to="." method="_on_coin_scramble_pressed"]
-[connection signal="pressed" from="VBoxContainer/ButtonMashButton" to="." method="_on_button_mash_pressed"]
-[connection signal="pressed" from="VBoxContainer/LeafLeapButton" to="." method="_on_leaf_leap_pressed"]
-[connection signal="pressed" from="VBoxContainer/SpeedHockeyButton" to="." method="_on_speed_hockey_pressed"]
-[connection signal="pressed" from="VBoxContainer/MinesweeperButton" to="." method="_on_minesweeper_pressed"]
-[connection signal="pressed" from="VBoxContainer/BackButton" to="." method="_on_back_button_pressed"]
+[connection signal="pressed" from="VBoxContainer/Games/CoinScrambleButton" to="." method="_on_coin_scramble_pressed"]
+[connection signal="pressed" from="VBoxContainer/Games/ButtonMashButton" to="." method="_on_button_mash_pressed"]
+[connection signal="pressed" from="VBoxContainer/Games/LeafLeapButton" to="." method="_on_leaf_leap_pressed"]
+[connection signal="pressed" from="VBoxContainer/Games/SpeedHockeyButton" to="." method="_on_speed_hockey_pressed"]
+[connection signal="pressed" from="VBoxContainer/Games/MinesweeperButton" to="." method="_on_minesweeper_pressed"]
+[connection signal="pressed" from="VBoxContainer/Games/BackButton" to="." method="_on_back_button_pressed"]

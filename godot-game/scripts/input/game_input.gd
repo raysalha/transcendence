@@ -16,6 +16,7 @@ const DEADZONE := 0.3
 var devices: Array[int] = [-1, -1, -1, -1]
 var using_pad: Array[bool] = [false, false, false, false]
 var menu_slot := 1
+var touch_enabled := DisplayServer.is_touchscreen_available()
 
 var _axis_held := {}
 var _focus_elapsed := 0.0
@@ -29,6 +30,9 @@ var _hint_context := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if touch_enabled:
+		for action in ["left", "right", "up", "down", "primary"]:
+			InputMap.add_action("touch_" + action)
 	Input.joy_connection_changed.connect(_connection_changed)
 	for device in Input.get_connected_joypads():
 		_connection_changed(device, true)
@@ -109,6 +113,9 @@ func button_for(action: String) -> int:
 
 
 func matches(event: InputEvent, slot: int, action: String) -> bool:
+	if event is InputEventAction:
+		return slot == 1 and event.pressed and event.action == "touch_" + action
+
 	if event is InputEventKey:
 		return event.pressed and not event.echo and event.physical_keycode == key_for(slot, action)
 
@@ -127,6 +134,8 @@ func direction(slot: int) -> Vector2:
 		float(Input.is_physical_key_pressed(keys[3])) - float(Input.is_physical_key_pressed(keys[1])),
 		float(Input.is_physical_key_pressed(keys[2])) - float(Input.is_physical_key_pressed(keys[0]))
 	)
+	if touch_enabled and slot == 1:
+		result += Input.get_vector("touch_left", "touch_right", "touch_up", "touch_down")
 
 	var device := device_for(slot)
 	if device >= 0:
@@ -175,6 +184,11 @@ func _process(delta: float) -> void:
 
 	_focus_elapsed = 0.0
 	_controller_profile.tick(0.1)
+
+	# Touch selects controls directly. Grabbing focus here can also summon
+	# the software keyboard as soon as a room-code field appears.
+	if touch_enabled:
+		return
 
 	_update_navigation_hints()
 

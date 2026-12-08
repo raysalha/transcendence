@@ -10,6 +10,9 @@ var _is_guest := false
 
 
 func _ready() -> void:
+	if GameInput.touch_enabled:
+		TouchLayout.scroll_menu($VBoxContainer)
+
 	get_tree().set_meta("online_mode", false)
 
 	if OS.has_feature("web"):

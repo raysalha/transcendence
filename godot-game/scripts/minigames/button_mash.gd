@@ -56,8 +56,15 @@ func _ready() -> void:
 	_init_minigame_view("mash")
 	space_key.hide()
 	for label in _player_labels:
-		label.offset_top -= 40
-		label.offset_bottom -= 40
+		if GameInput.touch_enabled:
+			# Keep the lane scores above the characters and the mash button.
+			label.anchor_top = 0.0
+			label.anchor_bottom = 0.0
+			label.offset_top = 100
+			label.offset_bottom = 164
+		else:
+			label.offset_top -= 40
+			label.offset_bottom -= 40
 
 	timer_label.text = ""
 	turn_label.text = ""

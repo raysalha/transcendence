@@ -1,6 +1,14 @@
 extends Control
 
 
+func _ready() -> void:
+	if GameInput.touch_enabled:
+		$VBoxContainer/Games.columns = 2
+		$VBoxContainer/Games.add_theme_constant_override("h_separation", 16)
+		$VBoxContainer/Games.add_theme_constant_override("v_separation", 16)
+		TouchLayout.scroll_menu($VBoxContainer)
+
+
 func _on_coin_scramble_pressed() -> void:
 	_launch("coin_scramble")
 

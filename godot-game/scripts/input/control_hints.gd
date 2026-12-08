@@ -74,6 +74,8 @@ static func for_minigame(host: Node, players: Array, local_number: int, kind: St
 			continue
 
 		var slot := GameInput.slot_for_player(player.player_number, players, local_number)
+		if GameInput.touch_enabled and slot == 1:
+			continue
 
 		var actions: Array = []
 		if kind == "move":
@@ -95,10 +97,15 @@ static func for_minigame(host: Node, players: Array, local_number: int, kind: St
 			"text": text,
 		})
 
-	hints.entries.append({
-		"slot": GameInput.slot_for(local_number if local_number > 0 else 1, local_number),
-		"actions": ["pause"],
-		"text": "Menu",
-	})
+	if GameInput.touch_enabled:
+		if hints.entries.is_empty():
+			hints.free()
+			return
+	else:
+		hints.entries.append({
+			"slot": GameInput.slot_for(local_number if local_number > 0 else 1, local_number),
+			"actions": ["pause"],
+			"text": "Menu",
+		})
 
 	host.get_node("UI").add_child(hints)

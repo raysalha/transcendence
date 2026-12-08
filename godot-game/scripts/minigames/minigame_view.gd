@@ -23,10 +23,26 @@ func configure_players(players_from_board: Array, online_player_number: int = 0)
 func _init_minigame_view(hint: String) -> void:
 	$Players.z_index = 2
 	ControlHints.for_minigame(self, board_players, local_player_number, hint)
+	if GameInput.touch_enabled:
+		for player in board_players:
+			if not player.is_bot and _controls_player(player.player_number) and _slot_for(player.player_number) == 1:
+				var pad := MinigameTouchPad.new()
+				$UI.add_child(pad)
+				pad.setup(hint, _touch_active)
+				break
 	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		camera.position = Vector2(576, 324)
 		camera.make_current()
+
+
+func _touch_active() -> bool:
+	return (
+		not state.is_empty()
+		and not state.get("gameOver", false)
+		and state.get("phase", "playing") == "playing"
+		and float(state.get("readyTimeLeft", 0.0)) <= 0.0
+	)
 
 
 func _ensure_player_nodes() -> void:

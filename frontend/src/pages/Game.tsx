@@ -258,13 +258,16 @@ export default function Game() {
   }
 
   return (
-    <div className="h-[calc(100dvh-4rem)] w-full bg-black">
+    <div className="relative min-h-0 w-full flex-1 bg-black">
       <iframe
         title="Online board game"
         src={joinRoom ? `/godot/index.html?join=${encodeURIComponent(joinRoom)}` : "/godot/index.html"}
-        className="h-full w-full border-0"
+        className="absolute inset-0 h-full w-full border-0"
         allow="fullscreen; gamepad"
       />
+      <div className="absolute inset-0 hidden place-content-center bg-canvas p-6 text-center text-lg font-semibold [@media(orientation:portrait)_and_(pointer:coarse)]:grid">
+        Rotate your device to play. or use a pc like a real gamer.
+      </div>
     </div>
   );
 }

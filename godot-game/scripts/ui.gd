@@ -47,8 +47,26 @@ var boo_coins := 0
 var _event_log: Array[String] = []
 var _event_log_rows: Array[Label] = []
 
+@onready var shop_choices: VBoxContainer = $ShopPanel/VBoxContainer
+@onready var shop_items: GridContainer = $ShopPanel/VBoxContainer/Items
+@onready var star_choices: VBoxContainer = $StarPanel/VBoxContainer
+@onready var item_choices: VBoxContainer = $ItemPanel/VBoxContainer
+@onready var dice_choices: VBoxContainer = $CustomDicePanel/VBoxContainer
+@onready var boo_choices: VBoxContainer = $BooPanel/VBoxContainer
+
 
 func _ready():
+	if GameInput.touch_enabled:
+		shop_items.columns = 2
+		TouchLayout.dialog($ShopPanel, shop_choices, Vector2(880, 616))
+		TouchLayout.dialog($StarPanel, star_choices, Vector2(520, 360))
+		TouchLayout.dialog($ItemPanel, item_choices, Vector2(560, 584))
+		TouchLayout.dialog($CustomDicePanel, dice_choices, Vector2(560, 372))
+		TouchLayout.dialog($BooPanel, boo_choices, Vector2(680, 592))
+		TouchLayout.enlarge_controls($ActionButtons)
+		TouchLayout.enlarge($GameOverPanel/RestartButton)
+		$ActionButtons.offset_left = -240
+
 	_set_mouse_passthrough($PlayersPanel)
 	var messages := $Messages
 	for i in range(EVENT_LOG_LIMIT):
@@ -57,7 +75,7 @@ func _ready():
 	GameInput.hints_changed.connect(_update_control_hints)
 	_update_control_hints()
 	for i in range(4):
-		var button = $BooPanel/VBoxContainer.get_node("BooTarget" + str(i + 1) + "Button")
+		var button = boo_choices.get_node("BooTarget" + str(i + 1) + "Button")
 		button.pressed.connect(_on_boo_target_button_pressed.bind(i))
 
 
@@ -245,7 +263,7 @@ func hide_custom_dice_prompt():
 
 
 func _update_custom_dice_value():
-	$CustomDicePanel/VBoxContainer/HBoxContainer/ValueLabel.text = str(custom_dice_value)
+	dice_choices.get_node("HBoxContainer/ValueLabel").text = str(custom_dice_value)
 
 
 func show_event_message(message: String):
@@ -283,10 +301,10 @@ func _render_event_log() -> void:
 
 func show_shop(coins: int, inventory_full: bool = false):
 	$ShopPanel.visible = true
-	$ShopPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins) + (" (Inventory full)" if inventory_full else "")
+	shop_choices.get_node("CoinsLabel").text = "Coins: " + str(coins) + (" (Inventory full)" if inventory_full else "")
 	for item in GameProtocol.SHOP_ITEMS:
 		var button_name := "Buy" + str(item).to_pascal_case() + "Button"
-		$ShopPanel/VBoxContainer.get_node(button_name).disabled = inventory_full or coins < GameProtocol.ITEM_DEFINITIONS[item]["cost"]
+		shop_items.get_node(button_name).disabled = inventory_full or coins < GameProtocol.ITEM_DEFINITIONS[item]["cost"]
 
 
 func hide_shop():
@@ -295,8 +313,8 @@ func hide_shop():
 
 func show_star_menu(coins: int):
 	$StarPanel.visible = true
-	$StarPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins)
-	$StarPanel/VBoxContainer/BuyStarButton.disabled = coins < GameProtocol.STAR_COST
+	star_choices.get_node("CoinsLabel").text = "Coins: " + str(coins)
+	star_choices.get_node("BuyStarButton").disabled = coins < GameProtocol.STAR_COST
 
 
 func hide_star_menu():
@@ -308,10 +326,10 @@ func show_boo_menu(coins: int, targets: Array, star_cost: int):
 	boo_selected_action = ""
 	boo_targets = targets
 	boo_coins = coins
-	$BooPanel/VBoxContainer/CoinsLabel.text = "Coins: " + str(coins)
-	$BooPanel/VBoxContainer/StealCoinsButton.disabled = false
-	$BooPanel/VBoxContainer/StealStarButton.disabled = coins < star_cost
-	$BooPanel/VBoxContainer/StealStarButton.text = "Steal a Star - %d Coins" % star_cost
+	boo_choices.get_node("CoinsLabel").text = "Coins: " + str(coins)
+	boo_choices.get_node("StealCoinsButton").disabled = false
+	boo_choices.get_node("StealStarButton").disabled = coins < star_cost
+	boo_choices.get_node("StealStarButton").text = "Steal a Star - %d Coins" % star_cost
 	_update_boo_targets()
 
 
@@ -322,7 +340,7 @@ func hide_boo_menu():
 
 
 func _update_boo_targets():
-	var target_label = $BooPanel/VBoxContainer/TargetLabel
+	var target_label = boo_choices.get_node("TargetLabel")
 	var choosing_target := not boo_selected_action.is_empty()
 	target_label.visible = choosing_target
 	target_label.text = (
@@ -332,7 +350,7 @@ func _update_boo_targets():
 	)
 
 	for i in range(4):
-		var button = $BooPanel/VBoxContainer.get_node("BooTarget" + str(i + 1) + "Button")
+		var button = boo_choices.get_node("BooTarget" + str(i + 1) + "Button")
 		if i >= boo_targets.size():
 			button.visible = false
 			continue
@@ -423,7 +441,7 @@ func _on_star_leave_button_pressed():
 
 func show_item_menu(items: Array):
 	var panel = $ItemPanel
-	var container = panel.get_node("VBoxContainer")
+	var container = item_choices
 	var mushroom_button = container.get_node("MushroomButton")
 	var move_star_button = container.get_node("MoveStarButton")
 	var custom_dice_button = container.get_node("CustomDiceButton")
@@ -527,6 +545,6 @@ func _update_control_hints() -> void:
 	for entry in [["DiceButton", "roll"], ["UseItemButton", "item"], ["ViewMapButton", "map"]]:
 		var button: Button = $ActionButtons.get_node(entry[0])
 
-		button.icon = InputGlyphs.glyph(slot, entry[1])
+		button.icon = null if GameInput.touch_enabled else InputGlyphs.glyph(slot, entry[1])
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 28)

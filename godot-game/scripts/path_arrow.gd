@@ -7,6 +7,8 @@ var target_space_id: int
 
 func setup(id: int, direction: Vector2, clickable: bool = true):
 	target_space_id = id
+	if clickable and GameInput.touch_enabled:
+		size = Vector2(80, 80)
 	pivot_offset = size / 2.0
 	rotation = direction.angle()
 

@@ -35,11 +35,15 @@ extends Control
 	$VBoxContainer/Players/Player4/DifficultyOption
 ]
 
+@onready var eta_label: Label = $VBoxContainer/Turns/ETALabel
 @onready var turns_option = $VBoxContainer/Turns/TurnsOption
 @onready var map_option = $VBoxContainer/Map/MapOption
 
 
 func _ready():
+	if GameInput.touch_enabled:
+		TouchLayout.scroll_menu($VBoxContainer)
+
 	get_tree().set_meta("online_mode", false)
 	turns_option.select(3)
 	_on_turns_option_item_selected(3)
@@ -132,14 +136,14 @@ func _on_player_type_selected(_index: int, player_index: int):
 func _on_turns_option_item_selected(index: int) -> void:
 	match index:
 		0:
-			$VBoxContainer/Turns/ETALabel.text = "15 min."
+			eta_label.text = "15 min."
 		1:
-			$VBoxContainer/Turns/ETALabel.text = "30 min."
+			eta_label.text = "30 min."
 		2:
-			$VBoxContainer/Turns/ETALabel.text = "45 min."
+			eta_label.text = "45 min."
 		3:
-			$VBoxContainer/Turns/ETALabel.text = "60 min."
+			eta_label.text = "60 min."
 		4:
-			$VBoxContainer/Turns/ETALabel.text = "75 min."
+			eta_label.text = "75 min."
 		5:
-			$VBoxContainer/Turns/ETALabel.text = "90 min."
+			eta_label.text = "90 min."
