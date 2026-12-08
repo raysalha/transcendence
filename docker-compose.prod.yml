@@ -87,9 +87,6 @@ services:
     build:
       context: ./frontend
       target: production
-      args:
-        VITE_BACKEND_URL: ${VITE_BACKEND_URL}
-        VITE_GAME_SERVER_URL: ${VITE_GAME_SERVER_URL}
 
     restart: unless-stopped
 

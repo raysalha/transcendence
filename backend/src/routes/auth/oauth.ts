@@ -2,6 +2,7 @@ import { Router } from "express";
 import { google } from "googleapis";
 
 import { googleOAuth2Client } from "../../auth/google.js";
+import { frontendOrigin } from "../../config/origins.js";
 import { prisma } from "../../prisma.js";
 import { formatZodError, googleCompleteSchema } from "../../schemas/auth.js";
 import { createSession } from "../../utils/session.js";
@@ -74,10 +75,6 @@ async function findOrCreateGoogleUser(identity: PendingGoogleIdentity) {
   return user;
 }
 
-function frontendUrl() {
-  return (process.env.FRONTEND_URL ?? "").replace(/\/$/, "");
-}
-
 const router = Router();
 
 // Start the Google OAuth flow.
@@ -100,6 +97,11 @@ router.get("/google/callback", async (req, res) => {
       res.status(400).json({ error: "Missing authorization code" });
       return;
     }
+
+    // Use the registered callback host for redirects carrying sign-in information.
+    const callback = URL.parse(process.env.GOOGLE_REDIRECT_URI ?? "");
+    const frontend = callback && frontendOrigin(callback);
+    if (!frontend) throw new Error("Invalid Google callback URL");
 
     const { tokens } = await googleOAuth2Client.getToken(code);
 
@@ -134,14 +136,14 @@ router.get("/google/callback", async (req, res) => {
       const user = await findOrCreateGoogleUser(identity);
 
       await createSession(res, user.id, "Google login");
-      res.redirect(`${frontendUrl()}/oauth/success`);
+      res.redirect(`${frontend}/oauth/success`);
       return;
     }
 
     const pendingToken = createPendingGoogleToken(identity);
 
     // The token is in the fragment so it is never sent in this redirect's HTTP request.
-    res.redirect(`${frontendUrl()}/accept-terms#google=${encodeURIComponent(pendingToken)}`);
+    res.redirect(`${frontend}/accept-terms#google=${encodeURIComponent(pendingToken)}`);
   } catch (error) {
     console.error(error);
 

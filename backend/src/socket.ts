@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
+import { corsSettings } from "./config/origins.js";
 import { prisma } from "./prisma.js";
 import { addUserSocket, removeUserSocket } from "./presence.js";
 import { friendshipWhere } from "./utils/friendships.js";
@@ -8,15 +9,9 @@ import { verifyAccessToken } from "./utils/jwt.js";
 // The live Socket.IO server, used by cleanup when an account is deleted.
 export let socketServer: Server | null = null;
 
-// CORS settings shared by Express and Socket.IO.
-interface SocketServerOptions {
-  origin: string | undefined;
-  credentials: boolean;
-}
-
 // Attach the authenticated real-time messaging server to the HTTP server.
-export function createSocketServer(httpServer: HttpServer, cors: SocketServerOptions) {
-  const io = new Server(httpServer, { cors });
+export function createSocketServer(httpServer: HttpServer) {
+  const io = new Server(httpServer, { cors: corsSettings });
   socketServer = io;
 
   io.use((socket, next) => {

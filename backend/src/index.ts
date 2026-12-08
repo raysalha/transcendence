@@ -11,6 +11,7 @@ import statsRouter from "./routes/stats.js";
 import surveyRouter from "./routes/survey.js";
 import usersRouter from "./routes/users.js";
 import { UPLOAD_DIR } from "./config/uploads.js";
+import { corsSettings } from "./config/origins.js";
 import { cleanupExpiredGuestUsers } from "./utils/guests.js";
 import { softErrorHandler, softErrors } from "./middleware/soft-errors.js";
 import { prisma } from "./prisma.js";
@@ -19,8 +20,6 @@ import { createSocketServer } from "./socket.js";
 
 const app = express();
 const server = createServer(app);
-
-const corsSettings = { origin: process.env.FRONTEND_URL, credentials: true };
 
 app.use(cors(corsSettings));
 
@@ -76,7 +75,7 @@ app.use((_req, res) => {
 });
 app.use(softErrorHandler);
 
-createSocketServer(server, corsSettings);
+createSocketServer(server);
 startGameServerProxy(server);
 
 server.listen(3000, () => {

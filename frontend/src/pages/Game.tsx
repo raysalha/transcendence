@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { API_URL } from "../api/client";
 import { getFriends, getMyProfile, type PublicUser } from "../api/users";
 import Alert from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/Button";
@@ -103,9 +104,7 @@ export default function Game() {
     // cannot leave Godot with an empty bridge value mid-update.
     window.__GAME_ACCESS_TOKEN = accessToken;
     window.__GAME_IS_GUEST = auth.user?.isGuest === true;
-    const configuredUrl = import.meta.env.VITE_GAME_SERVER_URL;
-    window.__GAME_SERVER_URL =
-      configuredUrl || `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:3000`;
+    window.__GAME_SERVER_URL = API_URL.replace(/^http/, "ws");
   }, [accessToken, auth.user?.isGuest]);
 
   useEffect(() => {

@@ -16,11 +16,29 @@ used_mkcert=0
 
 mkdir -p "$OUT"
 
+dev_ips=(127.0.0.1 ::1)
+if command -v ip >/dev/null 2>&1; then
+  while read -r address; do
+    dev_ips+=("$address")
+  done < <(ip -o addr show up scope global | awk '{split($4, a, "/"); print a[1]}')
+elif command -v ifconfig >/dev/null 2>&1; then
+  while read -r address; do
+    dev_ips+=("$address")
+  done < <(ifconfig | awk '$1 == "inet" || ($1 == "inet6" && $2 !~ /%/) {print $2}')
+fi
+
 need_generate=0
 if [[ "$FORCE" == "--force" || "$FORCE" == "-f" ]]; then
   need_generate=1
 elif [[ ! -f "$OUT/localhost.pem" || ! -f "$OUT/localhost-key.pem" ]]; then
   need_generate=1
+else
+  for address in "${dev_ips[@]}"; do
+    if ! openssl verify -partial_chain -trusted "$OUT/localhost.pem" -verify_ip "$address" "$OUT/localhost.pem" >/dev/null 2>&1; then
+      need_generate=1
+      break
+    fi
+  done
 fi
 
 if (( need_generate )); then
@@ -38,27 +56,21 @@ if (( need_generate )); then
     mkcert \
       -cert-file "$OUT/localhost.pem" \
       -key-file "$OUT/localhost-key.pem" \
-      localhost 127.0.0.1 ::1
+      localhost "${dev_ips[@]}"
     used_mkcert=1
   else
     echo "Generating development certificates with openssl..."
-    rm -f \
-      "$OUT/local-ca.pem" \
-      "$OUT/local-ca-key.pem" \
-      "$OUT/local-ca.srl" \
-      "$OUT/localhost.pem" \
-      "$OUT/localhost-key.pem" \
-      "$OUT/localhost.csr" \
-      "$OUT/localhost.ext"
-
-    # Local certificate authority.
-    openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
-      -keyout "$OUT/local-ca-key.pem" \
-      -out "$OUT/local-ca.pem" \
-      -subj "/CN=$CA_NAME" \
-      -addext "basicConstraints=critical,CA:TRUE" \
-      -addext "keyUsage=critical,keyCertSign,cRLSign" \
-      >/dev/null 2>&1
+    # Keep the trusted CA when the machine changes networks.
+    if [[ ! -s "$OUT/local-ca.pem" || ! -s "$OUT/local-ca-key.pem" ]] || ! openssl x509 -in "$OUT/local-ca.pem" -checkend 86400 -noout >/dev/null; then
+      openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+        -keyout "$OUT/local-ca-key.pem" \
+        -out "$OUT/local-ca.pem" \
+        -subj "/CN=$CA_NAME" \
+        -addext "basicConstraints=critical,CA:TRUE" \
+        -addext "subjectKeyIdentifier=hash" \
+        -addext "keyUsage=critical,keyCertSign,cRLSign" \
+        >/dev/null 2>&1
+    fi
 
     # Leaf certificate for the dev hostnames.
     openssl req -newkey rsa:2048 -sha256 -nodes \
@@ -67,11 +79,14 @@ if (( need_generate )); then
       -subj "/CN=localhost" \
       >/dev/null 2>&1
 
+    ip_sans=$(printf ',IP:%s' "${dev_ips[@]}")
     cat > "$OUT/localhost.ext" <<EOF
 basicConstraints=critical,CA:FALSE
+authorityKeyIdentifier=keyid,issuer
+subjectKeyIdentifier=hash
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1
+subjectAltName=DNS:localhost${ip_sans}
 EOF
 
     openssl x509 -req \

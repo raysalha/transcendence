@@ -31,8 +31,6 @@ Key features:
 
 1. Copy the example environment file: `cp .env.example .env`.
 2. Fill in the values you need. **Never commit `.env`** — it is ignored by Git.
-   - Backend/frontend: `FRONTEND_URL=https://localhost:8080` and `VITE_BACKEND_URL=https://localhost:3000`.
-   - Game WebSocket: `VITE_GAME_SERVER_URL=wss://localhost:3000` (optional; defaults to `wss://<hostname>:3000` under HTTPS).
    - PostgreSQL: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT`, and matching `DATABASE_URL`.
    - Security: `JWT_SECRET` (e.g. `openssl rand -base64 48`) and `GAME_RESULTS_SECRET` (e.g. `openssl rand -hex 32`).
    - Google sign-in: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`. For local HTTPS use `https://localhost:3000/auth/google/callback` and register that exact URI in Google Cloud.
@@ -49,16 +47,19 @@ make run
 
 - Web app: https://localhost:8080
 - API: https://localhost:3000 (`/health` is available)
+- For LAN play, open `https://<host-IP>:8080` on either device. For example, `https://192.168.0.100:8080` uses `https://192.168.0.100:3000` for the API and chat, and `wss://192.168.0.100:3000/game` for the game.
 - Plain HTTP on either port redirects to HTTPS (e.g. `http://localhost:8080` → `https://localhost:8080`).
 - The browser game connects to the Godot server through the authenticated `/game` WebSocket proxy in the backend; port 9999 is not published.
 
-`make certs` (also run automatically by `make run`) creates a local CA and a certificate for `localhost` in `certs/`. With `mkcert` installed it uses the mkcert CA; otherwise it generates the CA with `openssl` and imports it into the Chrome/Chromium and Firefox NSS stores. When the host has no `certutil`, the import runs NSS tools in the project's `nginx:1.27-alpine` image, so no `sudo` or extra host packages are needed. Close the browser before running it, then reopen it so the trust store is reloaded. If a browser still warns, import `certs/local-ca.pem` manually (Chrome: `chrome://certificate-manager` → Local certificates → Custom → Import; Firefox: Settings → Privacy & Security → Certificates → Authorities → Import) or run the printed system-wide `sudo` command.
+`make certs` (also run automatically by `make run`) creates a certificate for `localhost` and the host's current IP addresses in `certs/`. With `mkcert` installed it uses the mkcert CA; otherwise it generates the CA with `openssl` and imports it into the Chrome/Chromium and Firefox NSS stores. When the host has no `certutil`, the import runs NSS tools in the project's `nginx:1.27-alpine` image, so no `sudo` or extra host packages are needed. Close the browser before running it, then reopen it so the trust store is reloaded. On each LAN device, trust the public CA certificate (`certs/local-ca.pem` for OpenSSL or `rootCA.pem` from `mkcert -CAROOT`). If the host IP changes while the stack is running, run `make certs` and `docker compose restart tls-proxy`.
 
 Useful commands: `make certs-force` (regenerate dev certificates), `make stop` (stop containers), `make clean` (also remove volumes), `make server` / `make webclient` (rebuild only the Godot artifacts), `make re` (rebuild images without cache).
 
 ### Run in production mode
 
 Create `.env.prod`, then run `make prod`. This uses `docker-compose.prod.yml`, builds the production targets, publishes the web app on 8081 and the API on 3001 **on loopback only** (the TLS tunnel runs on the host and reaches them locally), and serves the built frontend with Nginx. All browser traffic reaches these services over HTTPS through the tunnel; plain HTTP stays inside the host and Docker networks. Requests that reach the origin over HTTP are redirected to HTTPS; also enable Cloudflare's **Always Use HTTPS** setting so the redirect happens at the edge. `make prod-logs` follows logs; `make stop-prod` stops it.
+
+The tunnel routes the public web domain to port 8081 and `api.<web-domain>` to port 3001, preserving the public Host header. Set `GOOGLE_REDIRECT_URI` to the exact callback registered with Google, such as `https://api.example.com/auth/google/callback`. Google sign-in supports localhost or a registered domain. For a raw LAN IP, use guest or password sign-in. [Google redirect URI rules](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation)
 
 ### Health checks and verification
 

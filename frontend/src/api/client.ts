@@ -1,4 +1,8 @@
-export const API_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
+const { protocol, hostname, port } = window.location;
+// The production tunnel exposes the API on a subdomain. Direct access uses paired ports.
+export const API_URL = port
+  ? `${protocol}//${hostname}:${port === "8081" ? "3001" : "3000"}`
+  : `${protocol}//api.${hostname}`;
 
 // Send an authenticated request with a Bearer token.
 export function apiFetchAuth<T = unknown>(path: string, token: string, options: RequestInit = {}): Promise<T> {
