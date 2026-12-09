@@ -36,20 +36,21 @@ export default function Setup2FA() {
     let active = true;
 
     const loadUser = async () => {
-      if (!auth.accessToken) {
+      const token = auth.getAccessToken();
+      if (!token) {
         setChecking(false);
         return;
       }
 
       try {
-        const response = await check2FA(auth.accessToken);
+        const response = await check2FA(token);
         if (active) set2FAEnabled(response.isEnabled);
 
         // `hasPassword` is normally included in the auth payload, but older
         // sessions may not have it. Fall back to the profile endpoint so the
         // disable form knows whether to ask for a password.
         if (auth.user?.hasPassword === undefined) {
-          const profile = await getMyProfile(auth.accessToken);
+          const profile = await getMyProfile(token);
           if (active) setHasPassword(profile?.hasPassword === true);
         } else if (active) {
           setHasPassword(auth.user.hasPassword === true);
@@ -66,7 +67,7 @@ export default function Setup2FA() {
     return () => {
       active = false;
     };
-  }, [auth.accessToken, auth.user?.hasPassword]);
+  }, [auth.getAccessToken, auth.user?.hasPassword]);
 
   useEffect(() => {
     if (!copiedSecret) return;

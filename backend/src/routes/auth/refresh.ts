@@ -2,6 +2,7 @@ import { Router } from "express";
 import { refreshCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../prisma.js";
 import { createAccessToken, verifyAccessToken } from "../../utils/jwt.js";
+import { emitToUser } from "../../realtime.js";
 import { forceDisconnectSession, forceDisconnectUser } from "../../utils/cleanup.js";
 import { deleteGuestUser } from "../../utils/guests.js";
 import { hashRefreshToken } from "../../utils/refresh.js";
@@ -121,6 +122,12 @@ router.post("/logout", async (req, res) => {
       await prisma.refreshToken.deleteMany({
         where: { id: { in: [...sessionIds] } },
       });
+    }
+
+    const accountUserId = bearerUserId ?? cookieUserId;
+
+    if (accountUserId && !deletedGuestUserId) {
+      emitToUser(accountUserId, "sessions:changed", { userId: accountUserId });
     }
 
     for (const sessionId of sessionIds) {

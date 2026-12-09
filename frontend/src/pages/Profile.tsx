@@ -33,6 +33,14 @@ import {
   formatMinigameScore, formatMinigameScoreWithUnit,
   minigameIcon, minigameName, minigameUnit,
 } from "../lib/minigames";
+import { useRealtime } from "../realtime/RealtimeProvider";
+import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
+import type {
+  FriendRemovedEvent,
+  FriendRequestEvent,
+  ProfileUpdatedEvent,
+  UserDeletedEvent,
+} from "../realtime/types";
 
 function StatTile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -47,7 +55,8 @@ function StatTile({ label, value, hint }: { label: string; value: string | numbe
 export default function Profile() {
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
-  const { accessToken, loading: authLoading, logout, updateUser } = useAuth();
+  const { accessToken, getAccessToken, loading: authLoading, logout, updateUser } = useAuth();
+  const { isOnline } = useRealtime();
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,15 +88,20 @@ export default function Profile() {
   const [history, setHistory] = useState<PlayerHistory | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState("");
+  const profileRequestRef = useRef(0);
+  const statsRequestRef = useRef(0);
 
-  const loadProfile = useCallback(async () => {
-    if (!accessToken) return;
+  const loadProfile = useCallback(async (silent = false) => {
+    const requestId = ++profileRequestRef.current;
+    const token = getAccessToken();
+    if (!token) return;
 
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError("");
 
     try {
-      const data = username ? await getUserProfile(username, accessToken) : await getMyProfile(accessToken);
+      const data = username ? await getUserProfile(username, token) : await getMyProfile(token);
+      if (requestId !== profileRequestRef.current) return;
 
       setProfile(data);
 
@@ -99,23 +113,29 @@ export default function Profile() {
         });
       }
     } catch (err) {
-      setProfile(null);
-      setError(err instanceof Error ? err.message : "Failed to load profile");
+      if (requestId !== profileRequestRef.current) return;
+
+      if (!silent) {
+        setProfile(null);
+        setError(err instanceof Error ? err.message : "Failed to load profile");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === profileRequestRef.current) setLoading(false);
     }
-  }, [accessToken, username, updateUser]);
+  }, [getAccessToken, username, updateUser]);
+
+  const hasToken = Boolean(accessToken);
 
   useEffect(() => {
     if (authLoading) return;
 
-    if (!accessToken) {
+    if (!hasToken) {
       setLoading(false);
       return;
     }
 
     void loadProfile();
-  }, [authLoading, accessToken, loadProfile]);
+  }, [authLoading, hasToken, loadProfile]);
 
   useEffect(() => {
     if (profile) {
@@ -126,38 +146,101 @@ export default function Profile() {
 
   const profileUsername = profile?.username;
 
-  useEffect(() => {
-    if (!accessToken || !profileUsername) {
+  const loadStats = useCallback(async (silent = false) => {
+    const requestId = ++statsRequestRef.current;
+    const token = getAccessToken();
+    if (!token || !profileUsername) {
       setStats(null);
       setHistory(null);
       setStatsError("");
+      setStatsLoading(false);
       return;
     }
 
-    let active = true;
-    setStatsLoading(true);
+    if (!silent) setStatsLoading(true);
     setStatsError("");
 
-    Promise.all([fetchPlayerStats(profileUsername, accessToken), fetchPlayerHistory(profileUsername, accessToken)])
-      .then(([statsResult, historyResult]) => {
-        if (!active) return;
-        setStats(statsResult);
-        setHistory(historyResult);
-      })
-      .catch((err) => {
-        if (!active) return;
+    try {
+      const [statsResult, historyResult] = await Promise.all([
+        fetchPlayerStats(profileUsername, token),
+        fetchPlayerHistory(profileUsername, token),
+      ]);
+      if (requestId !== statsRequestRef.current) return;
+
+      setStats(statsResult);
+      setHistory(historyResult);
+    } catch (err) {
+      if (requestId !== statsRequestRef.current) return;
+
+      if (!silent) {
         setStats(null);
         setHistory(null);
         setStatsError(err instanceof Error ? err.message : "Failed to load game stats");
-      })
-      .finally(() => {
-        if (active) setStatsLoading(false);
-      });
+      }
+    } finally {
+      if (requestId === statsRequestRef.current) setStatsLoading(false);
+    }
+  }, [getAccessToken, profileUsername]);
 
-    return () => {
-      active = false;
-    };
-  }, [accessToken, profileUsername]);
+  useEffect(() => {
+    void loadStats();
+  }, [loadStats]);
+
+  // Friend requests and removals change the relationship panel and friend count.
+  useSocketEvent<FriendRequestEvent>("friend_request:new", () => {
+    void loadProfile(true);
+  });
+
+  useSocketEvent<FriendRequestEvent>("friend_request:updated", () => {
+    void loadProfile(true);
+  });
+
+  useSocketEvent<FriendRemovedEvent>("friend:removed", () => {
+    void loadProfile(true);
+  });
+
+  // Names, avatars, and nested friend avatars update everywhere.
+  useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
+    if (!profile) return;
+
+    if (profile.id === updated.id && profile.username !== updated.username) {
+      navigate(`/profile/${encodeURIComponent(updated.username)}`, { replace: true });
+    }
+
+    setProfile((current) => {
+      if (!current) return current;
+
+      const next = current.id === updated.id ? { ...current, ...updated } : current;
+
+      return {
+        ...next,
+        friends: next.friends.map((friend) =>
+          friend.id === updated.id ? { ...friend, ...updated } : friend,
+        ),
+      };
+    });
+  });
+
+  useSocketEvent<UserDeletedEvent>("user:deleted", ({ userId }) => {
+    if (profile?.id === userId) {
+      if (!profile.relationship.isOwnProfile) {
+        setProfile(null);
+        setError("This player deleted their account.");
+      }
+      return;
+    }
+
+    setProfile((current) =>
+      current
+        ? { ...current, friends: current.friends.filter((friend) => friend.id !== userId) }
+        : current,
+    );
+  });
+
+  useSocketReconnect(() => {
+    void loadProfile(true);
+    void loadStats(true);
+  });
 
   async function addFriend() {
     if (!accessToken || !profile) return;
@@ -386,6 +469,7 @@ export default function Profile() {
 
   const isOwnProfile = profile.relationship.isOwnProfile;
   const displayName = profile.displayName || profile.username;
+  const isProfileOnline = isOnline(profile.id, profile.isOnline);
 
   return (
     <PageContainer>
@@ -447,8 +531,8 @@ export default function Profile() {
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={profile.isOnline ? "success" : "neutral"} dot>
-                {profile.isOnline ? "Online" : "Offline"}
+              <Badge variant={isProfileOnline ? "success" : "neutral"} dot>
+                {isProfileOnline ? "Online" : "Offline"}
               </Badge>
 
               <Badge variant="neutral">
@@ -721,7 +805,16 @@ export default function Profile() {
                 to={`/profile/${encodeURIComponent(friend.username)}`}
                 className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-4 transition hover:border-brand-500/40 hover:bg-surface-raised"
               >
-                <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="md" />
+                <span className="relative shrink-0">
+                  <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="md" />
+                  <span
+                    title={isOnline(friend.id, friend.isOnline) ? "Online" : "Offline"}
+                    className={cn(
+                      "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface-raised",
+                      isOnline(friend.id, friend.isOnline) ? "bg-emerald-400" : "bg-ink-faint/60",
+                    )}
+                  />
+                </span>
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{friend.displayName || friend.username}</p>
                   <p className="truncate text-sm text-ink-muted">@{friend.username}</p>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcrypt";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { emitGlobal } from "../realtime.js";
 import { requireAccount, requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 import { isUserOnline } from "../presence.js";
 import { deleteAccountSchema, updateProfileSchema } from "../schemas/auth.js";
@@ -251,6 +252,8 @@ router.patch("/users/me", requireAccount, async (req: AuthenticatedRequest, res)
       },
     });
 
+    emitGlobal("profile:updated", { user: updated });
+
     res.json(updated);
   } catch (error) {
     console.error(error);
@@ -310,8 +313,6 @@ router.delete("/users/me", requireAccount, async (req: AuthenticatedRequest, res
       }
     }
 
-    forceDisconnectUser(user.id);
-
     await prisma.$transaction(async (tx) => {
       await tx.message.deleteMany({
         where: {
@@ -339,6 +340,9 @@ router.delete("/users/me", requireAccount, async (req: AuthenticatedRequest, res
     });
 
     await deleteLocalAvatar(user.avatarUrl);
+
+    emitGlobal("user:deleted", { userId: user.id, username: user.username });
+    forceDisconnectUser(user.id);
 
     res.clearCookie("refreshToken");
     res.sendStatus(204);

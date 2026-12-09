@@ -5,6 +5,14 @@ import { getMessages, type Message } from "../api/messages";
 import { getFriends, getUserByUsername, type PublicUser } from "../api/users";
 import { cn } from "../lib/cn";
 import { profilePath } from "../lib/routes";
+import { useRealtime } from "../realtime/RealtimeProvider";
+import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
+import type {
+  FriendRemovedEvent,
+  FriendRequestEvent,
+  ProfileUpdatedEvent,
+  UserDeletedEvent,
+} from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
@@ -16,7 +24,8 @@ import Spinner from "../components/ui/Spinner";
 import SignInPrompt from "../components/SignInPrompt";
 
 export default function Chat() {
-  const { accessToken, user, socket } = useAuth();
+  const { accessToken, getAccessToken, user, socket } = useAuth();
+  const { isOnline, setActiveConversation, unreadByUser } = useRealtime();
   const [searchParams] = useSearchParams();
   const profileUsername = searchParams.get("username");
 
@@ -31,30 +40,33 @@ export default function Chat() {
   const [error, setError] = useState("");
 
   const otherUserIdRef = useRef<string | null>(null);
+  const friendsRequestRef = useRef(0);
+  const chatRequestRef = useRef(0);
 
-  useEffect(() => {
-    if (!accessToken) {
+  const loadFriends = useCallback(async () => {
+    const requestId = ++friendsRequestRef.current;
+    const token = getAccessToken();
+    if (!token) {
       setFriendsLoading(false);
       return;
     }
 
-    let active = true;
+    try {
+      const data = await getFriends(token);
+      if (requestId !== friendsRequestRef.current) return;
+      setFriends(data);
+      setFriendsError("");
+    } catch (err) {
+      if (requestId !== friendsRequestRef.current) return;
+      setFriendsError(err instanceof Error ? err.message : "Failed to load friends");
+    } finally {
+      if (requestId === friendsRequestRef.current) setFriendsLoading(false);
+    }
+  }, [getAccessToken]);
 
-    getFriends(accessToken)
-      .then((data) => {
-        if (active) setFriends(data);
-      })
-      .catch((err) => {
-        if (active) setFriendsError(err instanceof Error ? err.message : "Failed to load friends");
-      })
-      .finally(() => {
-        if (active) setFriendsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [accessToken]);
+  useEffect(() => {
+    void loadFriends();
+  }, [loadFriends]);
 
   // Listen for messages using the shared app-wide socket.
   useEffect(() => {
@@ -88,8 +100,11 @@ export default function Chat() {
 
   // Load the conversation selected from a friend's profile.
   const loadChat = useCallback(async () => {
-    if (!accessToken || !profileUsername) {
+    const requestId = ++chatRequestRef.current;
+    const token = getAccessToken();
+    if (!token || !profileUsername) {
       setLoading(false);
+      setActiveConversation(null);
       return;
     }
 
@@ -98,9 +113,11 @@ export default function Chat() {
     setMessages([]);
     setOtherUser(null);
     otherUserIdRef.current = null;
+    setActiveConversation(null);
 
     try {
-      const selectedUser = await getUserByUsername(profileUsername, accessToken);
+      const selectedUser = await getUserByUsername(profileUsername, token);
+      if (requestId !== chatRequestRef.current) return;
 
       // Prevent accidentally opening a conversation with yourself.
       if (selectedUser.id === user?.id) {
@@ -109,22 +126,90 @@ export default function Chat() {
 
       otherUserIdRef.current = selectedUser.id;
       setOtherUser(selectedUser);
+      setActiveConversation(selectedUser.id);
 
-      const history = await getMessages(selectedUser.id, accessToken);
+      const history = await getMessages(selectedUser.id, token);
+      if (requestId !== chatRequestRef.current) return;
 
-      setMessages(history);
+      // Keep any messages that arrived over the socket while history was
+      // loading instead of letting the fetch overwrite them.
+      setMessages((current) => {
+        if (current.length === 0) return history;
+
+        const merged = new Map(history.map((message) => [message.id, message]));
+        for (const message of current) merged.set(message.id, message);
+
+        return [...merged.values()].sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+        );
+      });
     } catch (err) {
+      if (requestId !== chatRequestRef.current) return;
+
       otherUserIdRef.current = null;
       setOtherUser(null);
+      setActiveConversation(null);
       setError(err instanceof Error ? err.message : "Failed to load conversation");
     } finally {
-      setLoading(false);
+      if (requestId === chatRequestRef.current) setLoading(false);
     }
-  }, [accessToken, profileUsername, user?.id]);
+  }, [getAccessToken, profileUsername, user?.id, setActiveConversation]);
 
   useEffect(() => {
     void loadChat();
   }, [loadChat]);
+
+  // Mark the conversation inactive when leaving the page.
+  useEffect(() => {
+    return () => {
+      setActiveConversation(null);
+    };
+  }, [setActiveConversation]);
+
+  // Friends and conversations stay current across tabs.
+  useSocketEvent<FriendRequestEvent>("friend_request:updated", ({ request }) => {
+    if (request.status === "ACCEPTED") {
+      void loadFriends();
+    }
+  });
+
+  useSocketEvent<FriendRemovedEvent>("friend:removed", ({ userId, otherUserId }) => {
+    void loadFriends();
+
+    const removedId = otherUserId === user?.id ? userId : otherUserId;
+
+    if (removedId === otherUserIdRef.current) {
+      otherUserIdRef.current = null;
+      setOtherUser(null);
+      setMessages([]);
+      setActiveConversation(null);
+      setError("You are no longer friends with this player.");
+    }
+  });
+
+  useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
+    setFriends((current) =>
+      current.map((friend) => (friend.id === updated.id ? { ...friend, ...updated } : friend)),
+    );
+    setOtherUser((current) => (current && current.id === updated.id ? { ...current, ...updated } : current));
+  });
+
+  useSocketEvent<UserDeletedEvent>("user:deleted", ({ userId }) => {
+    setFriends((current) => current.filter((friend) => friend.id !== userId));
+
+    if (userId === otherUserIdRef.current) {
+      otherUserIdRef.current = null;
+      setOtherUser(null);
+      setMessages([]);
+      setActiveConversation(null);
+      setError("This player deleted their account.");
+    }
+  });
+
+  useSocketReconnect(() => {
+    void loadFriends();
+    void loadChat();
+  });
 
   // Send a message using the shared socket.
   function sendMessage() {
@@ -185,6 +270,7 @@ export default function Chat() {
               friends.map((friend) => {
                 const selected = profileUsername === friend.username;
                 const chatPath = `/chat?username=${encodeURIComponent(friend.username)}`;
+                const unread = unreadByUser[friend.id] ?? 0;
 
                 return (
                   <div
@@ -199,10 +285,26 @@ export default function Chat() {
                       aria-label={`Message ${friend.displayName || friend.username}`}
                       className="flex min-w-0 flex-1 items-center gap-3"
                     >
-                      <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{friend.displayName || friend.username}</p>
-                        <p className="truncate text-xs text-ink-faint">@{friend.username}</p>
+                      <span className="relative shrink-0">
+                        <Avatar name={friend.displayName || friend.username} src={friend.avatarUrl} size="sm" />
+                        <span
+                          title={isOnline(friend.id) ? "Online" : "Offline"}
+                          className={cn(
+                            "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface",
+                            isOnline(friend.id) ? "bg-emerald-400" : "bg-ink-faint/60",
+                          )}
+                        />
+                      </span>
+                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">{friend.displayName || friend.username}</p>
+                          <p className="truncate text-xs text-ink-faint">@{friend.username}</p>
+                        </div>
+                        {unread > 0 && (
+                          <span className="shrink-0 rounded-full bg-brand-500/25 px-2 py-0.5 text-[10px] font-bold leading-none text-brand-100">
+                            {unread > 99 ? "99+" : unread}
+                          </span>
+                        )}
                       </div>
                     </Link>
                   </div>
@@ -219,10 +321,21 @@ export default function Chat() {
                 to={profilePath(otherUser.username)}
                 className="flex min-w-0 items-center gap-3 rounded-lg transition hover:opacity-80"
               >
-                <Avatar name={otherUser.displayName || otherUser.username} src={otherUser.avatarUrl} size="sm" />
+                <span className="relative shrink-0">
+                  <Avatar name={otherUser.displayName || otherUser.username} src={otherUser.avatarUrl} size="sm" />
+                  <span
+                    title={isOnline(otherUser.id) ? "Online" : "Offline"}
+                    className={cn(
+                      "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface",
+                      isOnline(otherUser.id) ? "bg-emerald-400" : "bg-ink-faint/60",
+                    )}
+                  />
+                </span>
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold text-ink">{otherUser.displayName || otherUser.username}</h2>
-                  <p className="truncate text-xs text-ink-muted">@{otherUser.username}</p>
+                  <p className="truncate text-xs text-ink-muted">
+                    @{otherUser.username} · {isOnline(otherUser.id) ? "Online" : "Offline"}
+                  </p>
                 </div>
               </Link>
             ) : (

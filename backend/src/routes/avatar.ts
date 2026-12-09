@@ -6,6 +6,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { AVATAR_DIR } from "../config/uploads.js";
 import { prisma } from "../prisma.js";
+import { emitGlobal } from "../realtime.js";
 import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { avatarUrlFromFilename, deleteLocalAvatar } from "../utils/avatars.js";
 
@@ -111,10 +112,23 @@ router.post("/users/me/avatar", requireAccount, uploadSingleAvatar, async (req: 
 
     const avatarUrl = avatarUrlFromFilename(filename);
 
+    let updated: {
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    };
+
     try {
-      await prisma.user.update({
+      updated = await prisma.user.update({
         where: { id: userId },
         data: { avatarUrl },
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          avatarUrl: true,
+        },
       });
     } catch (error) {
       await safeUnlink(outputPath);
@@ -122,6 +136,8 @@ router.post("/users/me/avatar", requireAccount, uploadSingleAvatar, async (req: 
     }
 
     await deleteLocalAvatar(current.avatarUrl);
+
+    emitGlobal("profile:updated", { user: updated });
 
     res.json({ avatarUrl });
   } catch (error) {
@@ -155,6 +171,20 @@ router.delete("/users/me/avatar", requireAccount, async (req: AuthenticatedReque
     });
 
     await deleteLocalAvatar(user.avatarUrl);
+
+    const updated = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        avatarUrl: true,
+      },
+    });
+
+    if (updated) {
+      emitGlobal("profile:updated", { user: updated });
+    }
 
     res.json({ avatarUrl: null });
   } catch (error) {

@@ -2,7 +2,17 @@ import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { corsSettings } from "./config/origins.js";
 import { prisma } from "./prisma.js";
-import { addUserSocket, removeUserSocket } from "./presence.js";
+import {
+  emitGlobal,
+  emitToUser,
+  setRealtimeServer,
+  userRoom,
+} from "./realtime.js";
+import {
+  addUserSocket,
+  getOnlineUserIds,
+  removeUserSocket,
+} from "./presence.js";
 import { friendshipWhere } from "./utils/friendships.js";
 import { verifyAccessToken } from "./utils/jwt.js";
 import { getActiveSession } from "./utils/session.js";
@@ -11,48 +21,59 @@ import { getActiveSession } from "./utils/session.js";
 export let socketServer: Server | null = null;
 
 // Track live chat sockets per session so a revoked session can be disconnected.
-const sessionSockets = new Map<string, Set<string>>();
+const sessionSockets = new Map<string, { userId: string; sockets: Set<string> }>();
 
-function addSessionSocket(sessionId: string, socketId: string) {
-  let sockets = sessionSockets.get(sessionId);
+function addSessionSocket(sessionId: string, socketId: string, userId: string) {
+  let entry = sessionSockets.get(sessionId);
 
-  if (!sockets) {
-    sockets = new Set<string>();
-    sessionSockets.set(sessionId, sockets);
+  if (!entry) {
+    entry = { userId, sockets: new Set<string>() };
+    sessionSockets.set(sessionId, entry);
   }
 
-  sockets.add(socketId);
+  entry.sockets.add(socketId);
 }
 
 function removeSessionSocket(sessionId: string, socketId: string) {
-  const sockets = sessionSockets.get(sessionId);
+  const entry = sessionSockets.get(sessionId);
 
-  if (!sockets) return;
+  if (!entry) return;
 
-  sockets.delete(socketId);
+  entry.sockets.delete(socketId);
 
-  if (sockets.size === 0) {
+  if (entry.sockets.size === 0) {
     sessionSockets.delete(sessionId);
   }
 }
 
 // Close every live chat socket belonging to a revoked session.
 export function disconnectSessionSockets(sessionId: string): void {
-  const sockets = sessionSockets.get(sessionId);
+  const entry = sessionSockets.get(sessionId);
 
-  if (!sockets) return;
+  if (!entry) return;
 
   sessionSockets.delete(sessionId);
 
-  for (const socketId of [...sockets]) {
+  // Let the affected tabs log out cleanly before their sockets are dropped.
+  emitToUser(entry.userId, "session:revoked", { sessionId });
+
+  for (const socketId of [...entry.sockets]) {
     socketServer?.sockets.sockets.get(socketId)?.disconnect(true);
   }
+}
+
+interface SocketProfile {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
 }
 
 // Attach the authenticated real-time messaging server to the HTTP server.
 export function createSocketServer(httpServer: HttpServer) {
   const io = new Server(httpServer, { cors: corsSettings });
   socketServer = io;
+  setRealtimeServer(io);
 
   io.use(async (socket, next) => {
     try {
@@ -68,8 +89,26 @@ export function createSocketServer(httpServer: HttpServer) {
       const session = await getActiveSession(identity.sessionId, identity.userId);
       if (!session) return next(new Error("Session expired or revoked"));
 
+      const user = await prisma.user.findUnique({
+        where: { id: identity.userId },
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          avatarUrl: true,
+        },
+      });
+
+      if (!user) return next(new Error("User not found"));
+
       socket.data.userId = identity.userId;
       socket.data.sessionId = identity.sessionId;
+      socket.data.profile = {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
+      } satisfies SocketProfile;
       next();
     } catch (error) {
       console.error("Socket authentication failed:", error);
@@ -82,9 +121,24 @@ export function createSocketServer(httpServer: HttpServer) {
     const userId = socket.data.userId;
     const sessionId = socket.data.sessionId;
 
-    socket.join(`user:${userId}`);
-    addUserSocket(userId, socket.id);
-    addSessionSocket(sessionId, socket.id);
+    socket.join(userRoom(userId));
+
+    const becameOnline = addUserSocket(userId, socket.id);
+    addSessionSocket(sessionId, socket.id, userId);
+
+    // Give the new client the current presence snapshot and announce the
+    // transition when this is the user's first live socket.
+    socket.emit("presence:snapshot", { userIds: getOnlineUserIds() });
+
+    if (becameOnline) {
+      emitGlobal("presence:update", { userId, isOnline: true });
+    }
+
+    // Clients request a snapshot on every connect so a fast handshake can never
+    // race the initial push and leave presence empty.
+    socket.on("presence:request", () => {
+      socket.emit("presence:snapshot", { userIds: getOnlineUserIds() });
+    });
 
     socket.on("send_message", async (data) => {
       try {
@@ -115,9 +169,16 @@ export function createSocketServer(httpServer: HttpServer) {
           },
         });
 
+        // Include the sender's public profile so clients can show a readable
+        // notification without another request.
+        const payload = {
+          ...message,
+          sender: socket.data.profile as SocketProfile,
+        };
+
         // Notify both participants.
-        io.to(`user:${receiverId}`).emit("new_message", message);
-        io.to(`user:${userId}`).emit("new_message", message);
+        io.to(userRoom(receiverId)).emit("new_message", payload);
+        io.to(userRoom(userId)).emit("new_message", payload);
       } catch (error) {
         console.error("Failed to send message:", error);
       }
@@ -125,8 +186,12 @@ export function createSocketServer(httpServer: HttpServer) {
 
     // Remove the socket from presence and session tracking.
     socket.on("disconnect", () => {
-      removeUserSocket(userId, socket.id);
+      const becameOffline = removeUserSocket(userId, socket.id);
       removeSessionSocket(sessionId, socket.id);
+
+      if (becameOffline) {
+        emitGlobal("presence:update", { userId, isOnline: false });
+      }
     });
   });
 

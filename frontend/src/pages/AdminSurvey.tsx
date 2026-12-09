@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 
 import { getSurveyResults, type SurveyChartData, type SurveyResults } from "../api/auth";
@@ -63,33 +63,34 @@ function PieChart({ data, labels }: { data: SurveyChartData; labels: Record<stri
 }
 
 export default function AdminSurvey() {
-  const { accessToken, user, loading } = useAuth();
+  const { accessToken, getAccessToken, user, loading } = useAuth();
   const [data, setData] = useState<SurveyResults | null>(null);
   const [error, setError] = useState("");
   const [fetching, setFetching] = useState(true);
 
-  useEffect(() => {
-    if (!accessToken || !user?.isAdmin) {
+  const loadResults = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token || !user?.isAdmin) {
       setFetching(false);
       return;
     }
 
-    let active = true;
-    getSurveyResults(accessToken)
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((e) => {
-        if (active) setError(e instanceof Error ? e.message : "Failed to load results");
-      })
-      .finally(() => {
-        if (active) setFetching(false);
-      });
+    setFetching(true);
+    setError("");
 
-    return () => {
-      active = false;
-    };
-  }, [accessToken, user?.isAdmin]);
+    try {
+      const res = await getSurveyResults(token);
+      setData(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load results");
+    } finally {
+      setFetching(false);
+    }
+  }, [getAccessToken, user?.isAdmin]);
+
+  useEffect(() => {
+    void loadResults();
+  }, [loadResults]);
 
   if (loading || fetching) {
     return (

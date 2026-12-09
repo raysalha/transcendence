@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { createGuest } from "../api/auth";
 import { getMyProfile, type ProfileData } from "../api/users";
+import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
+import type { ProfileUpdatedEvent } from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import Button, { ButtonLink } from "../components/ui/Button";
 import { PageContainer } from "../components/ui/Page";
@@ -123,33 +125,43 @@ function PartyMark() {
 export default function Home() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const { accessToken, user, loading } = auth;
+  const { accessToken, getAccessToken, user, loading } = auth;
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [guestLoading, setGuestLoading] = useState(false);
   const [guestError, setGuestError] = useState("");
 
   const isGuest = user?.isGuest === true;
 
-  useEffect(() => {
-    if (!accessToken || isGuest) {
+  const loadProfile = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token || isGuest) {
       setProfile(null);
       return;
     }
 
-    let active = true;
+    try {
+      const data = await getMyProfile(token);
+      setProfile(data);
+    } catch {
+      // The guest hero is still useful if the profile request fails.
+    }
+  }, [getAccessToken, isGuest]);
 
-    getMyProfile(accessToken)
-      .then((data) => {
-        if (active) setProfile(data);
-      })
-      .catch(() => {
-        // The guest hero is still useful if the profile request fails.
-      });
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
 
-    return () => {
-      active = false;
-    };
-  }, [accessToken, isGuest]);
+  useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
+    if (user?.id !== updated.id) return;
+
+    setProfile((current) =>
+      current ? { ...current, username: updated.username, displayName: updated.displayName } : current,
+    );
+  });
+
+  useSocketReconnect(() => {
+    void loadProfile();
+  });
 
   async function handleGuestPlay() {
     setGuestError("");

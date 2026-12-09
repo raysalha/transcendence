@@ -105,9 +105,13 @@ export function startGameServerProxy(server: Server): void {
     // Decrement the in-game user counter for this socket.
     const releaseGameUser = () => {
       if (!countedInGame || !gameUserId) return;
-      const next = (attachedGameUsers.get(gameUserId) ?? 1) - 1;
-      if (next <= 0) attachedGameUsers.delete(gameUserId);
-      else attachedGameUsers.set(gameUserId, next);
+      const userId = gameUserId;
+      const next = (attachedGameUsers.get(userId) ?? 1) - 1;
+      if (next <= 0) {
+        attachedGameUsers.delete(userId);
+      } else {
+        attachedGameUsers.set(userId, next);
+      }
       countedInGame = false;
     };
 
@@ -293,7 +297,8 @@ export function startGameServerProxy(server: Server): void {
             }
             attached = true;
             if (!countedInGame && gameUserId) {
-              attachedGameUsers.set(gameUserId, (attachedGameUsers.get(gameUserId) ?? 0) + 1);
+              const previous = attachedGameUsers.get(gameUserId) ?? 0;
+              attachedGameUsers.set(gameUserId, previous + 1);
               countedInGame = true;
             }
             clearTimeout(connectTimeout);

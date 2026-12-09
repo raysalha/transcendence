@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { prisma } from "../prisma.js";
+import { emitToUser } from "../realtime.js";
 import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { formatZodError, surveySchema } from "../schemas/auth.js";
 import { getInGameUserCount } from "../game/game-proxy.js";
@@ -48,6 +49,9 @@ router.post("/survey", requireAccount, async (req: AuthenticatedRequest, res) =>
         surveyCompleted: true,
       },
     });
+
+    // Keep the user's other tabs in sync.
+    emitToUser(userId, "account:updated", { surveyCompleted: true });
 
     res.json({
       user: {

@@ -35,6 +35,10 @@ interface AuthContextType {
   logout: () => void;
   updateUser: (patch: Partial<User>) => void;
   ensureFreshToken: () => Promise<SessionResult | null>;
+  // Read the newest token without making callers depend on its state value.
+  // Access tokens rotate periodically; effects that only need the token at call
+  // time should not re-run on every rotation.
+  getAccessToken: () => string | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -217,21 +221,87 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Maintain one shared Socket.IO connection for full accounts. Guests have no
-  // social features and the server rejects guest chat connections.
+  // Maintain one shared Socket.IO connection for full accounts. This effect
+  // deliberately ignores accessToken: it rotates every few minutes, and
+  // recreating the socket would flicker presence and drop live events.
   useEffect(() => {
-    if (!accessToken || user?.isGuest) {
+    if (!user || user.isGuest) {
       setSocket(null);
       return;
     }
 
-    const newSocket = createSocket(accessToken);
+    const newSocket = createSocket(accessTokenRef.current ?? "");
     setSocket(newSocket);
 
     return () => {
       newSocket.disconnect();
     };
-  }, [accessToken, user?.isGuest]);
+  }, [user?.id, user?.isGuest]);
+
+  // Token rotation keeps the socket authenticated for its next reconnect
+  // without tearing down the current connection.
+  useEffect(() => {
+    if (!socket || !accessToken) return;
+    socket.auth = { token: accessToken };
+  }, [socket, accessToken]);
+
+  // A session revocation or account deletion disconnects the socket from the
+  // server. Try one reconnect so the auth middleware can confirm whether the
+  // account is still valid; if not, connect_error clears the local session.
+  useEffect(() => {
+    if (!socket || !user || user.isGuest) return;
+
+    let retryTimer: number | null = null;
+
+    const handleDisconnect = (reason: string) => {
+      if (reason !== "io server disconnect") return;
+
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        if (!socket.connected) socket.connect();
+      }, 1500);
+    };
+
+    socket.on("disconnect", handleDisconnect);
+
+    return () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      socket.off("disconnect", handleDisconnect);
+    };
+  }, [socket, user?.id, user?.isGuest]);
+
+  // If a reconnect fails because the access token expired, refresh once and
+  // retry. A revoked session fails the refresh and clears local auth.
+  useEffect(() => {
+    if (!socket) return;
+
+    let handling = false;
+
+    const handleConnectError = (error: Error) => {
+      const message = error?.message ?? "";
+      if (handling || !/token|session|auth|user not found/i.test(message)) return;
+
+      handling = true;
+
+      void refreshSessionRef.current()
+        .then((result) => {
+          if (!result) return;
+          socket.auth = { token: result.accessToken };
+          socket.connect();
+        })
+        .finally(() => {
+          window.setTimeout(() => {
+            handling = false;
+          }, 3000);
+        });
+    };
+
+    socket.on("connect_error", handleConnectError);
+
+    return () => {
+      socket.off("connect_error", handleConnectError);
+    };
+  }, [socket]);
 
   const login = useCallback(
     (token: string, newSessionId: string, nextUser: User) => {
@@ -249,6 +319,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((current) => (current ? { ...current, ...patch } : current));
   }, []);
 
+  const getAccessToken = useCallback(() => accessTokenRef.current, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -261,6 +333,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         updateUser,
         ensureFreshToken,
+        getAccessToken,
       }}
     >
       {children}

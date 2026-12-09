@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import { refreshCookieOptions } from "../config/cookies.js";
 import { prisma } from "../prisma.js";
+import { emitToUser } from "../realtime.js";
 import { createAccessToken, getRefreshExpiration } from "./jwt.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh.js";
 
@@ -55,6 +56,9 @@ export async function createSession(
     ...refreshCookieOptions,
     expires: expiresAt,
   });
+
+  // Other tabs/devices signed into this account should update their session list.
+  emitToUser(userId, "sessions:changed", { userId });
 
   return {
     accessToken: createAccessToken(userId, session.id, isGuest),

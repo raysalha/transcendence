@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { logout as apiLogout } from "../api/auth";
+import { useRealtime } from "../realtime/RealtimeProvider";
 import { cn } from "../lib/cn";
 import { AUTH_ROUTES } from "../lib/routes";
 import CookieNotice from "./CookieNotice";
+import RealtimeToasts from "./RealtimeToasts";
 import SiteFooter from "./SiteFooter";
 import Avatar from "./ui/Avatar";
 import Brand from "./ui/Brand";
@@ -24,35 +26,56 @@ function NavItems({
   onNavigate,
   hasAccount,
   className,
+  unreadMessages,
+  pendingFriendRequests,
 }: {
   onNavigate?: () => void;
   hasAccount: boolean;
   className?: string;
+  unreadMessages: number;
+  pendingFriendRequests: number;
 }) {
   return (
     <nav className={cn("items-center gap-1", className)}>
-      {NAV_ITEMS.filter((item) => !item.requiresAuth || hasAccount).map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              "rounded-full px-3.5 py-2 text-sm font-medium transition",
-              isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink"
-            )
-          }
-        >
-          {item.label}
-        </NavLink>
-      ))}
+      {NAV_ITEMS.filter((item) => !item.requiresAuth || hasAccount).map((item) => {
+        const badge = item.to === "/chat" ? unreadMessages : item.to === "/friends" ? pendingFriendRequests : 0;
+
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                "rounded-full px-3.5 py-2 text-sm font-medium transition",
+                isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink"
+              )
+            }
+          >
+            <span className="flex items-center gap-1.5">
+              {item.label}
+              {badge > 0 && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none",
+                    item.to === "/friends" ? "bg-gold/20 text-gold" : "bg-brand-500/25 text-brand-100",
+                  )}
+                >
+                  {badge > 99 ? "99+" : badge}
+                </span>
+              )}
+            </span>
+          </NavLink>
+        );
+      })}
     </nav>
   );
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { user, accessToken, logout } = useAuth();
+  const { unreadMessages, pendingFriendRequests } = useRealtime();
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
   const location = useLocation();
@@ -99,7 +122,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
             )}>
               <Brand />
 
-              <NavItems hasAccount={hasAccount} className={cn("hidden", desktopNav)} />
+              <NavItems
+                hasAccount={hasAccount}
+                unreadMessages={unreadMessages}
+                pendingFriendRequests={pendingFriendRequests}
+                className={cn("hidden", desktopNav)}
+              />
 
               <div className={cn("hidden items-center gap-2", desktopNav)}>
                 {user ? (
@@ -158,6 +186,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
               )}>
                 <NavItems
                   hasAccount={hasAccount}
+                  unreadMessages={unreadMessages}
+                  pendingFriendRequests={pendingFriendRequests}
                   className="flex flex-col items-stretch"
                   onNavigate={() => setMenuOpen(false)}
                 />
@@ -220,6 +250,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
       {!isGameRoute && <SiteFooter />}
       {!isGameRoute && <CookieNotice />}
+      <RealtimeToasts />
     </div>
   );
 }

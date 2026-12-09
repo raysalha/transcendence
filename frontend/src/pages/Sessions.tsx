@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { deleteSession, getSessions, logout, type Session } from "../api/auth";
 import { useNavigate } from "react-router-dom";
+import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
+import type { SessionsChangedEvent } from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -17,30 +19,43 @@ export default function Sessions() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [revoking, setRevoking] = useState<string | null>(null);
+  const sessionsRequestRef = useRef(0);
 
-  useEffect(() => {
-    if (!auth.accessToken) {
+  const loadSessions = useCallback(async (silent = false) => {
+    const requestId = ++sessionsRequestRef.current;
+    const token = auth.getAccessToken();
+    if (!token) {
       setLoading(false);
       return;
     }
 
-    let active = true;
+    if (!silent) setLoading(true);
+    setError("");
 
-    getSessions(auth.accessToken)
-      .then((data) => {
-        if (active) setSessions(data);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Could not load your sessions");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    try {
+      const data = await getSessions(token);
+      if (requestId !== sessionsRequestRef.current) return;
+      setSessions(data);
+    } catch (err) {
+      if (requestId !== sessionsRequestRef.current) return;
+      setError(err instanceof Error ? err.message : "Could not load your sessions");
+    } finally {
+      if (requestId === sessionsRequestRef.current) setLoading(false);
+    }
+  }, [auth.getAccessToken]);
 
-    return () => {
-      active = false;
-    };
-  }, [auth.accessToken]);
+  useEffect(() => {
+    void loadSessions();
+  }, [loadSessions]);
+
+  // New sessions from other devices, and revocations, update this list live.
+  useSocketEvent<SessionsChangedEvent>("sessions:changed", () => {
+    void loadSessions(true);
+  });
+
+  useSocketReconnect(() => {
+    void loadSessions(true);
+  });
 
   async function handleRevoke(session: Session) {
     if (!auth.accessToken) return;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -8,6 +8,14 @@ import {
 } from "../api/users";
 import { cn } from "../lib/cn";
 import { profilePath } from "../lib/routes";
+import { useRealtime } from "../realtime/RealtimeProvider";
+import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
+import type {
+  FriendRemovedEvent,
+  FriendRequestEvent,
+  ProfileUpdatedEvent,
+  UserDeletedEvent,
+} from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
@@ -54,7 +62,8 @@ function UserIdentity({ user, fallbackLabel, className }: UserIdentityProps) {
 }
 
 export default function Friends() {
-  const { accessToken } = useAuth();
+  const { accessToken, getAccessToken } = useAuth();
+  const { isOnline } = useRealtime();
 
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<PublicUser[]>([]);
@@ -70,37 +79,91 @@ export default function Friends() {
 
   const [removing, setRemoving] = useState<PublicUser | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
+  const listsRequestRef = useRef(0);
 
-  const loadLists = useCallback(async () => {
-    if (!accessToken) {
+  const loadLists = useCallback(async (silent = false) => {
+    const requestId = ++listsRequestRef.current;
+    const token = getAccessToken();
+    if (!token) {
       setInitialLoading(false);
       return;
     }
 
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError("");
 
     try {
       const [incomingData, outgoingData, friendsData] = await Promise.all([
-        getIncomingFriendRequests(accessToken),
-        getOutgoingFriendRequests(accessToken),
-        getFriends(accessToken),
+        getIncomingFriendRequests(token),
+        getOutgoingFriendRequests(token),
+        getFriends(token),
       ]);
+      if (requestId !== listsRequestRef.current) return;
 
       setIncoming(incomingData);
       setOutgoing(outgoingData);
       setFriends(friendsData);
     } catch (err) {
+      if (requestId !== listsRequestRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load friends");
     } finally {
-      setLoading(false);
-      setInitialLoading(false);
+      if (requestId === listsRequestRef.current) {
+        setLoading(false);
+        setInitialLoading(false);
+      }
     }
-  }, [accessToken]);
+  }, [getAccessToken]);
 
   useEffect(() => {
     void loadLists();
   }, [loadLists]);
+
+  // Keep requests and the roster in sync across tabs and devices.
+  useSocketEvent<FriendRequestEvent>("friend_request:new", () => {
+    void loadLists(true);
+  });
+
+  useSocketEvent<FriendRequestEvent>("friend_request:updated", () => {
+    void loadLists(true);
+  });
+
+  useSocketEvent<FriendRemovedEvent>("friend:removed", () => {
+    void loadLists(true);
+  });
+
+  useSocketEvent<UserDeletedEvent>("user:deleted", ({ userId }) => {
+    setFriends((current) => current.filter((friend) => friend.id !== userId));
+    setSearchResults((current) => current.filter((user) => user.id !== userId));
+    setIncoming((current) => current.filter((request) => request.senderId !== userId));
+    setOutgoing((current) => current.filter((request) => request.receiverId !== userId));
+    setRemoving((current) => (current?.id === userId ? null : current));
+  });
+
+  useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
+    const patch = (list: PublicUser[]) =>
+      list.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
+
+    setFriends(patch);
+    setSearchResults(patch);
+    setIncoming((current) =>
+      current.map((request) =>
+        request.sender && request.sender.id === updated.id
+          ? { ...request, sender: { ...request.sender, ...updated } }
+          : request,
+      ),
+    );
+    setOutgoing((current) =>
+      current.map((request) =>
+        request.receiver && request.receiver.id === updated.id
+          ? { ...request, receiver: { ...request.receiver, ...updated } }
+          : request,
+      ),
+    );
+  });
+
+  useSocketReconnect(() => {
+    void loadLists(true);
+  });
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -393,7 +456,10 @@ export default function Friends() {
                     <div key={friend.id} className="rounded-xl border border-line bg-canvas-soft p-4">
                       <UserIdentity user={friend} fallbackLabel={friend.username} />
 
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <Badge variant={isOnline(friend.id) ? "success" : "neutral"} dot>
+                          {isOnline(friend.id) ? "Online" : "Offline"}
+                        </Badge>
                         <ButtonLink
                           to={`/chat?username=${encodeURIComponent(friend.username)}`}
                           variant="secondary"

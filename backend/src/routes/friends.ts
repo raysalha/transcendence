@@ -1,10 +1,35 @@
 import { Router } from "express";
 import { prisma } from "../prisma.js";
+import { emitToUser } from "../realtime.js";
 import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";
 import { friendUserSelect, friendshipWhere } from "../utils/friendships.js";
 import { routeParam } from "../utils/http.js";
 
 const router = Router();
+
+// Load a friend request together with both players' public profiles so clients
+// can update their lists and notifications without another round trip.
+function findRequestWithUsers(id: string) {
+  return prisma.friendRequest.findUnique({
+    where: { id },
+    include: {
+      sender: { select: friendUserSelect },
+      receiver: { select: friendUserSelect },
+    },
+  });
+}
+
+async function notifyRequest(
+  requestId: string,
+  event: "friend_request:new" | "friend_request:updated",
+) {
+  const request = await findRequestWithUsers(requestId);
+
+  if (!request) return;
+
+  emitToUser(request.senderId, event, { request });
+  emitToUser(request.receiverId, event, { request });
+}
 
 // Search users by username
 router.get("/users/search", requireAccount, async (req: AuthenticatedRequest, res) => {
@@ -85,6 +110,8 @@ router.post("/friends/requests/:userId", requireAccount, async (req: Authenticat
           data: { status: "ACCEPTED" },
         });
 
+        await notifyRequest(acceptedRequest.id, "friend_request:updated");
+
         res.json(acceptedRequest);
         return;
       }
@@ -104,6 +131,8 @@ router.post("/friends/requests/:userId", requireAccount, async (req: Authenticat
         },
       });
 
+      await notifyRequest(request.id, "friend_request:new");
+
       res.json(request);
       return;
     }
@@ -115,6 +144,8 @@ router.post("/friends/requests/:userId", requireAccount, async (req: Authenticat
         receiverId,
       },
     });
+
+    await notifyRequest(request.id, "friend_request:new");
 
     res.status(201).json(request);
   } catch (error) {
@@ -213,6 +244,8 @@ router.patch("/friends/requests/:requestId/accept", requireAccount, async (req: 
       data: { status: "ACCEPTED" },
     });
 
+    await notifyRequest(updatedRequest.id, "friend_request:updated");
+
     res.json(updatedRequest);
   } catch (error) {
     console.error(error);
@@ -249,6 +282,8 @@ router.patch("/friends/requests/:requestId/decline", requireAccount, async (req:
       where: { id: requestId },
       data: { status: "DECLINED" },
     });
+
+    await notifyRequest(updatedRequest.id, "friend_request:updated");
 
     res.json(updatedRequest);
   } catch (error) {
@@ -323,6 +358,9 @@ router.delete("/friends/:userId", requireAccount, async (req: AuthenticatedReque
     await prisma.friendRequest.delete({
       where: { id: friendship.id },
     });
+
+    emitToUser(currentUserId, "friend:removed", { userId: currentUserId, otherUserId });
+    emitToUser(otherUserId, "friend:removed", { userId: currentUserId, otherUserId });
 
     res.status(204).send();
   } catch (error) {

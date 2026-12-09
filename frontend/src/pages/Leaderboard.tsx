@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { fetchMinigameLeaderboard, type MinigameLeaderboard } from "../api/stats";
@@ -13,7 +13,7 @@ import { placementLabel } from "../lib/format";
 import { MINIGAME_TABS, findMinigameTab, formatMinigameScore, formatMinigameScoreWithUnit, minigameUnit } from "../lib/minigames";
 
 export default function Leaderboard() {
-  const { accessToken, loading: authLoading } = useAuth();
+  const { accessToken, getAccessToken, loading: authLoading } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedGame = searchParams.get("game") ?? MINIGAME_TABS[0].id;
   const activeMinigame = findMinigameTab(requestedGame) ?? MINIGAME_TABS[0];
@@ -21,35 +21,35 @@ export default function Leaderboard() {
   const [data, setData] = useState<MinigameLeaderboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const leaderboardRequestRef = useRef(0);
 
-  useEffect(() => {
-    if (!accessToken) {
+  const loadLeaderboard = useCallback(async () => {
+    const requestId = ++leaderboardRequestRef.current;
+    const token = getAccessToken();
+    if (!token) {
       setLoading(false);
       return;
     }
 
-    let active = true;
     setLoading(true);
     setError("");
 
-    fetchMinigameLeaderboard(activeMinigame.id, accessToken)
-      .then((result) => {
-        if (active) setData(result);
-      })
-      .catch((err) => {
-        if (active) {
-          setData(null);
-          setError(err instanceof Error ? err.message : "Failed to load leaderboard");
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    try {
+      const result = await fetchMinigameLeaderboard(activeMinigame.id, token);
+      if (requestId !== leaderboardRequestRef.current) return;
+      setData(result);
+    } catch (err) {
+      if (requestId !== leaderboardRequestRef.current) return;
+      setData(null);
+      setError(err instanceof Error ? err.message : "Failed to load leaderboard");
+    } finally {
+      if (requestId === leaderboardRequestRef.current) setLoading(false);
+    }
+  }, [getAccessToken, activeMinigame.id]);
 
-    return () => {
-      active = false;
-    };
-  }, [accessToken, activeMinigame.id]);
+  useEffect(() => {
+    void loadLeaderboard();
+  }, [loadLeaderboard]);
 
   if (authLoading) {
     return (

@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { API_URL } from "../api/client";
 import { getFriends, getMyProfile, type PublicUser } from "../api/users";
+import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
+import type {
+  FriendRemovedEvent,
+  FriendRequestEvent,
+  ProfileUpdatedEvent,
+  UserDeletedEvent,
+} from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -48,8 +55,38 @@ export default function Game() {
   const [sessionError, setSessionError] = useState(false);
   const [webglSupported] = useState(isWebGLSupported);
   const friendsRef = useRef<PublicUser[]>([]);
+  const friendsRequestRef = useRef(0);
   const socketRef = useRef(auth.socket);
+  const accessTokenRef = useRef(auth.accessToken);
   const joinRoom = (searchParams.get("join") || "").trim().toUpperCase();
+  const accessToken = auth.accessToken;
+
+  // Reload the friend list used by the embedded Godot lobby.
+  const loadFriends = useCallback(async () => {
+    const requestId = ++friendsRequestRef.current;
+    const token = accessTokenRef.current;
+
+    if (!token || auth.user?.isGuest === true) {
+      friendsRef.current = [];
+      window.__GAME_FRIENDS = [];
+      return;
+    }
+
+    try {
+      const friends = await getFriends(token);
+      if (requestId !== friendsRequestRef.current) return;
+      friendsRef.current = friends;
+      window.__GAME_FRIENDS = friends.map(({ id, username, displayName }) => ({
+        id,
+        username,
+        displayName,
+      }));
+    } catch {
+      if (requestId !== friendsRequestRef.current) return;
+      friendsRef.current = [];
+      window.__GAME_FRIENDS = [];
+    }
+  }, [auth.user?.isGuest]);
 
   // Ensure the access token is fresh and pass the player's name to Godot.
   useEffect(() => {
@@ -90,11 +127,12 @@ export default function Game() {
     };
   }, [auth.loading]);
 
-  const accessToken = auth.accessToken;
-
   useEffect(() => {
+    accessTokenRef.current = accessToken;
+
     if (!accessToken) {
       delete window.__GAME_ACCESS_TOKEN;
+      delete window.__GAME_IS_GUEST;
       return;
     }
 
@@ -135,34 +173,15 @@ export default function Game() {
   // which owns the authenticated REST + Socket.IO session.
   useEffect(() => {
     setBridgeReady(false);
-    if (!accessToken || auth.user?.isGuest === true) {
+    const token = accessTokenRef.current;
+
+    if (!token || auth.user?.isGuest === true) {
       friendsRef.current = [];
       window.__GAME_FRIENDS = [];
       delete window.__GAME_SEND_INVITE;
       setBridgeReady(true);
       return;
     }
-
-    let active = true;
-
-    getFriends(accessToken)
-      .then((friends) => {
-        if (!active) return;
-        friendsRef.current = friends;
-        window.__GAME_FRIENDS = friends.map(({ id, username, displayName }) => ({
-          id,
-          username,
-          displayName,
-        }));
-      })
-      .catch(() => {
-        if (!active) return;
-        friendsRef.current = [];
-        window.__GAME_FRIENDS = [];
-      })
-      .finally(() => {
-        if (active) setBridgeReady(true);
-      });
 
     window.__GAME_SEND_INVITE = (username, roomId) => {
       const target = friendsRef.current.find(
@@ -185,12 +204,45 @@ export default function Game() {
       return { ok: true, message: `Invite sent to ${target.displayName || target.username}.` };
     };
 
+    let active = true;
+
+    void loadFriends().finally(() => {
+      if (active) setBridgeReady(true);
+    });
+
     return () => {
       active = false;
       delete window.__GAME_FRIENDS;
       delete window.__GAME_SEND_INVITE;
     };
-  }, [accessToken, auth.user?.isGuest]);
+  }, [auth.user?.id, auth.user?.isGuest, loadFriends]);
+
+  // Keep the Godot lobby's invite list current while it stays open.
+  useSocketEvent<FriendRequestEvent>("friend_request:updated", ({ request }) => {
+    if (request.status === "ACCEPTED") {
+      void loadFriends();
+    }
+  });
+
+  useSocketEvent<FriendRemovedEvent>("friend:removed", () => {
+    void loadFriends();
+  });
+
+  useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
+    if (friendsRef.current.some((friend) => friend.id === updated.id)) {
+      void loadFriends();
+    }
+  });
+
+  useSocketEvent<UserDeletedEvent>("user:deleted", ({ userId }) => {
+    if (friendsRef.current.some((friend) => friend.id === userId)) {
+      void loadFriends();
+    }
+  });
+
+  useSocketReconnect(() => {
+    void loadFriends();
+  });
 
   if (sessionError) {
     return (
