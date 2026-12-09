@@ -3,7 +3,7 @@
 #
 # Uses mkcert when it is installed and can trust its CA. Otherwise it creates a
 # small local CA with openssl and imports it into the NSS databases used by
-# Chrome/Chromium and Firefox. When the host has no certutil, the import runs in
+# Chrome/Chromium, Firefox and LibreWolf. When the host has no certutil, the import runs in
 # the project's nginx image, so neither sudo nor extra host packages are needed.
 
 set -euo pipefail
@@ -12,7 +12,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/certs"
 CA_NAME="Transcendence Local Dev CA"
 FORCE="${1:-}"
-used_mkcert=0
 
 mkdir -p "$OUT"
 
@@ -57,7 +56,6 @@ if (( need_generate )); then
       -cert-file "$OUT/localhost.pem" \
       -key-file "$OUT/localhost-key.pem" \
       localhost "${dev_ips[@]}"
-    used_mkcert=1
   else
     echo "Generating development certificates with openssl..."
     # Keep the trusted CA when the machine changes networks.
@@ -107,82 +105,120 @@ EOF
   chmod 600 "$OUT"/*-key.pem 2>/dev/null || true
 fi
 
-# mkcert installs its own trusted CA; the openssl CA needs an explicit import.
+# A cached leaf can come from either generator. Only import its signing CA.
 CA_FILE=""
-if (( ! used_mkcert )) && [[ -f "$OUT/local-ca.pem" ]]; then
+if [[ -f "$OUT/local-ca.pem" ]] && openssl verify -trusted "$OUT/local-ca.pem" "$OUT/localhost.pem" >/dev/null 2>&1; then
   CA_FILE="$OUT/local-ca.pem"
+elif command -v mkcert >/dev/null 2>&1 && mkcert_root=$(mkcert -CAROOT); then
+  if [[ -f "$mkcert_root/rootCA.pem" ]] && openssl verify -trusted "$mkcert_root/rootCA.pem" "$OUT/localhost.pem" >/dev/null 2>&1; then
+    CA_FILE="$mkcert_root/rootCA.pem"
+    CA_NAME="$CA_NAME (mkcert)"
+  fi
 fi
+
+# Use each browser's registered profiles, including profiles outside the
+# standard directory. Older installations may only have profile directories.
+nss_dbs=("$HOME/.pki/nssdb")
+add_profile_db() {
+  local profile="$1" existing
+  [[ -f "$profile/cert9.db" ]] || return 0
+  for existing in "${nss_dbs[@]}"; do
+    [[ "$existing" -ef "$profile" ]] && return 0
+  done
+  nss_dbs+=("$profile")
+}
+
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+firefox_flatpak="$HOME/.var/app/org.mozilla.firefox"
+librewolf_flatpak="$HOME/.var/app/io.gitlab.librewolf-community"
+for root in "$config_dir/mozilla/firefox" "$HOME/.mozilla/firefox" \
+            "$config_dir/librewolf/librewolf" "$HOME/.librewolf" \
+            "$firefox_flatpak/config/mozilla/firefox" "$firefox_flatpak/.mozilla/firefox" \
+            "$librewolf_flatpak/config/librewolf/librewolf" "$librewolf_flatpak/.librewolf" \
+            "$HOME/snap/firefox/common/.mozilla/firefox"; do
+  [[ -d "$root" ]] || continue
+  if [[ -f "$root/profiles.ini" ]]; then
+    while IFS= read -r path; do
+      [[ -n "$path" ]] || continue
+      [[ "$path" = /* ]] || path="$root/$path"
+      add_profile_db "$path"
+    done < <(awk '
+      /^\[/ { profile = ($0 ~ /^\[Profile[0-9]+\]/) }
+      profile && /^Path=/ { sub(/^Path=/, ""); sub(/\r$/, ""); print }
+    ' "$root/profiles.ini")
+  else
+    for profile in "$root"/*/; do
+      add_profile_db "${profile%/}"
+    done
+  fi
+done
+
+# Run the same NSS operations on the host or inside the fallback container.
+import_nss_databases() {
+  "$@" <<'NSS_IMPORT'
+name=$1
+ca=$2
+expected=$(tr -d '[:space:]' < "$ca") || exit 1
+shift 2
+failed=0
+for db do
+  if [ ! -f "$db/cert9.db" ] && ! certutil -d "sql:$db" -N --empty-password </dev/null; then
+    echo "Could not initialize NSS database: $db" >&2
+    failed=1
+    continue
+  fi
+  # Remove a stale project certificate before reusing its nickname.
+  current=$(certutil -d "sql:$db" -L -n "$name" -a </dev/null 2>/dev/null | tr -d '[:space:]')
+  if [ -n "$current" ] && [ "$current" != "$expected" ]; then
+    if ! certutil -d "sql:$db" -D -n "$name" </dev/null; then
+      echo "Could not replace the old dev CA in $db" >&2
+      failed=1
+      continue
+    fi
+  fi
+  if certutil -d "sql:$db" -A -t 'C,,' -n "$name" -i "$ca" </dev/null; then
+    echo "Trusted the dev CA in $db"
+  else
+    echo "Could not trust the dev CA in $db" >&2
+    failed=1
+  fi
+done
+exit "$failed"
+NSS_IMPORT
+}
 
 trusted=0
 if [[ -n "$CA_FILE" ]]; then
-  import_nss_host() {
-    local db="$1"
-
-    mkdir -p "$db"
-    if [[ ! -f "$db/cert9.db" ]]; then
-      certutil -d "sql:$db" -N --empty-password </dev/null >/dev/null 2>&1 || true
-    fi
-
-    # Replace an older copy of the dev CA, if present.
-    certutil -d "sql:$db" -D -n "$CA_NAME" </dev/null >/dev/null 2>&1 || true
-    if certutil -d "sql:$db" -A -t "C,," -n "$CA_NAME" -i "$CA_FILE" </dev/null >/dev/null 2>&1; then
-      echo "Trusted the dev CA in $db"
+  mkdir -p "${nss_dbs[0]}"
+  if (( ${#nss_dbs[@]} == 1 )); then
+    echo "No initialized Firefox or LibreWolf profile found. Run make certs after opening the browser once."
+  fi
+  if command -v certutil >/dev/null 2>&1; then
+    if import_nss_databases sh -s -- "$CA_NAME" "$CA_FILE" "${nss_dbs[@]}"; then
       trusted=1
     fi
-  }
-
-  if command -v certutil >/dev/null 2>&1; then
-    import_nss_host "$HOME/.pki/nssdb"
-
-    for profile in "$HOME"/.mozilla/firefox/*/; do
-      if [[ -f "$profile/cert9.db" ]]; then
-        import_nss_host "${profile%/}"
-      fi
-    done
   elif command -v docker >/dev/null 2>&1; then
     echo "Importing the dev CA with certutil in Docker..."
-    NSSDB="$HOME/.pki/nssdb"
-    mkdir -p "$NSSDB"
-
-    docker_args=(--rm -e "CA_NAME=$CA_NAME" -v "$OUT:/certs:ro" -v "$NSSDB:/nssdb")
-    if [[ -d "$HOME/.mozilla/firefox" ]]; then
-      docker_args+=(-v "$HOME/.mozilla/firefox:/firefox")
-    fi
-
-    if docker run "${docker_args[@]}" nginx:1.27-alpine sh -c '
-      timeout 60 apk add --no-cache nss-tools >/dev/null 2>&1 || exit 1
-
-      import_db() {
-        db="$1"
-        if [ ! -f "$db/cert9.db" ]; then
-          certutil -d "sql:$db" -N --empty-password </dev/null >/dev/null 2>&1 || true
-        fi
-        certutil -d "sql:$db" -D -n "$CA_NAME" </dev/null >/dev/null 2>&1 || true
-        certutil -d "sql:$db" -A -t "C,," -n "$CA_NAME" -i /certs/local-ca.pem </dev/null || return 1
-        echo "Trusted the dev CA in $db"
-      }
-
-      import_db /nssdb || exit 1
-      for db in /firefox/*/; do
-        if [ -f "$db/cert9.db" ]; then
-          import_db "$db" || true
-        fi
-      done
-    '; then
+    docker_args=(--rm -i -v "$CA_FILE:/dev-ca.pem:ro")
+    for db in "${nss_dbs[@]}"; do
+      docker_args+=(-v "$db:$db")
+    done
+    # Keep NSS files owned by the profile user, including on rootless Docker.
+    if import_nss_databases docker run "${docker_args[@]}" --entrypoint sh nginx:1.27-alpine -c '
+      timeout 60 apk add --no-cache nss-tools su-exec >/dev/null || exit 1
+      exec su-exec "$(stat -c %u:%g "$3")" sh -s -- "$@"
+    ' sh "$CA_NAME" /dev-ca.pem "${nss_dbs[@]}"; then
       trusted=1
-
-      # Rootful Docker writes as root; hand the NSS files back to the user.
-      if ! docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless; then
-        docker run --rm --entrypoint chown -v "$NSSDB:/nssdb" nginx:1.27-alpine \
-          -R "$(id -u):$(id -g)" /nssdb >/dev/null 2>&1 || true
-      fi
     fi
   fi
+else
+  echo "Could not identify the CA that signed $OUT/localhost.pem. Browser trust was skipped." >&2
 fi
 
 if command -v pgrep >/dev/null 2>&1 && {
   pgrep -x chrome >/dev/null 2>&1 ||
     pgrep -x firefox >/dev/null 2>&1 ||
+    pgrep -x librewolf >/dev/null 2>&1 ||
     pgrep -x brave >/dev/null 2>&1 ||
     pgrep -x brave-browser >/dev/null 2>&1
 }; then
@@ -190,9 +226,9 @@ if command -v pgrep >/dev/null 2>&1 && {
 fi
 
 if [[ -n "$CA_FILE" ]] && (( ! trusted )); then
-  echo "Could not import the dev CA automatically. Import it manually:"
+  echo "Some certificate databases still need the dev CA. Import it manually:"
   echo "  Chrome:  chrome://certificate-manager -> Local certificates -> Custom -> Import"
-  echo "  Firefox: Settings -> Privacy & Security -> Certificates -> Authorities -> Import"
+  echo "  Firefox / LibreWolf: Settings -> Privacy & Security -> Certificates -> Authorities -> Import"
   echo "  File:    $CA_FILE"
 fi
 

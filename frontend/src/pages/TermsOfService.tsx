@@ -77,6 +77,12 @@ const sections: LegalSection[] = [
       "The Service is provided without warranties of any kind. To the maximum extent permitted by law, the project contributors are not liable for indirect, incidental, or consequential damages, lost data, or losses arising from your use of the Service.",
     ],
   },
+  {
+    title: "The Firstborn Clause (Nonbinding Joke)",
+    paragraphs: [
+      "You also agree to give us your firstborn child, and sell your soul to Richard Stallman.",
+    ],
+  },
 ];
 
 export default function TermsOfService() {
@@ -85,7 +91,7 @@ export default function TermsOfService() {
       eyebrow="Legal"
       title="Terms of Service"
       description="The rules for using ft_transcendence, including accounts, guests, game conduct, and availability."
-      updated="21 November 2026"
+      updated="8 December 2026"
       sections={sections}
       footer="Questions about these Terms? Open an issue in the project repository or contact your 42 supervisor."
     />
