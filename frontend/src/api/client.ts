@@ -27,11 +27,7 @@ function withAuthorization(token: string, options: RequestInit): RequestInit {
 // Send an authenticated request with a Bearer token. A 401 triggers one refresh
 // attempt and a retry; if the session was revoked, the refresh fails and the
 // original error is surfaced after AuthContext clears the session.
-export async function apiFetchAuth<T = unknown>(
-  path: string,
-  token: string,
-  options: RequestInit = {},
-): Promise<T> {
+export async function apiFetchAuth<T = unknown>(path: string, token: string, options: RequestInit = {}): Promise<T> {
   try {
     return (await apiFetch(path, withAuthorization(token, options))) as T;
   } catch (error) {

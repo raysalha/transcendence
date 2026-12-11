@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-
 import { completeGoogleRegistration, register } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useRegistrationFlow } from "../auth/RegistrationFlowContext";
@@ -18,13 +17,7 @@ function readGoogleToken(): string | null {
   return new URLSearchParams(hash).get("google");
 }
 
-const REGISTER_FIELDS: RegisterField[] = [
-  "displayName",
-  "username",
-  "email",
-  "password",
-  "confirmPassword",
-];
+const REGISTER_FIELDS: RegisterField[] = ["displayName", "username", "email", "password", "confirmPassword"];
 
 // Map backend Zod issue paths back to the matching registration field.
 function registrationFieldErrors(error: unknown): RegisterFormErrors {

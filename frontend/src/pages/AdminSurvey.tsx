@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-
 import { getSurveyResults, type SurveyChartData, type SurveyResults } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonLink } from "../components/ui/Button";

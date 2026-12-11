@@ -8,11 +8,8 @@ import { Card, CardHeader } from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import { PageContainer, PageHeader } from "../components/ui/Page";
 import {
-  validateChangePasswordForm,
-  validateCurrentPassword,
-  validateNewPassword,
-  type ChangePasswordField,
-  type ChangePasswordFormErrors,
+  validateChangePasswordForm, validateCurrentPassword, validateNewPassword,
+  type ChangePasswordField, type ChangePasswordFormErrors,
 } from "../lib/validation";
 
 export default function ChangePassword() {

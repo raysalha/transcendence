@@ -10,7 +10,10 @@ import { PageContainer, PageHeader } from "../components/ui/Page";
 import { EmptyState, LoadingState } from "../components/ui/States";
 import SignInPrompt from "../components/SignInPrompt";
 import { placementLabel } from "../lib/format";
-import { MINIGAME_TABS, findMinigameTab, formatMinigameScore, formatMinigameScoreWithUnit, minigameUnit } from "../lib/minigames";
+import {
+  MINIGAME_TABS, findMinigameTab, formatMinigameScore,
+  formatMinigameScoreWithUnit, minigameUnit,
+} from "../lib/minigames";
 
 export default function Leaderboard() {
   const { accessToken, getAccessToken, loading: authLoading } = useAuth();

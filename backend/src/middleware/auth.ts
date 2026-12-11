@@ -37,11 +37,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
   next();
 }
 
-export async function requireAccount(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
-) {
+export async function requireAccount(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   await requireAuth(req, res, () => {
     if (req.isGuest) {
       res.status(403).json({ error: "Guest accounts cannot use this feature" });

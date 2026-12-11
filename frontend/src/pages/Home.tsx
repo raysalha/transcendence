@@ -100,9 +100,7 @@ function QuickLink({
       to={to}
       className="group flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:border-brand-500/40 hover:bg-surface-raised"
     >
-      <span className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${accent}`}>
-        {icons[icon]}
-      </span>
+      <span className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${accent}`}>{icons[icon]}</span>
       <span className="font-semibold text-ink">{title}</span>
       <span className="mt-1 text-sm text-ink-muted">{description}</span>
       <span className="mt-4 text-sm font-medium text-brand-300 opacity-0 transition group-hover:opacity-100">

@@ -1,5 +1,4 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-
 import AppShell from "./components/AppShell";
 import RequireAuth from "./components/RequireAuth";
 import RequireAccount from "./components/RequireAccount";

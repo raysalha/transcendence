@@ -10,12 +10,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createGuest, login } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
-import {
-  validateEmail,
-  validateLoginForm,
-  validatePassword,
-  type LoginFormErrors,
-} from "../lib/validation";
+import { validateEmail, validateLoginForm, validatePassword, type LoginFormErrors } from "../lib/validation";
 
 export default function Login() {
   const auth = useAuth();

@@ -4,12 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { API_URL } from "../api/client";
 import { getFriends, getMyProfile, type PublicUser } from "../api/users";
 import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
-import type {
-  FriendRemovedEvent,
-  FriendRequestEvent,
-  ProfileUpdatedEvent,
-  UserDeletedEvent,
-} from "../realtime/types";
+import type { FriendRemovedEvent, FriendRequestEvent, ProfileUpdatedEvent, UserDeletedEvent } from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";

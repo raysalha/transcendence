@@ -26,11 +26,7 @@ export function verifyAccessToken(token: string): AccessTokenIdentity | null {
   try {
     const payload = jwt.verify(token, JWT_SECRET);
 
-    if (
-      typeof payload === "string" ||
-      typeof payload.sub !== "string" ||
-      typeof payload.sid !== "string"
-    ) {
+    if (typeof payload === "string" || typeof payload.sub !== "string" || typeof payload.sid !== "string") {
       return null;
     }
 

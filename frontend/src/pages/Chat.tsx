@@ -7,12 +7,7 @@ import { cn } from "../lib/cn";
 import { profilePath } from "../lib/routes";
 import { useRealtime } from "../realtime/RealtimeProvider";
 import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
-import type {
-  FriendRemovedEvent,
-  FriendRequestEvent,
-  ProfileUpdatedEvent,
-  UserDeletedEvent,
-} from "../realtime/types";
+import type { FriendRemovedEvent, FriendRequestEvent, ProfileUpdatedEvent, UserDeletedEvent } from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
@@ -139,9 +134,7 @@ export default function Chat() {
         const merged = new Map(history.map((message) => [message.id, message]));
         for (const message of current) merged.set(message.id, message);
 
-        return [...merged.values()].sort(
-          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-        );
+        return [...merged.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
       });
     } catch (err) {
       if (requestId !== chatRequestRef.current) return;
@@ -188,9 +181,7 @@ export default function Chat() {
   });
 
   useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
-    setFriends((current) =>
-      current.map((friend) => (friend.id === updated.id ? { ...friend, ...updated } : friend)),
-    );
+    setFriends((current) => current.map((friend) => (friend.id === updated.id ? { ...friend, ...updated } : friend)));
     setOtherUser((current) => (current && current.id === updated.id ? { ...current, ...updated } : current));
   });
 

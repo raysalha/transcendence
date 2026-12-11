@@ -49,7 +49,7 @@ function NavItems({
             className={({ isActive }) =>
               cn(
                 "rounded-full px-3.5 py-2 text-sm font-medium transition",
-                isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink"
+                isActive ? "bg-brand-500/15 text-brand-200" : "text-ink-muted hover:bg-white/5 hover:text-ink",
               )
             }
           >
@@ -116,10 +116,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
             hidden={isGameRoute && headerHidden}
             className="sticky top-0 z-40 shrink-0 border-b border-line/70 bg-canvas/80 backdrop-blur-xl"
           >
-            <div className={cn(
-              "mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6",
-              isGameRoute && "pr-16 sm:pr-20"
-            )}>
+            <div
+              className={cn(
+                "mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6",
+                isGameRoute && "pr-16 sm:pr-20",
+              )}
+            >
               <Brand />
 
               <NavItems
@@ -166,7 +168,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 aria-label="Toggle navigation"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((open) => !open)}
-                className={cn("inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-raised", mobileNav)}
+                className={cn(
+                  "inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-raised",
+                  mobileNav,
+                )}
               >
                 <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden="true">
                   {menuOpen ? (
@@ -179,11 +184,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             {menuOpen && (
-              <div className={cn(
-                "border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur-xl",
-                mobileNav,
-                isGameRoute && "absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto"
-              )}>
+              <div
+                className={cn(
+                  "border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur-xl",
+                  mobileNav,
+                  isGameRoute && "absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto",
+                )}
+              >
                 <NavItems
                   hasAccount={hasAccount}
                   unreadMessages={unreadMessages}
@@ -195,12 +202,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
                   {user ? (
                     <>
-                      <ButtonLink
-                        to={isGuest ? "/game" : "/profile"}
-                        variant="secondary"
-                        size="md"
-                        fullWidth
-                      >
+                      <ButtonLink to={isGuest ? "/game" : "/profile"} variant="secondary" size="md" fullWidth>
                         {isGuest ? `${userLabel} · Guest` : userLabel}
                       </ButtonLink>
                       <Button variant="ghost" size="md" fullWidth onClick={handleLogout}>
@@ -235,7 +237,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               }}
               className={cn(
                 "fixed right-2 z-50 grid size-11 place-items-center rounded-xl border border-line text-ink-soft",
-                headerHidden ? "top-1 bg-surface/80" : "top-2.5 bg-surface"
+                headerHidden ? "top-1 bg-surface/80" : "top-2.5 bg-surface",
               )}
             >
               <svg viewBox="0 0 20 20" fill="none" className={cn("size-5", headerHidden && "rotate-180")} aria-hidden="true">

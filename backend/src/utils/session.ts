@@ -37,7 +37,7 @@ export async function createSession(
   res: Response,
   userId: string,
   label: string | null,
-  isGuest = false
+  isGuest = false,
 ): Promise<{ accessToken: string; sessionId: string }> {
   const refreshToken = generateRefreshToken();
   const expiresAt = getRefreshExpiration();

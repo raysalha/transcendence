@@ -2,17 +2,8 @@ import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { corsSettings } from "./config/origins.js";
 import { prisma } from "./prisma.js";
-import {
-  emitGlobal,
-  emitToUser,
-  setRealtimeServer,
-  userRoom,
-} from "./realtime.js";
-import {
-  addUserSocket,
-  getOnlineUserIds,
-  removeUserSocket,
-} from "./presence.js";
+import { emitGlobal, emitToUser, setRealtimeServer, userRoom } from "./realtime.js";
+import { addUserSocket, getOnlineUserIds, removeUserSocket } from "./presence.js";
 import { friendshipWhere } from "./utils/friendships.js";
 import { verifyAccessToken } from "./utils/jwt.js";
 import { getActiveSession } from "./utils/session.js";

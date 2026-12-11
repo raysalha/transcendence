@@ -1,5 +1,4 @@
 import { Router } from "express";
-
 import { prisma } from "../prisma.js";
 import { emitToUser } from "../realtime.js";
 import { requireAccount, type AuthenticatedRequest } from "../middleware/auth.js";

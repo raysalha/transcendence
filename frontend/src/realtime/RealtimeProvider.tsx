@@ -1,15 +1,5 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-
 import { getIncomingFriendRequests } from "../api/users";
 import { useAuth } from "../auth/AuthContext";
 import type {
@@ -78,20 +68,17 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (toast: Omit<RealtimeToast, "id">) => {
-      const id = nextToastId++;
-      setToasts((current) => [...current, { id, ...toast }]);
+  const pushToast = useCallback((toast: Omit<RealtimeToast, "id">) => {
+    const id = nextToastId++;
+    setToasts((current) => [...current, { id, ...toast }]);
 
-      const timer = window.setTimeout(() => {
-        toastTimersRef.current.delete(id);
-        setToasts((current) => current.filter((item) => item.id !== id));
-      }, TOAST_DURATION_MS);
+    const timer = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((current) => current.filter((item) => item.id !== id));
+    }, TOAST_DURATION_MS);
 
-      toastTimersRef.current.set(id, timer);
-    },
-    [],
-  );
+    toastTimersRef.current.set(id, timer);
+  }, []);
 
   useEffect(() => {
     const timers = toastTimersRef.current;

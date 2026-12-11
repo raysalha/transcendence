@@ -166,8 +166,7 @@ export type DeleteAccountFormErrors = FieldErrors<DeleteAccountField>;
 
 export function validateDeleteAccountForm(values: DeleteAccountFormValues): DeleteAccountFormErrors {
   return compact({
-    username:
-      values.typedUsername.trim().toLowerCase() !== values.username ? "Username does not match" : null,
+    username: values.typedUsername.trim().toLowerCase() !== values.username ? "Username does not match" : null,
     password: values.requiresPassword && !values.password ? "Password is required" : null,
   });
 }

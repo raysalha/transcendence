@@ -12,14 +12,8 @@ import { createGuest } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { useRegistrationFlow } from "../auth/RegistrationFlowContext";
 import {
-  normalizeEmail,
-  validateDisplayName,
-  validateEmail,
-  validateNewPassword,
-  validateRegisterForm,
-  validateUsername,
-  type RegisterField,
-  type RegisterFormErrors,
+  normalizeEmail, validateDisplayName, validateEmail, validateNewPassword,
+  validateRegisterForm, validateUsername, type RegisterField, type RegisterFormErrors,
 } from "../lib/validation";
 
 interface RegisterLocationState {
@@ -160,9 +154,7 @@ export default function Register() {
               setEmail(event.target.value);
               clearFieldError("email");
             }}
-            onBlur={() =>
-              setFieldErrors((current) => ({ ...current, email: validateEmail(email) ?? undefined }))
-            }
+            onBlur={() => setFieldErrors((current) => ({ ...current, email: validateEmail(email) ?? undefined }))}
           />
 
           <AuthInput

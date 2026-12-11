@@ -106,7 +106,7 @@ export function check2FA(accessToken: string): Promise<Check2FAResponse> {
 export function changePassword(
   currentPassword: string | undefined,
   newPassword: string,
-  accessToken: string
+  accessToken: string,
 ): Promise<ChangePasswordResponse> {
   return apiFetchAuth<ChangePasswordResponse>("/auth/change-password", accessToken, {
     method: "POST",

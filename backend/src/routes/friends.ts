@@ -19,10 +19,7 @@ function findRequestWithUsers(id: string) {
   });
 }
 
-async function notifyRequest(
-  requestId: string,
-  event: "friend_request:new" | "friend_request:updated",
-) {
+async function notifyRequest(requestId: string, event: "friend_request:new" | "friend_request:updated") {
   const request = await findRequestWithUsers(requestId);
 
   if (!request) return;
@@ -319,7 +316,7 @@ router.get("/friends", requireAccount, async (req: AuthenticatedRequest, res) =>
     });
 
     const friends = friendships.map((friendship) =>
-      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender
+      friendship.senderId === currentUserId ? friendship.receiver : friendship.sender,
     );
 
     res.json(friends);

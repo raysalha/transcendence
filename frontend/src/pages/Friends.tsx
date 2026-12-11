@@ -2,20 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
-  getFriends, getIncomingFriendRequests, getOutgoingFriendRequests,
-  respondToFriendRequest, searchUsers, sendFriendRequest,
-  removeFriend as apiRemoveFriend, type FriendRequest, type PublicUser,
+  getFriends, getIncomingFriendRequests, getOutgoingFriendRequests, respondToFriendRequest,
+  searchUsers, sendFriendRequest, removeFriend as apiRemoveFriend, type FriendRequest, type PublicUser,
 } from "../api/users";
 import { cn } from "../lib/cn";
 import { profilePath } from "../lib/routes";
 import { useRealtime } from "../realtime/RealtimeProvider";
 import { useSocketEvent, useSocketReconnect } from "../realtime/useSocketEvent";
-import type {
-  FriendRemovedEvent,
-  FriendRequestEvent,
-  ProfileUpdatedEvent,
-  UserDeletedEvent,
-} from "../realtime/types";
+import type { FriendRemovedEvent, FriendRequestEvent, ProfileUpdatedEvent, UserDeletedEvent } from "../realtime/types";
 import Alert from "../components/ui/Alert";
 import Avatar from "../components/ui/Avatar";
 import Badge from "../components/ui/Badge";
@@ -81,38 +75,41 @@ export default function Friends() {
   const [removingBusy, setRemovingBusy] = useState(false);
   const listsRequestRef = useRef(0);
 
-  const loadLists = useCallback(async (silent = false) => {
-    const requestId = ++listsRequestRef.current;
-    const token = getAccessToken();
-    if (!token) {
-      setInitialLoading(false);
-      return;
-    }
-
-    if (!silent) setLoading(true);
-    setError("");
-
-    try {
-      const [incomingData, outgoingData, friendsData] = await Promise.all([
-        getIncomingFriendRequests(token),
-        getOutgoingFriendRequests(token),
-        getFriends(token),
-      ]);
-      if (requestId !== listsRequestRef.current) return;
-
-      setIncoming(incomingData);
-      setOutgoing(outgoingData);
-      setFriends(friendsData);
-    } catch (err) {
-      if (requestId !== listsRequestRef.current) return;
-      setError(err instanceof Error ? err.message : "Failed to load friends");
-    } finally {
-      if (requestId === listsRequestRef.current) {
-        setLoading(false);
+  const loadLists = useCallback(
+    async (silent = false) => {
+      const requestId = ++listsRequestRef.current;
+      const token = getAccessToken();
+      if (!token) {
         setInitialLoading(false);
+        return;
       }
-    }
-  }, [getAccessToken]);
+
+      if (!silent) setLoading(true);
+      setError("");
+
+      try {
+        const [incomingData, outgoingData, friendsData] = await Promise.all([
+          getIncomingFriendRequests(token),
+          getOutgoingFriendRequests(token),
+          getFriends(token),
+        ]);
+        if (requestId !== listsRequestRef.current) return;
+
+        setIncoming(incomingData);
+        setOutgoing(outgoingData);
+        setFriends(friendsData);
+      } catch (err) {
+        if (requestId !== listsRequestRef.current) return;
+        setError(err instanceof Error ? err.message : "Failed to load friends");
+      } finally {
+        if (requestId === listsRequestRef.current) {
+          setLoading(false);
+          setInitialLoading(false);
+        }
+      }
+    },
+    [getAccessToken],
+  );
 
   useEffect(() => {
     void loadLists();
@@ -140,8 +137,7 @@ export default function Friends() {
   });
 
   useSocketEvent<ProfileUpdatedEvent>("profile:updated", ({ user: updated }) => {
-    const patch = (list: PublicUser[]) =>
-      list.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
+    const patch = (list: PublicUser[]) => list.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
 
     setFriends(patch);
     setSearchResults(patch);
@@ -418,11 +414,7 @@ export default function Friends() {
                       key={request.id}
                       className="flex items-center gap-3 rounded-xl border border-line bg-canvas-soft p-4"
                     >
-                      <UserIdentity
-                        user={request.receiver}
-                        fallbackLabel={request.receiverId}
-                        className="flex-1"
-                      />
+                      <UserIdentity user={request.receiver} fallbackLabel={request.receiverId} className="flex-1" />
                       <Badge variant="warning">Pending</Badge>
                     </div>
                   ))}

@@ -1,6 +1,5 @@
 import { type FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-
 import { submitSurvey, type MarioPartyFamiliarity } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import Alert from "../components/ui/Alert";
